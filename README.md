@@ -2,6 +2,20 @@
 
 An original open-world crime-action game in production. Its intended genre loop is free-roam city exploration, vehicle play, criminal jobs and heists, police-pressure escalation, rival factions, safehouses, character switching and branching story missions. The quality ambition is cinematic character work, a memorable criminal world, authored missions, a dense coastal city and strong mobile presentation. GTA V, GTA VI and Red Dead Redemption 2 are reference bars for craft and ambition only; Tideline does not reuse their characters, stories, maps, dialogue, music or assets.
 
+## Separate browser FPS project — ZERO HOUR
+
+`zero-hour/` is a separate browser-based FPS prototype; it is not part of the Unity PORT SABLE project. The previous browser ZIP was not recoverable from Git history, so this branch now contains a clean, original M0.1 source rebuild.
+
+Run from `zero-hour/` with Node.js 18.20.8 or newer:
+
+```sh
+npm run check
+npm test
+npm start
+```
+
+Open `http://127.0.0.1:8080`. The current slice provides a WebGL 1 practice arena, a fictional first-person Arc Pulse emitter, basic collision-aware movement, Pointer Lock and right-mouse look, and local target scoring. It is not yet a multiplayer game. Browser verification and performance testing on the E5200 / GMA 3100 / Windows 8.1 target PC remain outstanding. See [ZERO HOUR setup and scope](zero-hour/README.md).
+
 ## Current campaign canon
 
 The campaign follows three playable leads tied together by a failed waterfront settlement eight years earlier:

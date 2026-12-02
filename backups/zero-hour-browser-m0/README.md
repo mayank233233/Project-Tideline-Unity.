@@ -18,7 +18,7 @@ The updated source archive was distributed in the earlier ChatGPT conversation a
 - Earlier reported JavaScript syntax checks and ZIP integrity checks passed.
 - Those checks did not verify browser gameplay or target-PC performance.
 
-**The ZIP payload itself has not yet been committed to this GitHub branch.** This branch contains documentation, not the actual browser client or Node.js server source. The exact source must be supplied and committed before code-level repairs can be made reproducibly.
+**Recovery status (2026-12-02):** the original ZIP was not found in either browser branch or in path history. Instead of claiming to recover it, a new source baseline was created at `zero-hour/` on `zero-hour-realism-dev`. The rebuilt app includes the Node.js static server, WebGL 1 client, input controller, tests, Windows launcher and setup documentation. This is a fresh implementation, not a byte-for-byte restoration of the old archive.
 
 ## First target-PC run: failed acceptance
 
@@ -43,10 +43,10 @@ Tracking issue: https://github.com/mayank233233/Project-Tideline-Unity./issues/1
 
 The patched local archive is available as `zero-hour-repair-build-v2.zip` (SHA-256 `e0d69aef9cace95c04441c861141d766f5b63bb7118291fe68a2f7dd257c49d1`). JavaScript syntax checks and ZIP integrity passed. It has not been tested in the target browser/PC.
 
-The complete game source tree is still not committed as individual repository files. The patch artifact is not a substitute for source import or target-PC validation.
+The historical render/input patch remains a patch against the unrecovered original source. The fresh source baseline is now committed as individual files under `zero-hour/`; do not apply the historical patch to the rebuild.
 
 
 ## Open input bug
 
 - Issue [#2 — Fix inverted vertical mouse look](https://github.com/mayank233233/Project-Tideline-Unity./issues/2) tracks the required correction for Pointer Lock and right-mouse fallback.
-- This is not yet a code fix. The referenced browser source file `zero-hour/public/game.js` is absent from this branch, so the actual mouse handler cannot currently be patched or tested here.
+- The rebuilt browser source now uses `zero-hour/public/js/input.js`. Vertical DOM Y is inverted exactly once in the shared `applyMouseDelta()` path; Pointer Lock and right-mouse fallback use the same sensitivity and pitch clamp. Automated tests cover both directions, yaw, sensitivity parity, mode switching, yaw-relative WASD, focus reset and pitch limits (10 input tests pass). The issue remains open until interactive browser and target-PC checks are completed.

@@ -4,6 +4,8 @@
 
 The target computer previously specified for this project is a Pentium Dual-Core E5200, Intel GMA 3100 and 3 GB RAM, with 32-bit Windows 8.1. A CS2-class renderer and stable 60 FPS on that hardware are not realistic expectations. The target browser's WebGL support must also be verified before choosing a renderer.
 
+For comparison, Steam currently lists the Windows minimum for Counter-Strike 2 as Windows 10, a CPU with 4 hardware threads, 8 GB RAM, and a graphics card with at least 1 GB that supports DirectX 11 and Shader Model 5.0. The Intel GMA 3100 platform specification lists DirectX 9.0c / OpenGL 1.4, hardware Pixel Shader 2.0 and Vertex Shader Model 2.0. These are materially different capability levels; a browser game on the target PC cannot be promised equivalent rendering quality. See [Steam system requirements](https://store.steampowered.com/app/730/Counter-Strike_2/) and [Intel's GMA 3100 product brief](https://www.intel.com/Assets/PDF/prodbrief/317311.pdf).
+
 The project therefore uses two explicit quality targets rather than promising impossible parity:
 
 1. **Legacy compatibility:** attempt to run at low resolution with very simple geometry, baked lighting and strict CPU/GPU budgets. 60 FPS is a measurement goal, not a guarantee.

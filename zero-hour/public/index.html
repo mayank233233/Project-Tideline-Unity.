@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#10191c">
+  <title>ZERO HOUR — Training Bay</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="game-canvas" aria-label="ZERO HOUR 3D training arena"></canvas>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">ZH</span><span>ZERO HOUR <small>TRAINING BAY // M0</small></span></div>
+      <div class="readouts"><span id="fps-readout">FPS --</span><span id="resolution-readout">RENDER -- × --</span><span id="input-readout">INPUT: READY</span></div>
+    </header>
+    <section class="hud" aria-live="polite">
+      <div class="mission-label"><span class="live-dot"></span> SIMULATION / RANGE 01</div>
+      <div class="objective">Calibrate the pulse emitter <span id="targets-left">6 TARGETS ACTIVE</span></div>
+      <div class="score-panel"><span>SCORE</span><strong id="score">0000</strong></div>
+      <div class="weapon-panel"><div class="weapon-icon"><span></span><span></span><span></span></div><div><b>ARC PULSE</b><small>FICTIONAL ENERGY TOOL</small></div><div class="charge"><i id="charge-fill"></i></div></div>
+    </section>
+    <div id="crosshair" aria-hidden="true"><i></i><b></b><i></i><em></em></div>
+    <div id="hit-marker" aria-hidden="true">+</div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <section id="menu" class="panel">
+      <div class="panel-eyebrow">PORT SABLE // SYSTEMS TEST</div>
+      <h1>ZERO <span>HOUR</span></h1>
+      <p class="subtitle">A compact industrial training arena.</p>
+      <p class="panel-copy">This is a clean rebuild of the browser prototype. Start in the range, check the controls, and test camera movement before any larger systems are added.</p>
+      <button id="start-button" type="button">ENTER TRAINING BAY</button>
+      <div class="control-grid">
+        <div><kbd>W A S D</kbd><span>MOVE</span></div>
+        <div><kbd>MOUSE</kbd><span>LOOK</span></div>
+        <div><kbd>LEFT CLICK</kbd><span>ARC PULSE</span></div>
+        <div><kbd>ESC</kbd><span>PAUSE / RELEASE</span></div>
+      </div>
+      <p class="fallback-note">Pointer Lock is preferred. If unavailable, hold RIGHT MOUSE and move to look.</p>
+    </section>
+    <section id="pause-panel" class="panel hidden">
+      <div class="panel-eyebrow">SESSION PAUSED</div>
+      <h2>PAUSED</h2>
+      <p class="panel-copy">Input has been cleared. Resume when ready.</p>
+      <button id="resume-button" type="button">RESUME</button>
+    </section>
+    <footer class="footer"><span>WEBGL 1 / LOW-COST PROFILE</span><span>LOCAL PRACTICE BUILD · NO MULTIPLAYER</span></footer>
+  </main>
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>

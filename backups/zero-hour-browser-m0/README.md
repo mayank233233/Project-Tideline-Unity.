@@ -1,29 +1,35 @@
 # ZERO HOUR — browser prototype status
 
-This folder tracks the isolated browser-FPS prototype and its 1440×900 performance profile.
+This folder tracks the isolated browser-FPS prototype, its performance profile and the engineering reset after the first target-PC run.
 
-## Current design documents
+## Current design and audit documents
 
+- `DEVELOPMENT-RESET-2026-12-02.md` — observed target-PC failure, acceptance status and required repair sequence.
 - `REALISM-REDESIGN-ROADMAP.md` — staged implementation plan and platform limitations.
-- `PERFORMANCE_PROFILE_1440x900.md` — native-size initial rendering, adaptive internal resolution, reduced-effects legacy profile and required target-PC benchmark.
+- `PERFORMANCE_PROFILE_1440x900.md` — adaptive internal resolution and required benchmark.
+- `TARGET-HARDWARE-AND-REALISM.md` — target hardware limits and separate legacy/modern quality targets.
 
 ## Current source snapshot
 
-The updated source archive is available in the current ChatGPT conversation as `zero-hour-1440x900-prototype.zip`.
+The updated source archive was distributed in the earlier ChatGPT conversation as `zero-hour-1440x900-prototype.zip`.
 
-- Size: 26 KB.
-- SHA-256: `30905c03b3c9eeb463271e8b67f03b58c83d3c771d746d5866e9ecf187a64256`
-- JavaScript syntax checks: passed.
-- ZIP integrity: passed.
+- Reported size: 26 KB.
+- Reported SHA-256: `30905c03b3c9eeb463271e8b67f03b58c83d3c771d746d5866e9ecf187a64256`
+- Earlier reported JavaScript syntax checks and ZIP integrity checks passed.
+- Those checks did not verify browser gameplay or target-PC performance.
 
-**The ZIP payload itself has not yet been committed to this GitHub branch.** This branch contains the design and performance documentation, not a complete source-code backup. The downloadable archive is the current source snapshot.
+**The ZIP payload itself has not yet been committed to this GitHub branch.** This branch contains documentation, not the actual browser client or Node.js server source. The exact source must be supplied and committed before code-level repairs can be made reproducibly.
+
+## First target-PC run: failed acceptance
+
+The user's screenshot shows approximately 30 FPS, 29 FPS 1% low, 33.3 ms frame time and a 720×450 internal render size. The scene is mostly empty grey space; the user reports controls do not work. There is no demonstrated weapon presentation, sound, complete game loop or working multiplayer in this run.
+
+This is not a 60 FPS result or a finished game. See `DEVELOPMENT-RESET-2026-12-02.md` for the gates and evidence.
 
 ## Graphics profile
 
-- Display target: 1440×900, 16:10; browser fullscreen recommended.
-- Initial render target: viewport pixel dimensions.
-- Dynamic internal resolution: steps down by 10% if measured performance misses the threshold for a sustained period, down to 50%.
-- At 50% linear scale, the scene is rendered internally at 720×450 and upscaled to the 1440×900 display.
-- Muted industrial palette, low-poly character silhouettes, distance fog, compact geometry, no post-processing or dynamic shadows.
+- Display target: 1440×900; browser fullscreen recommended.
+- At 50% linear internal scale, the scene is rendered at 720×450 and upscaled.
+- Muted industrial palette, simple geometry, distance fog, no post-processing or dynamic shadows.
 
-This is a performance experiment, not a verified 60 FPS result. Testing on the actual Pentium E5200 / Intel GMA 3100 / 3 GB Windows 8.1 computer is still required.
+1440×900 output is not the same as native 1440×900 scene rendering. This is a performance experiment, not a verified 60 FPS result. Testing on the actual Pentium E5200 / Intel GMA 3100 / 3 GB Windows 8.1 PC is required.

@@ -192,7 +192,8 @@ function startGameClient() {
     resize();
     const d=direction(),eye=[state.player.x,state.player.y,state.player.z];
     const center=[eye[0]+d[0],eye[1]+d[1],eye[2]+d[2]];
-    const pv=multiply(perspective(Math.PI/2.7,canvas.width/canvas.height,.1,55),lookAt(eye,center,[0,1,0]));
+    const projection=perspective(Math.PI/2.7,canvas.width/canvas.height,.1,55);
+    const pv=multiply(projection,lookAt(eye,center,[0,1,0]));
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     draw(cube,pv,[0,-.18,0],[28,.36,28],[.22,.27,.27]);
     draw(cube,pv,[0,1.3,-13.7],[28,2.6,.5],[.18,.24,.25]);
@@ -210,6 +211,17 @@ function startGameClient() {
     }
     for(const x of [-11,11]) for(const z of [-11,11])
       draw(cube,pv,[x,2.1,z],[.12,4.2,.12],[.42,.47,.43]);
+
+    // Camera-space fictional Arc Pulse emitter; intentionally not a real-world weapon model.
+    // Rendered after the arena with depth testing disabled so it remains fixed to the view.
+    const bob=Math.sin(now*.008)*.012;
+    gl.disable(gl.DEPTH_TEST);
+    draw(cube,projection,[.38,-.31+bob,-.86],[.27,.17,.38],[.13,.18,.18]);
+    draw(cube,projection,[.38,-.25+bob,-1.08],[.10,.09,.25],[.22,.27,.26]);
+    draw(cube,projection,[.38,-.205+bob,-.90],[.15,.035,.25],[.52,.39,.18]);
+    draw(cube,projection,[.42,-.43+bob,-.79],[.13,.22,.16],[.10,.13,.14]);
+    draw(cube,projection,[.55,-.28+bob,-.88],[.045,.14,.19],[.25,.43,.39]);
+    gl.enable(gl.DEPTH_TEST);
   }
   function updateInput() {
     $('input-readout').textContent='INPUT: '+(input.pointerLocked?'POINTER LOCK':input.rightMouseDown?'RMB FALLBACK':'RMB LOOK READY');

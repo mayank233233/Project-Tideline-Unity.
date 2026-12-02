@@ -1,29 +1,26 @@
-# ZERO HOUR — M0 browser prototype backup
+# ZERO HOUR — browser prototype status
 
-This folder preserves the original M0 browser prototype as an archive. It is intentionally isolated on the `zero-hour-browser-m0-backup` branch; the repository's `main` branch is unchanged.
+This folder tracks the isolated browser-FPS prototype and its 1440×900 performance profile.
 
-## Contents
+## Current design documents
 
-- `zero-hour-prototype.zip.b64` — Base64 text encoding of the complete ZIP archive.
-- Archive SHA-256: `caff940d96d5589b4f02dae4cfae91259af8619fd984334f06d3f1e3b2b366e2`
-- Original ZIP size: 21,033 bytes.
+- `REALISM-REDESIGN-ROADMAP.md` — staged implementation plan and platform limitations.
+- `PERFORMANCE_PROFILE_1440x900.md` — native-size initial rendering, adaptive internal resolution, reduced-effects legacy profile and required target-PC benchmark.
 
-## Restore on Windows PowerShell
+## Current local source snapshot
 
-From this folder, run:
+The updated source archive is available in the current ChatGPT conversation as `zero-hour-1440x900-prototype.zip`. Its SHA-256 is:
 
-```powershell
-$encoded = Get-Content .\zero-hour-prototype.zip.b64 -Raw
-[IO.File]::WriteAllBytes('zero-hour-prototype.zip', [Convert]::FromBase64String($encoded))
-Get-FileHash .\zero-hour-prototype.zip -Algorithm SHA256
-```
+`1f0fe4cb68b79cfec0f589520619c03074856972f0847188c4a092c2c0d0ff08`
 
-The resulting SHA-256 should match the value above. Then extract the ZIP and follow its README.
+This archive has passed JavaScript syntax checks and ZIP integrity validation. **The ZIP payload itself has not yet been committed to this GitHub branch.** Do not treat this branch as a complete source-code backup until the archive or extracted source files are added.
 
-## Validation performed before backup
+## Graphics profile
 
-- `npm run check` — passed JavaScript syntax checks for the server, game client and map data.
-- `unzip -t zero-hour-prototype.zip` — passed archive integrity check.
-- Browser rendering, live networking, performance on the target PC and dependency installation were not verified.
+- Display target: 1440×900, 16:10; browser fullscreen recommended.
+- Initial render target: viewport pixel dimensions.
+- Dynamic internal resolution: 90%, 80% ... down to 50% if measured frame performance misses the target.
+- At 50% linear scale, the scene is rendered internally at 720×450 and upscaled to the 1440×900 display.
+- Muted industrial palette, low-poly character silhouettes, distance fog, compact geometry, no post-processing or dynamic shadows.
 
-This is an M0 source backup, not a finished release.
+This profile is a performance experiment, not a verified 60 FPS result. Testing on the actual Pentium E5200 / Intel GMA 3100 / 3 GB Windows 8.1 computer is still required.

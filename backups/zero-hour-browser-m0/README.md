@@ -1,29 +1,24 @@
-# ZERO HOUR — M0 browser prototype backup
+# ZERO HOUR — M0 backup record
 
-This folder preserves the original M0 browser prototype as an archive. It is intentionally isolated on the `zero-hour-browser-m0-backup` branch; the repository's `main` branch is unchanged.
+This branch is an isolated backup/design record for the browser prototype. It was created from `main`; the repository's `main` branch has not been modified.
 
-## Contents
+## Files currently committed
 
-- `zero-hour-prototype.zip.b64` — Base64 text encoding of the complete ZIP archive.
-- Archive SHA-256: `caff940d96d5589b4f02dae4cfae91259af8619fd984334f06d3f1e3b2b366e2`
-- Original ZIP size: 21,033 bytes.
+- `TARGET-HARDWARE-AND-REALISM.md` — M0 status, target-PC constraints, performance reality and safe game-only combat scope.
+- `README.md` — this manifest.
 
-## Restore on Windows PowerShell
+**Important:** the actual ZIP/source payload has not yet been committed to this branch. The ZIP remains available as a separate file in the current ChatGPT conversation. Do not treat this branch as a complete source-code backup until that archive or its extracted source files are added.
 
-From this folder, run:
+## Validation of the local ZIP before this branch was created
 
-```powershell
-$encoded = Get-Content .\zero-hour-prototype.zip.b64 -Raw
-[IO.File]::WriteAllBytes('zero-hour-prototype.zip', [Convert]::FromBase64String($encoded))
-Get-FileHash .\zero-hour-prototype.zip -Algorithm SHA256
-```
-
-The resulting SHA-256 should match the value above. Then extract the ZIP and follow its README.
-
-## Validation performed before backup
-
+- Archive: `zero-hour-prototype.zip`
+- Size: 21,033 bytes.
+- SHA-256: `caff940d96d5589b4f02dae4cfae91259af8619fd984334f06d3f1e3b2b366e2`
 - `npm run check` — passed JavaScript syntax checks for the server, game client and map data.
-- `unzip -t zero-hour-prototype.zip` — passed archive integrity check.
-- Browser rendering, live networking, performance on the target PC and dependency installation were not verified.
+- `unzip -t` — archive integrity passed.
 
-This is an M0 source backup, not a finished release.
+Browser gameplay, online multiplayer, dependency installation and target-PC performance were not verified.
+
+## Next step
+
+Add the source files themselves under `backups/zero-hour-browser-m0/source/` before calling this a complete GitHub source backup.

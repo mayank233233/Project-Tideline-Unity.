@@ -1,0 +1,31 @@
+name: ZERO HOUR Node tests
+
+on:
+  push:
+    branches: [zero-hour-realism-dev]
+    paths:
+      - 'zero-hour/**'
+      - '.github/workflows/zero-hour-node.yml'
+  pull_request:
+    branches: [zero-hour-realism-dev]
+    paths:
+      - 'zero-hour/**'
+      - '.github/workflows/zero-hour-node.yml'
+  workflow_dispatch:
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18.20.8'
+      - name: Syntax check
+        working-directory: zero-hour
+        run: npm run check
+      - name: Run input and server tests
+        working-directory: zero-hour
+        run: npm test

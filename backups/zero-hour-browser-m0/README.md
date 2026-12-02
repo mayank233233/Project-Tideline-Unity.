@@ -44,3 +44,9 @@ Tracking issue: https://github.com/mayank233233/Project-Tideline-Unity./issues/1
 The patched local archive is available as `zero-hour-repair-build-v2.zip` (SHA-256 `e0d69aef9cace95c04441c861141d766f5b63bb7118291fe68a2f7dd257c49d1`). JavaScript syntax checks and ZIP integrity passed. It has not been tested in the target browser/PC.
 
 The complete game source tree is still not committed as individual repository files. The patch artifact is not a substitute for source import or target-PC validation.
+
+
+## Open input bug
+
+- Issue [#2 — Fix inverted vertical mouse look](https://github.com/mayank233233/Project-Tideline-Unity./issues/2) tracks the required correction for Pointer Lock and right-mouse fallback.
+- This is not yet a code fix. The referenced browser source file `zero-hour/public/game.js` is absent from this branch, so the actual mouse handler cannot currently be patched or tested here.

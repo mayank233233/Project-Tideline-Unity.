@@ -42,3 +42,6 @@ ProjectTideline-Pedestrian-Animation-Audit.txt
 ProjectTideline-Campaign-Canon-Audit.txt
 ProjectTideline-Lead-Prefab-Audit.txt
 ProjectTideline-Prologue-Dialogue-Audit.txt
+
+# ZERO HOUR local Node dependencies
+zero-hour/node_modules/

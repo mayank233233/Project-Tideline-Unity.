@@ -7,20 +7,23 @@ This folder tracks the isolated browser-FPS prototype and its 1440×900 performa
 - `REALISM-REDESIGN-ROADMAP.md` — staged implementation plan and platform limitations.
 - `PERFORMANCE_PROFILE_1440x900.md` — native-size initial rendering, adaptive internal resolution, reduced-effects legacy profile and required target-PC benchmark.
 
-## Current local source snapshot
+## Current source snapshot
 
-The updated source archive is available in the current ChatGPT conversation as `zero-hour-1440x900-prototype.zip`. Its SHA-256 is:
+The updated source archive is available in the current ChatGPT conversation as `zero-hour-1440x900-prototype.zip`.
 
-`1f0fe4cb68b79cfec0f589520619c03074856972f0847188c4a092c2c0d0ff08`
+- Size: 26 KB.
+- SHA-256: `30905c03b3c9eeb463271e8b67f03b58c83d3c771d746d5866e9ecf187a64256`
+- JavaScript syntax checks: passed.
+- ZIP integrity: passed.
 
-This archive has passed JavaScript syntax checks and ZIP integrity validation. **The ZIP payload itself has not yet been committed to this GitHub branch.** Do not treat this branch as a complete source-code backup until the archive or extracted source files are added.
+**The ZIP payload itself has not yet been committed to this GitHub branch.** This branch contains the design and performance documentation, not a complete source-code backup. The downloadable archive is the current source snapshot.
 
 ## Graphics profile
 
 - Display target: 1440×900, 16:10; browser fullscreen recommended.
 - Initial render target: viewport pixel dimensions.
-- Dynamic internal resolution: 90%, 80% ... down to 50% if measured frame performance misses the target.
+- Dynamic internal resolution: steps down by 10% if measured performance misses the threshold for a sustained period, down to 50%.
 - At 50% linear scale, the scene is rendered internally at 720×450 and upscaled to the 1440×900 display.
 - Muted industrial palette, low-poly character silhouettes, distance fog, compact geometry, no post-processing or dynamic shadows.
 
-This profile is a performance experiment, not a verified 60 FPS result. Testing on the actual Pentium E5200 / Intel GMA 3100 / 3 GB Windows 8.1 computer is still required.
+This is a performance experiment, not a verified 60 FPS result. Testing on the actual Pentium E5200 / Intel GMA 3100 / 3 GB Windows 8.1 computer is still required.

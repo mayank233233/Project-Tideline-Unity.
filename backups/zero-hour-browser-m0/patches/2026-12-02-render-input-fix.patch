@@ -1,0 +1,56 @@
+diff --git a/zero-hour/public/game.js b/zero-hour/public/game.js
+--- a/zero-hour/public/game.js
++++ b/zero-hour/public/game.js
+@@ -228,8 +228,8 @@
+     const rect = canvas.getBoundingClientRect();
+     state.outputWidth = Math.round(rect.width || 1440);
+     state.outputHeight = Math.round(rect.height || 900);
+-    const w = Math.max(720, Math.round(state.outputWidth * state.renderScale / 2) * 2);
+-    const h = Math.max(450, Math.round(state.outputHeight * state.renderScale / 2) * 2);
++    const w = Math.max(320, Math.round(state.outputWidth * state.renderScale));
++    const h = Math.max(200, Math.round(state.outputHeight * state.renderScale));
+     state.renderWidth = w;
+     state.renderHeight = h;
+     if (canvas.width !== w || canvas.height !== h) { canvas.width=w; canvas.height=h; }
+@@ -568,8 +568,19 @@
+   canvas.addEventListener('click',()=>{
+     if(state.mode!=='playing'||state.paused) return;
+     if(canvas.requestPointerLock){
+-      try { const result=canvas.requestPointerLock(); if(result&&result.catch) result.catch(()=>{state.mouseFallbackActive=true;showToast('MOUSE LOCK BLOCKED · HOLD RIGHT MOUSE TO LOOK',1800);}); }
+-      catch(_) { state.mouseFallbackActive=true; }
++      state.mouseFallbackActive=false;
++      try {
++        const result=canvas.requestPointerLock();
++        if(result&&result.catch) result.catch(()=>{state.mouseFallbackActive=true;showToast('MOUSE LOCK BLOCKED · HOLD RIGHT MOUSE TO LOOK',1800);});
++        // Legacy browsers may expose Pointer Lock without completing the request.
++        window.setTimeout(()=>{
++          if(state.mode==='playing' && !state.paused && !state.pointerLocked){
++            state.mouseFallbackActive=true;
++            showToast('MOUSE LOCK UNAVAILABLE · HOLD RIGHT MOUSE TO LOOK',1800);
++          }
++        },650);
++      } catch(_) { state.mouseFallbackActive=true; showToast('HOLD RIGHT MOUSE TO LOOK',1800); }
+     } else {
+       state.mouseFallbackActive=true;
+       showToast('MOUSE LOOK FALLBACK · HOLD RIGHT MOUSE',1800);
+@@ -598,6 +609,7 @@
+   document.addEventListener('visibilitychange',()=>{if(document.hidden){state.keys=Object.create(null);if(state.mode==='playing'&&!state.paused)pauseGame();}});
+   document.addEventListener('keydown',e=>{
+     if(state.mode==='playing' && ['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
++    if(state.mode==='playing' && document.activeElement && document.activeElement.tagName==='INPUT') document.activeElement.blur();
+     state.keys[e.code]=true;
+     if(e.code==='Space' && !e.repeat)state.jumpPressed=true;
+     if(e.code==='Escape'&&state.mode==='playing'){if(state.paused)resumeGame();else pauseGame();}
+diff --git a/zero-hour/public/index.html b/zero-hour/public/index.html
+--- a/zero-hour/public/index.html
++++ b/zero-hour/public/index.html
+@@ -9,8 +9,8 @@
+ </head>
+ <body>
+   <main id="game-shell">
+-    <div id="performance-monitor" aria-live="off">FPS --  |  1% LOW --  |  -- ms  |  OUT 1440×900  |  GPU 720×450</div>
+-    <canvas id="game-canvas" aria-label="ZERO HOUR 3D arena"></canvas>
++    <div id="performance-monitor" aria-live="off">FPS --  |  1% LOW --  |  -- ms  |  OUT --×--  |  RENDER --×--</div>
++    <canvas id="game-canvas" tabindex="0" aria-label="ZERO HOUR 3D arena"></canvas>
+ 
+     <section id="menu" class="panel">

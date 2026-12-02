@@ -33,3 +33,14 @@ This is not a 60 FPS result or a finished game. See `DEVELOPMENT-RESET-2026-12-0
 - Muted industrial palette, simple geometry, distance fog, no post-processing or dynamic shadows.
 
 1440×900 output is not the same as native 1440×900 scene rendering. This is a performance experiment, not a verified 60 FPS result. Testing on the actual Pentium E5200 / Intel GMA 3100 / 3 GB Windows 8.1 PC is required.
+
+
+## 2026-12-02 code patch status
+
+A reviewable source patch is now committed at `patches/2026-12-02-render-input-fix.patch`. It corrects the render-scale calculation (the previous code divided dimensions by two even at 100% scale), adds a delayed right-mouse fallback when legacy Pointer Lock requests silently fail, and makes the canvas focusable.
+
+Tracking issue: https://github.com/mayank233233/Project-Tideline-Unity./issues/1
+
+The patched local archive is available as `zero-hour-repair-build-v2.zip` (SHA-256 `e0d69aef9cace95c04441c861141d766f5b63bb7118291fe68a2f7dd257c49d1`). JavaScript syntax checks and ZIP integrity passed. It has not been tested in the target browser/PC.
+
+The complete game source tree is still not committed as individual repository files. The patch artifact is not a substitute for source import or target-PC validation.

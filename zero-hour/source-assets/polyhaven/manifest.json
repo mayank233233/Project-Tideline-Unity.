@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "license": "CC0 1.0",
+  "assets": [
+    {
+      "slug": "portable_generator",
+      "name": "Portable Generator",
+      "author": "James Ray Cock",
+      "sourceUrl": "https://polyhaven.com/a/portable_generator",
+      "license": "CC0 1.0 Universal",
+      "publishedTriangleCount": 26419,
+      "dimensions": [
+        818.3408081531525,
+        564.0000104904175,
+        576.9232391612604
+      ],
+      "gltfResolution": "1k",
+      "blendResolution": "1k",
+      "gltfFile": "portable_generator/portable_generator.gltf",
+      "blendSource": "portable_generator/portable_generator.blend",
+      "runtimeTriangleCount": 26419,
+      "meshCount": 4,
+      "externalDependencyCount": 6,
+      "baseColourMapsReducedTo512": 1,
+      "placement": {
+        "position": [
+          -9.15,
+          0.0,
+          -4.65
+        ],
+        "yaw": -1.57079632679,
+        "scale": 1.35
+      }
+    },
+    {
+      "slug": "power_box_01",
+      "name": "Power Box 01",
+      "author": "Rico Cilliers, Yann Kervran",
+      "sourceUrl": "https://polyhaven.com/a/power_box_01",
+      "license": "CC0 1.0 Universal",
+      "publishedTriangleCount": 21272,
+      "dimensions": [
+        377.4920701980591,
+        418.45703125,
+        503.142774105072
+      ],
+      "gltfResolution": "1k",
+      "blendResolution": "1k",
+      "gltfFile": "power_box_01/power_box_01.gltf",
+      "blendSource": "power_box_01/power_box_01.blend",
+      "runtimeTriangleCount": 21272,
+      "meshCount": 2,
+      "externalDependencyCount": 4,
+      "baseColourMapsReducedTo512": 1,
+      "placement": {
+        "position": [
+          9.85,
+          0.0,
+          -5.45
+        ],
+        "yaw": 1.57079632679,
+        "scale": 1.35
+      }
+    }
+  ]
+}

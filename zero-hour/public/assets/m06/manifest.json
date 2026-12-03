@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "license": "CC0 1.0",
+  "assets": [
+    {
+      "slug": "portable_generator",
+      "name": "Portable Generator",
+      "author": "James Ray Cock",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/portable_generator",
+      "gltfFile": "portable_generator/portable_generator.gltf",
+      "triangleCount": 26419,
+      "placement": {
+        "position": [
+          -9.15,
+          0.0,
+          -4.65
+        ],
+        "yaw": -1.57079632679,
+        "scale": 1.35
+      }
+    },
+    {
+      "slug": "power_box_01",
+      "name": "Power Box 01",
+      "author": "Rico Cilliers, Yann Kervran",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/power_box_01",
+      "gltfFile": "power_box_01/power_box_01.gltf",
+      "triangleCount": 21272,
+      "placement": {
+        "position": [
+          9.85,
+          0.0,
+          -5.45
+        ],
+        "yaw": 1.57079632679,
+        "scale": 1.35
+      }
+    }
+  ]
+}

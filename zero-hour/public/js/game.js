@@ -102,6 +102,44 @@ function makeLegacyMaterial(source, scene, cache) {
   return material;
 }
 
+
+async function loadM08EnvironmentAssets(scene, surfaceMaps) {
+  const response = await fetch('./assets/m08/manifest.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('M0.8 environment manifest request failed: HTTP ' + response.status);
+  const manifest = await response.json();
+  if (manifest.milestone !== 'M0.8' || !Array.isArray(manifest.assets) || manifest.assets.length !== 1) {
+    throw new Error('M0.8 manifest must describe one original industrial service hall.');
+  }
+  const asset = manifest.assets[0];
+  if (!asset || asset.name !== 'Industrial Service Hall' || !asset.gltfFile) {
+    throw new Error('M0.8 industrial service hall manifest is incomplete.');
+  }
+  const imported = await BABYLON.SceneLoader.ImportMeshAsync(
+    null, './assets/m08/', asset.gltfFile.split('/').pop(), scene
+  );
+  const materialCache = new Map();
+  let meshCount = 0;
+  let triangleCount = 0;
+  for (const mesh of imported.meshes) {
+    if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+    mesh.material = createSimpleMaterial(mesh.material, scene, materialCache, surfaceMaps);
+    mesh.isPickable = false;
+    mesh.alwaysSelectAsActiveMesh = false;
+    mesh.computeWorldMatrix(true);
+    const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
+    triangleCount += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
+    mesh.freezeWorldMatrix();
+    meshCount++;
+  }
+  if (meshCount < 6 || meshCount > 8 || triangleCount < 1000 || triangleCount > 40000) {
+    throw new Error('M0.8 environment budget failed: ' + meshCount + ' batches / ' + triangleCount + ' triangles.');
+  }
+  if (!Number.isFinite(Number(asset.moduleCount)) || Number(asset.moduleCount) < 6) {
+    throw new Error('M0.8 manifest must report at least six architectural groups.');
+  }
+  return { assets: manifest.assets, meshCount, triangleCount, moduleCount: Number(asset.moduleCount), materialCount: materialCache.size };
+}
+
 async function loadM06HeroAssets(scene) {
   const definitions = [
     {
@@ -302,31 +340,26 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
+  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
-  let imported;
+  const surfaceMaps = await loadSurfaceMaps(scene);
+  let m08;
   try {
-    imported = await BABYLON.SceneLoader.ImportMeshAsync(null, './assets/', 'training-bay.gltf', scene);
+    m08 = await loadM08EnvironmentAssets(scene, surfaceMaps);
   } catch (error) {
     engine.dispose();
-    throw new Error('The training-bay.gltf environment could not be loaded: ' + (error && error.message ? error.message : error));
+    throw new Error('M0.8 industrial environment import failed: ' + (error && error.message ? error.message : error));
   }
-  const surfaceMaps = await loadSurfaceMaps(scene);
-  const materialCache = new Map();
-  let environmentMeshCount = 0;
-  for (const mesh of imported.meshes) {
-    if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
-    const source = mesh.material;
-    mesh.material = createSimpleMaterial(source, scene, materialCache, surfaceMaps);
-    mesh.isPickable = false;
-    mesh.computeWorldMatrix(true);
-    mesh.freezeWorldMatrix();
-    environmentMeshCount++;
-  }
-  if (environmentMeshCount < 6) throw new Error('Training environment import was incomplete: expected material-separated scene meshes.');
   window.__zeroHour.assetLoaded = true;
-  window.__zeroHour.environmentMeshCount = environmentMeshCount;
+  window.__zeroHour.environmentMeshCount = m08.meshCount;
   window.__zeroHour.environmentTextureMapCount = Object.keys(surfaceMaps).length;
+  window.__zeroHour.m08AssetsLoaded = true;
+  window.__zeroHour.m08AssetCount = m08.assets.length;
+  window.__zeroHour.m08MeshCount = m08.meshCount;
+  window.__zeroHour.m08TriangleCount = m08.triangleCount;
+  window.__zeroHour.m08ModuleCount = m08.moduleCount;
+  window.__zeroHour.m08MaterialCount = m08.materialCount;
+
 
   // Load detailed machinery as separate glTF mesh instances with embedded PBR maps.
   const textureCountBeforeProps = scene.textures.length;
@@ -397,13 +430,6 @@ async function startGameClient() {
     frameSamples: [],
     toastUntil: 0
   };
-  const obstacles = [
-    [-4.2, -3.1, 3.4, 1.6], [3.9, -4.7, 3.2, 1.6],
-    [-7.4, 3.0, 1.7, 3.4], [7.4, 2.0, 1.7, 3.6],
-    [0, -1, 2.2, 1.25], [-9.8, -6, 2.4, 2.4], [9.8, -6, 2.4, 2.4],
-    [-7.9, -1.7, 2.6, 1.95], [7.9, -1.7, 2.6, 1.95],
-    [-3.5, 0.0, 1.95, 1.55], [3.5, 0.0, 1.4, 1.35]
-  ];
   const targetPositions = [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],
     [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
@@ -480,13 +506,8 @@ async function startGameClient() {
     $('resolution-readout').textContent = 'OUT ' + outWidth + '×' + outHeight + ' / GPU ' + engine.getRenderWidth() + '×' + engine.getRenderHeight();
   }
   function occupied(x, z) {
-    if (x < -12.9 || x > 12.9 || z < -12.9 || z > 12.9) return false;
-    for (const b of obstacles) {
-      const nx = Math.max(b[0] - b[2] / 2, Math.min(x, b[0] + b[2] / 2));
-      const nz = Math.max(b[1] - b[3] / 2, Math.min(z, b[1] + b[3] / 2));
-      if ((x - nx) * (x - nx) + (z - nz) * (z - nz) < 0.3 * 0.3) return false;
-    }
-    return true;
+    // Keep navigation within the perimeter of the static industrial hall.
+    return x > -12.35 && x < 12.35 && z > -12.35 && z < 12.35;
   }
   function move(dt) {
     const v = input.getMovement();

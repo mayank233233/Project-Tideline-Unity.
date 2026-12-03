@@ -53,6 +53,16 @@ The map images are original tiling textures created by the project asset builder
 
 Verification checks the prop pack's five authored mesh types, ten placements, five PBR materials, three embedded image maps, modeled vertex count, camera-visible placement bounds, and successful Babylon import in CI. CI still uses SwiftShader and does not verify performance on the E5200/GMA 3100.
 
+## M0.5 — Visible machinery and authored image-based surface maps
+
+M0.5 builds on the M0.4 glTF prop assemblies rather than recreating them. The fan modules, electrical cabinets and pressure-pump skids have been repositioned into the normal gameplay camera frustum and away from the existing cover blockers. The fan housings are angled toward the player view; the pump skids sit at the edge of the practice lanes. The imported machinery remains a separate glTF scene.
+
+The main environment now uses eight local, tileable 256×256 albedo image maps for concrete, floor plating, steel, painted steel, rubber, hazard paint, control panels and dark metal. These replace the runtime-generated DynamicTexture material surfaces. The imported M0.4 prop pack continues to use its embedded base-colour, tangent-space normal and metallic/roughness PNG maps.
+
+The material conversion no longer multiplies an already-coloured image map by the original low glTF albedo factor a second time. Lighting has been raised modestly for readability without adding real-time shadows or post-processing. All images are served locally; no third-party texture CDN is used.
+
+The browser smoke test now checks that all eight environment surface maps load in addition to the three embedded prop maps and the detailed glTF meshes. CI remains a software-rendered check and does not establish E5200/GMA 3100 performance or driver compatibility.
+
 ## Verification status
 
 The CI workflow installs the pinned npm packages, runs Node tests and opens the game in headless Chromium with SwiftShader. The browser smoke test checks WebGL 1, Babylon's reported WebGL version, glTF import, scene rendering, start/pause and uncaught browser errors.

@@ -17,122 +17,68 @@ function showFatalError(title, detail) {
   console.error('ZERO HOUR:', title, detail);
 }
 
-function createSurfaceTexture(name, scene, color) {
-  const size = 128;
-  const texture = new BABYLON.DynamicTexture('surface-' + name, { width: size, height: size }, scene, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
-  const ctx = texture.getContext();
-  const styles = {
-    Concrete: ['#7f8b84', '#a8b1a8'],
-    Floor: ['#505c57', '#707c74'],
-    Metal: ['#7f8b85', '#b7c0b7'],
-    PaintedMetal: ['#5a6e65', '#899b8e'],
-    Rubber: ['#303a36', '#53605a'],
-    Warning: ['#bc9145', '#e2bd70'],
-    Signal: ['#285e59', '#69b2a0'],
-    DarkMetal: ['#2b3734', '#52615c']
-  };
-  const palette = styles[name] || styles.Concrete;
-  ctx.fillStyle = palette[0];
-  ctx.fillRect(0, 0, size, size);
+const MATERIAL_TEXTURE_KEYS = {
+  Concrete: 'concrete',
+  Floor: 'floor',
+  Metal: 'metal',
+  PaintedMetal: 'painted-metal',
+  Rubber: 'rubber',
+  Warning: 'warning',
+  Signal: 'signal',
+  DarkMetal: 'dark-metal'
+};
 
-  let seed = 9137 + name.length * 97;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  if (name === 'Floor') {
-    ctx.strokeStyle = 'rgba(13,22,20,.7)';
-    ctx.lineWidth = 2;
-    for (let p = 16; p < size; p += 32) {
-      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, size); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(size, p); ctx.stroke();
+function loadImageTexture(url, scene) {
+  return new Promise((resolve, reject) => {
+    let texture;
+    try {
+      texture = new BABYLON.Texture(
+        url,
+        scene,
+        false,
+        false,
+        BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
+        () => resolve(texture),
+        message => reject(new Error('Surface map failed to load: ' + url + ' — ' + message))
+      );
+      texture.name = url;
+      texture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+      texture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+      texture.anisotropicFilteringLevel = 2;
+      texture.gammaSpace = true;
+    } catch (error) {
+      reject(error);
     }
-    ctx.fillStyle = 'rgba(185,198,187,.42)';
-    for (const p of [5, 59, 69, 123]) {
-      ctx.beginPath(); ctx.arc(p, 5, 2, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(p, 123, 2, 0, Math.PI * 2); ctx.fill();
-    }
-  } else if (name === 'Metal' || name === 'DarkMetal') {
-    ctx.strokeStyle = 'rgba(218,226,217,.22)';
-    for (let y = 5; y < size; y += 7) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(10,18,16,.52)';
-    ctx.strokeRect(2.5, 2.5, size - 5, size - 5);
-    ctx.fillStyle = 'rgba(226,231,220,.55)';
-    for (const x of [7, size - 7]) for (const y of [7, size / 2, size - 7]) {
-      ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
-    }
-  } else if (name === 'PaintedMetal') {
-    ctx.strokeStyle = 'rgba(12,24,21,.48)';
-    ctx.lineWidth = 2;
-    for (let y = 0; y < size; y += 32) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(213,223,209,.38)';
-    for (const p of [8, 120]) for (const y of [8, 120]) {
-      ctx.beginPath(); ctx.arc(p, y, 2, 0, Math.PI * 2); ctx.fill();
-    }
-  } else if (name === 'Rubber') {
-    ctx.strokeStyle = 'rgba(5,10,9,.5)';
-    ctx.lineWidth = 3;
-    for (let y = 4; y < size; y += 12) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-    }
-  } else if (name === 'Warning') {
-    ctx.fillStyle = 'rgba(28,31,28,.92)';
-    for (let x = -size; x < size * 2; x += 24) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 12, 0); ctx.lineTo(x - 18, size); ctx.lineTo(x - 30, size); ctx.closePath(); ctx.fill();
-    }
-  } else if (name === 'Signal') {
-    ctx.fillStyle = 'rgba(8,31,29,.9)';
-    ctx.fillRect(5, 5, size - 10, size - 10);
-    ctx.strokeStyle = 'rgba(120,218,192,.8)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(10, 10, size - 20, size - 20);
-    ctx.fillStyle = 'rgba(106,226,197,.8)';
-    ctx.fillRect(18, 18, size - 36, 5);
-    ctx.fillRect(18, 30, size - 54, 3);
-  } else {
-    ctx.strokeStyle = 'rgba(21,31,28,.25)';
-    ctx.strokeRect(2, 2, size - 4, size - 4);
-    ctx.beginPath(); ctx.moveTo(0, 64.5); ctx.lineTo(size, 64.5); ctx.stroke();
-  }
-
-  const light = palette[1];
-  for (let i = 0; i < 260; i++) {
-    const x = Math.floor(random() * size);
-    const y = Math.floor(random() * size);
-    ctx.fillStyle = random() > 0.5 ? 'rgba(230,235,225,.10)' : 'rgba(5,12,10,.14)';
-    ctx.fillRect(x, y, 1 + Math.floor(random() * 2), 1);
-  }
-  ctx.strokeStyle = 'rgba(230,235,225,.12)';
-  ctx.beginPath(); ctx.moveTo(3, 3); ctx.lineTo(size - 3, 3); ctx.stroke();
-  texture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
-  texture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-  texture.anisotropicFilteringLevel = 1;
-  texture.update(false);
-  return texture;
+  });
 }
 
-function createSimpleMaterial(source, scene, cache) {
+async function loadSurfaceMaps(scene) {
+  const result = Object.create(null);
+  await Promise.all(Object.entries(MATERIAL_TEXTURE_KEYS).map(async ([materialName, key]) => {
+    result[materialName] = await loadImageTexture('./assets/textures/' + key + '-albedo.svg', scene);
+  }));
+  return result;
+}
+
+function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   const name = source && source.name ? source.name : 'Concrete';
   if (cache.has(name)) return cache.get(name);
-  const baseColor = source && (source.albedoColor || source.diffuseColor)
-    ? (source.albedoColor || source.diffuseColor).clone()
-    : new BABYLON.Color3(0.55, 0.60, 0.57);
-  const material = new BABYLON.StandardMaterial('simple-' + name, scene);
-  material.diffuseColor = baseColor;
-  material.specularColor = new BABYLON.Color3(0.12, 0.14, 0.13);
-  material.specularPower = 22;
+  const material = new BABYLON.StandardMaterial('industrial-' + name, scene);
+  // Albedo is carried by the image; do not multiply it by the source glTF factor again.
+  material.diffuseColor = new BABYLON.Color3(0.96, 0.98, 0.95);
+  material.diffuseTexture = surfaceMaps[name] || surfaceMaps.Concrete;
+  material.specularColor = new BABYLON.Color3(0.20, 0.22, 0.20);
+  material.specularPower = ({
+    Concrete: 16, Floor: 24, Metal: 42, PaintedMetal: 30,
+    Rubber: 10, Warning: 20, Signal: 34, DarkMetal: 32
+  })[name] || 22;
+  material.maxSimultaneousLights = 2;
   material.backFaceCulling = false;
-  material.diffuseTexture = createSurfaceTexture(name, scene, baseColor);
   if (name === 'Signal') {
-    material.emissiveColor = new BABYLON.Color3(0.12, 0.45, 0.38);
+    material.emissiveColor = new BABYLON.Color3(0.08, 0.26, 0.21);
   }
   if (name === 'Warning') {
-    material.emissiveColor = new BABYLON.Color3(0.10, 0.055, 0.015);
+    material.emissiveColor = new BABYLON.Color3(0.06, 0.035, 0.012);
   }
   cache.set(name, material);
   return material;
@@ -177,14 +123,14 @@ async function startGameClient() {
   scene.activeCamera = camera;
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
-  ambient.intensity = 1.18;
-  ambient.groundColor = new BABYLON.Color3(0.27, 0.30, 0.27);
-  scene.ambientColor = new BABYLON.Color3(0.16, 0.18, 0.16);
+  ambient.intensity = 1.32;
+  ambient.groundColor = new BABYLON.Color3(0.34, 0.36, 0.32);
+  scene.ambientColor = new BABYLON.Color3(0.22, 0.24, 0.21);
   const key = new BABYLON.DirectionalLight('broad-overhead', new BABYLON.Vector3(0.35, -1, 0.28), scene);
-  key.intensity = 0.90;
+  key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
+  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
 
   let imported;
   try {
@@ -193,12 +139,13 @@ async function startGameClient() {
     engine.dispose();
     throw new Error('The training-bay.gltf environment could not be loaded: ' + (error && error.message ? error.message : error));
   }
+  const surfaceMaps = await loadSurfaceMaps(scene);
   const materialCache = new Map();
   let environmentMeshCount = 0;
   for (const mesh of imported.meshes) {
     if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
     const source = mesh.material;
-    mesh.material = createSimpleMaterial(source, scene, materialCache);
+    mesh.material = createSimpleMaterial(source, scene, materialCache, surfaceMaps);
     mesh.isPickable = false;
     mesh.computeWorldMatrix(true);
     mesh.freezeWorldMatrix();
@@ -207,6 +154,7 @@ async function startGameClient() {
   if (environmentMeshCount < 6) throw new Error('Training environment import was incomplete: expected material-separated scene meshes.');
   window.__zeroHour.assetLoaded = true;
   window.__zeroHour.environmentMeshCount = environmentMeshCount;
+  window.__zeroHour.environmentTextureMapCount = Object.keys(surfaceMaps).length;
 
   // Load detailed machinery as separate glTF mesh instances with embedded PBR maps.
   const textureCountBeforeProps = scene.textures.length;
@@ -220,7 +168,7 @@ async function startGameClient() {
   for (const material of propsImported.materials || []) {
     if (!material) continue;
     material.backFaceCulling = false;
-    if (material.albedoColor && material.albedoColor.scaleInPlace) material.albedoColor.scaleInPlace(1.16);
+    if (material.albedoColor && material.albedoColor.scaleInPlace) material.albedoColor.scaleInPlace(1.34);
     if (material.metallic !== undefined) material.metallic = Math.min(material.metallic, 0.48);
     if (material.roughness !== undefined) material.roughness = Math.max(material.roughness, 0.62);
     if (material.directIntensity !== undefined) material.directIntensity = 1.18;

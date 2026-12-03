@@ -69,7 +69,7 @@ test('static server responds with Babylon.js, the glTF environment and health en
   const propPack = await props.json();
   assert.equal(propPack.asset.version, '2.0');
   assert.ok(propPack.nodes.length >= 10);
-  assert.ok(propPack.nodes.some(node => node.name.includes('Ventilation') && node.translation[2] < -7));
+  assert.ok(propPack.nodes.some(node => node.name.includes('Ventilation') && node.translation[2] < -2));
   assert.ok(propPack.nodes.some(node => node.name.includes('Pressure pump') && Math.abs(node.translation[0]) < 10));
   assert.ok(propPack.meshes.length >= 5);
   const propVertexCount = propPack.meshes.flatMap(mesh => mesh.primitives).reduce((total, primitive) => total + propPack.accessors[primitive.attributes.POSITION].count, 0);
@@ -82,6 +82,17 @@ test('static server responds with Babylon.js, the glTF environment and health en
     material.pbrMetallicRoughness.metallicRoughnessTexture &&
     material.normalTexture
   ));
+
+  const surfaceMaps = [
+    'concrete-albedo.svg','floor-albedo.svg','metal-albedo.svg','painted-metal-albedo.svg',
+    'rubber-albedo.svg','warning-albedo.svg','signal-albedo.svg','dark-metal-albedo.svg'
+  ];
+  for (const file of surfaceMaps) {
+    const response = await fetch(baseUrl + '/assets/textures/' + file);
+    assert.equal(response.status, 200, 'missing authored surface map: ' + file);
+    assert.match(response.headers.get('content-type') || '', /image\\/svg\\+xml/);
+    assert.match(await response.text(), /<svg\\b/);
+  }
 
   const script = await fetch(baseUrl + '/js/input.js');
   assert.equal(script.status, 200);

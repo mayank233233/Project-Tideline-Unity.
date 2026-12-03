@@ -92,7 +92,7 @@ M07_ASSETS = (
         "name": "Modular Airduct Circular 01",
         "source_url": "https://polyhaven.com/a/modular_airduct_circular_01",
         "author_fallback": "Riley Queen",
-        "placement": {"position": [0.0, 2.4, -7.5], "yaw": 0.0, "scale": 1.0, "floorAlign": False},
+        "placement": {"position": [0.0, 3.0, -11.25], "yaw": 0.0, "scale": 0.65, "floorAlign": False},
     },
 )
 
@@ -281,8 +281,11 @@ def _asset_set_is_complete(assets: tuple, public_root: Path, source_root: Path, 
         manifest = json.loads((source_root / manifest_name).read_text(encoding="utf-8"))
         if len(manifest.get("assets", [])) != len(assets):
             return False
+        existing_by_slug = {item.get("slug"): item for item in manifest.get("assets", [])}
         for asset in assets:
             slug = asset["slug"]
+            if existing_by_slug.get(slug, {}).get("placement") != asset.get("placement"):
+                return False
             runtime = public_root / slug / f"{slug}.gltf"
             source = source_root / slug / f"{slug}.blend"
             if not runtime.is_file() or not source.is_file():

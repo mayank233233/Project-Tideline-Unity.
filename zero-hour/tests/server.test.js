@@ -129,6 +129,10 @@ test('static server responds with Babylon.js, the glTF environment and health en
     'concrete_road_barrier_02', 'fire_alarm', 'modular_airduct_circular_01',
     'security_light', 'steel_frame_shelves_01', 'steel_frame_shelves_02', 'utility_box_02'
   ]);
+  const ductPlacement = m07.assets.find(asset => asset.slug === 'modular_airduct_circular_01').placement;
+  assert.deepEqual(ductPlacement.position, [0, 3.0, -11.25]);
+  assert.equal(ductPlacement.scale, 0.65);
+  assert.equal(ductPlacement.floorAlign, false);
   let m07TriangleCount = 0;
   for (const asset of m07.assets) {
     assert.ok(asset.author && asset.sourceUrl && asset.license === 'CC0 1.0 Universal');

@@ -124,9 +124,10 @@ test('static server responds with Babylon.js, the glTF environment and health en
   assert.equal(m07Response.status, 200, 'M0.7 artist asset manifest must be served');
   const m07 = await m07Response.json();
   assert.equal(m07.license, 'CC0 1.0');
-  assert.equal(m07.assets.length, 4);
+  assert.equal(m07.assets.length, 7);
   assert.deepEqual(m07.assets.map(asset => asset.slug).sort(), [
-    'concrete_road_barrier_02', 'fire_alarm', 'security_light', 'utility_box_02'
+    'concrete_road_barrier_02', 'fire_alarm', 'modular_airduct_circular_01',
+    'security_light', 'steel_frame_shelves_01', 'steel_frame_shelves_02', 'utility_box_02'
   ]);
   let m07TriangleCount = 0;
   for (const asset of m07.assets) {

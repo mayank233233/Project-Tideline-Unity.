@@ -188,8 +188,8 @@ async function loadM07EnvironmentAssets(scene) {
   const response = await fetch('./assets/m07/manifest.json', { cache: 'no-cache' });
   if (!response.ok) throw new Error('M0.7 asset manifest request failed: HTTP ' + response.status);
   const manifest = await response.json();
-  if (!Array.isArray(manifest.assets) || manifest.assets.length !== 4) {
-    throw new Error('M0.7 manifest must contain the four reviewed industrial assets.');
+  if (!Array.isArray(manifest.assets) || manifest.assets.length !== 7) {
+    throw new Error('M0.7 manifest must contain the seven reviewed industrial assets.');
   }
 
   const loadedAssets = [];

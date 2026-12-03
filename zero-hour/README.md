@@ -87,13 +87,15 @@ This remains a local practice prototype, not a complete multiplayer FPS. The tar
 
 ## M0.7 — Environment art overhaul (focused service-bay section)
 
-M0.7 adds a small, curated set of artist-authored Poly Haven models to the existing training bay. The first section focuses on the forward service/cover lane and the two service walls rather than adding a large, unmeasured environment pack.
+M0.7 adds a small, curated set of artist-authored Poly Haven models to the existing training bay. The first section focuses on the forward service/cover lane, side storage bays and overhead ventilation rather than adding a large, unmeasured environment pack.
 
 The new CC0 1.0 assets are:
-- **Concrete Road Barrier 02** — Amal Kumar; replaces the central cover silhouette with a weathered, chipped concrete road barrier.
-- **Utility Box 02** — James Ray Cock; adds a detailed electrical distribution cabinet to the right service wall.
+- **Concrete Road Barrier 02** — Amal Kumar; replaces part of the left-side cover silhouette with a weathered concrete barrier.
+- **Utility Box 02** — James Ray Cock; adds a detailed electrical distribution cabinet to the right service bay.
 - **Fire Alarm** — Slinc; adds a wall-mounted emergency alarm station.
 - **Security Light** — Maximilian Schuster; adds a weathered industrial wall light.
+- **Steel Frame Shelves 01 and 02** — James Ray Cock; adds two authored storage racks over the existing left/right cover bays.
+- **Modular Airduct Circular 01** — Riley Queen; adds a suspended modular ventilation assembly over the rear service lane.
 
 Official Poly Haven Blender projects are retained below `source-assets/polyhaven/m07/`. Their glTF 2.0 exports and required dependencies are served locally below `public/assets/m07/`. The runtime importer uses the CC0 manifest placements, converts materials to Babylon StandardMaterial for the existing WebGL 1 path, removes normal/occlusion/metallic-roughness channels from the M0.7 runtime materials, and reduces referenced base-colour images to at most 512 pixels. No runtime CDN dependency or graphics API migration is introduced.
 
@@ -111,6 +113,9 @@ The running Babylon scene also exposes `window.__zeroHour.profile`: runtime mesh
 - [Utility Box 02](https://polyhaven.com/a/utility_box_02)
 - [Fire Alarm](https://polyhaven.com/a/fire_alarm)
 - [Security Light](https://polyhaven.com/a/security_light)
+- [Steel Frame Shelves 01](https://polyhaven.com/a/steel_frame_shelves_01)
+- [Steel Frame Shelves 02](https://polyhaven.com/a/steel_frame_shelves_02)
+- [Modular Airduct Circular 01](https://polyhaven.com/a/modular_airduct_circular_01)
 
 The machine-readable source, author, licence, placement and runtime paths are in `public/assets/m07/manifest.json`; the source-side credits are in `source-assets/polyhaven/m07/ASSET_CREDITS.md`.
 

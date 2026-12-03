@@ -49,14 +49,14 @@ M07_ASSETS = (
         "name": "Concrete Road Barrier 02",
         "source_url": "https://polyhaven.com/a/concrete_road_barrier_02",
         "author_fallback": "Amal Kumar",
-        "placement": {"position": [0.0, 0.0, -1.0], "yaw": 0.0, "scale": 1.2},
+        "placement": {"position": [-4.2, 0.0, -3.1], "yaw": 1.57079632679, "scale": 1.2},
     },
     {
         "slug": "utility_box_02",
         "name": "Utility Box 02",
         "source_url": "https://polyhaven.com/a/utility_box_02",
         "author_fallback": "James Ray Cock",
-        "placement": {"position": [12.35, 0.0, -8.4], "yaw": 1.57079632679, "scale": 1.0},
+        "placement": {"position": [10.15, 0.0, -6.2], "yaw": 1.57079632679, "scale": 1.0},
     },
     {
         "slug": "fire_alarm",
@@ -71,6 +71,27 @@ M07_ASSETS = (
         "source_url": "https://polyhaven.com/a/security_light",
         "author_fallback": "Maximilian Schuster",
         "placement": {"position": [12.55, 3.15, 4.4], "yaw": 1.57079632679, "scale": 1.0, "floorAlign": False},
+    },
+    {
+        "slug": "steel_frame_shelves_01",
+        "name": "Steel Frame Shelves 01",
+        "source_url": "https://polyhaven.com/a/steel_frame_shelves_01",
+        "author_fallback": "James Ray Cock",
+        "placement": {"position": [-7.9, 0.0, -1.7], "yaw": 0.0, "scale": 1.2},
+    },
+    {
+        "slug": "steel_frame_shelves_02",
+        "name": "Steel Frame Shelves 02",
+        "source_url": "https://polyhaven.com/a/steel_frame_shelves_02",
+        "author_fallback": "James Ray Cock",
+        "placement": {"position": [7.9, 0.0, -1.7], "yaw": 0.0, "scale": 1.2},
+    },
+    {
+        "slug": "modular_airduct_circular_01",
+        "name": "Modular Airduct Circular 01",
+        "source_url": "https://polyhaven.com/a/modular_airduct_circular_01",
+        "author_fallback": "Riley Queen",
+        "placement": {"position": [0.0, 2.4, -7.5], "yaw": 0.0, "scale": 1.0, "floorAlign": False},
     },
 )
 

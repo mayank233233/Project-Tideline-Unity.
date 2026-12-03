@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M0.8",
+  "assetOrigin": "Original project-authored Blender geometry",
+  "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+  "assets": [
+    {
+      "name": "Industrial Service Hall",
+      "gltfFile": "industrial_service_hall.gltf",
+      "blendSource": "industrial_service_hall.blend",
+      "moduleGroups": [
+        "modular floor cassettes, expansion joints and recessed fixings",
+        "concrete wall bays with inset cladding, service rails and panel joints",
+        "structural steel columns, foot shoes, cap plates and rear portal supports",
+        "framed ceiling panels, acoustic insets, I-beams and linear luminaires",
+        "cargo roller shutter, guide channels, threshold and personnel door",
+        "rectangular HVAC trunk, branch ducts, collars, hangers and cable buses",
+        "wall-mounted electrical cabinets, status panels and perimeter cable raceways"
+      ],
+      "moduleCount": 7,
+      "meshCount": 7,
+      "primitiveDrawCalls": 7,
+      "triangleCount": 30256,
+      "materialNames": [
+        "Concrete",
+        "Floor",
+        "Metal",
+        "PaintedMetal",
+        "Warning",
+        "Signal",
+        "DarkMetal"
+      ],
+      "referencedImages": 0,
+      "license": "Original project-authored geometry; no third-party models or image assets"
+    }
+  ]
+}

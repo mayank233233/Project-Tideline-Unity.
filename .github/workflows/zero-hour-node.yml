@@ -74,13 +74,15 @@ jobs:
           }
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
       - name: Capture Babylon.js software-rendered preview
+        if: always()
         run: |
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=6000 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.7-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1&require-m07=1"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --run-all-compositor-stages-before-draw --virtual-time-budget=10000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.7-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1&require-m07=1"
       - name: Upload software-rendered preview
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: zero-hour-m0.7-actual-gameplay-preview
-          path: ${{ runner.temp }}/zero-hour-m0.6-preview.png
+          path: ${{ runner.temp }}/zero-hour-m0.7-preview.png
           if-no-files-found: error
           retention-days: 7
       - name: Commit downloaded artist source and runtime assets

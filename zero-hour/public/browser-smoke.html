@@ -61,6 +61,7 @@
             const details = {
               webgl1: !!gl && version.indexOf('WebGL 1') !== -1,
               babylonWebGL1: !!runtime.engine && runtime.engine.webGLVersion === 1,
+              lookingDownRange: !!runtime.camera && runtime.camera.getDirection(BABYLON.Vector3.Forward()).z < -0.95,
               canvasSized: canvas.width >= 320 && canvas.height >= 200,
               environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
               renderedScene: centerPixel[3] === 255 && (centerPixel[0] > 20 || centerPixel[1] > 20),

@@ -172,6 +172,8 @@ async function startGameClient() {
   camera.maxZ = 58;
   camera.inertia = 0;
   camera.rotation.set(0, 0, 0);
+  // Babylon cameras face +Z by default; aim explicitly along the game's original -Z forward axis.
+  camera.setTarget(new BABYLON.Vector3(0, 1.65, 7.5));
   scene.activeCamera = camera;
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
@@ -402,8 +404,13 @@ async function startGameClient() {
     const dt = Math.min(0.05, Math.max(0, (now - state.lastFrame) / 1000));
     state.lastFrame = now;
     if (state.playing && !state.paused) move(dt);
-    camera.rotation.x = input.pitch;
-    camera.rotation.y = input.yaw;
+    const pitchCos = Math.cos(input.pitch);
+    const lookDirection = new BABYLON.Vector3(
+      Math.sin(input.yaw) * pitchCos,
+      Math.sin(input.pitch),
+      -Math.cos(input.yaw) * pitchCos
+    );
+    camera.setTarget(camera.position.add(lookDirection));
     for (const target of targets) {
       if (!target.active && now >= target.respawn) {
         target.active = true;

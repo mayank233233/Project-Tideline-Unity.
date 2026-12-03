@@ -40,12 +40,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender
           blender --version
+      - name: Build original M0.8 Blender environment and optimized glTF
+        working-directory: zero-hour
+        run: python scripts/build-m08-environment.py
       - name: Validate every retained Blender source project
         working-directory: zero-hour
         run: python scripts/validate-blender-sources.py
       - name: Validate asset preparation script syntax
         working-directory: zero-hour
-        run: python -m py_compile scripts/fetch-polyhaven-assets.py scripts/validate-blender-sources.py
+        run: python -m py_compile scripts/fetch-polyhaven-assets.py scripts/build-m08-environment.py scripts/build-m08-environment-blender.py scripts/validate-blender-sources.py
       - name: Install pinned Babylon.js packages
         working-directory: zero-hour
         run: npm install --no-audit --no-fund

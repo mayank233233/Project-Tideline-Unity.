@@ -58,6 +58,25 @@
               centerPixel = Array.from(pixel);
               glError = gl.getError();
             }
+            const samplePoints = [];
+            if (gl) {
+              for (const fy of [0.18, 0.36, 0.54, 0.72, 0.88]) {
+                for (const fx of [0.12, 0.30, 0.50, 0.70, 0.88]) {
+                  const sample = new Uint8Array(4);
+                  gl.readPixels(
+                    Math.floor(canvas.width * fx),
+                    Math.floor(canvas.height * fy),
+                    1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample
+                  );
+                  samplePoints.push(Array.from(sample));
+                }
+              }
+            }
+            const visibleGeometrySamples = samplePoints.filter(pixel =>
+              pixel[3] === 255 &&
+              Math.abs(pixel[0] - 9) + Math.abs(pixel[1] - 13) + Math.abs(pixel[2] - 14) > 16
+            ).length;
+
             const details = {
               webgl1: !!gl && version.indexOf('WebGL 1') !== -1,
               babylonWebGL1: !!runtime.engine && runtime.engine.webGLVersion === 1,
@@ -66,7 +85,8 @@
               environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
               detailedPropsLoaded: runtime.propsLoaded === true && runtime.propMeshCount >= 5,
               imageTextureMapsLoaded: runtime.propTextureMapCount >= 3,
-              renderedScene: centerPixel[3] === 255 && (centerPixel[0] > 20 || centerPixel[1] > 20),
+              renderedScene: visibleGeometrySamples >= 4,
+              visibleGeometrySamples,
               centerPixel,
               noWebGLError: !!gl && glError === gl.NO_ERROR,
               gameStarted: !!menu && menu.classList.contains('hidden'),
@@ -76,7 +96,7 @@
               bootError: window.__zeroHourBootError || null
             };
             const passed = Object.entries(details)
-              .filter(([key]) => !['browserErrors', 'centerPixel', 'bootError'].includes(key))
+              .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'bootError'].includes(key))
               .every(([, value]) => value === true);
             document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
             document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');

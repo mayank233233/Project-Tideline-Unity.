@@ -4,9 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
-const PROFILE_PATH = path.join(ROOT, 'docs', 'M0.7_SCENE_PROFILE.json');
+const PROFILE_PATH = path.join(ROOT, 'docs', 'M0.8_SCENE_PROFILE.json');
 const BASE_GLTFS = [
-  'assets/training-bay.gltf',
   'assets/training-bay-props.gltf'
 ];
 
@@ -158,6 +157,11 @@ export function buildProfile() {
   const m06Records = m06Manifest.assets.map(asset => inspectGltf('assets/m06/' + asset.gltfFile));
   const m07Manifest = JSON.parse(readFileSync(path.join(PUBLIC, 'assets/m07/manifest.json'), 'utf8'));
   const m07Records = m07Manifest.assets.map(asset => inspectGltf('assets/m07/' + asset.gltfFile));
+  const m08Manifest = JSON.parse(readFileSync(path.join(PUBLIC, 'assets/m08/manifest.json'), 'utf8'));
+  if (m08Manifest.milestone !== 'M0.8' || !Array.isArray(m08Manifest.assets) || m08Manifest.assets.length !== 1) {
+    throw new Error('M0.8 manifest must describe exactly one industrial service hall.');
+  }
+  const m08Records = m08Manifest.assets.map(asset => inspectGltf('assets/m08/' + asset.gltfFile));
 
   const surfaceMapNames = [
     'concrete-albedo.svg','floor-albedo.svg','metal-albedo.svg','painted-metal-albedo.svg',
@@ -184,7 +188,8 @@ export function buildProfile() {
   const baseline = aggregate(baselineRecords);
   baseline.rgba8TextureBytesEstimate += mapBytes;
   const m07 = aggregate(m07Records);
-  const combined = aggregate([...baselineRecords, ...m07Records]);
+  const m08 = aggregate(m08Records);
+  const combined = aggregate([...baselineRecords, ...m07Records, ...m08Records]);
   combined.rgba8TextureBytesEstimate += mapBytes;
 
   return {
@@ -193,9 +198,10 @@ export function buildProfile() {
     textureEstimate: 'RGBA8 base-level allocation; driver padding, mipmaps and material duplication are not included',
     baselineM06: { ...baseline, assets: baselineRecords, surfaceMaps },
     addedM07: { ...m07, assets: m07Records },
+    addedM08: { ...m08, assets: m08Records },
     combined: {
       ...combined,
-      assets: [...baselineRecords, ...m07Records],
+      assets: [...baselineRecords, ...m07Records, ...m08Records],
       sceneMaterialsAreRuntimeDeduplicated: false
     }
   };
@@ -211,5 +217,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   process.stdout.write(output);
   if (profile.addedM07.triangleCount > 65000) {
     throw new Error('M0.7 runtime triangle budget exceeded: ' + profile.addedM07.triangleCount);
+  }
+  if (profile.addedM08.triangleCount < 1000 || profile.addedM08.triangleCount > 40000) {
+    throw new Error('M0.8 industrial environment triangle budget exceeded: ' + profile.addedM08.triangleCount);
+  }
+  if (profile.addedM08.primitiveDrawCalls < 6 || profile.addedM08.primitiveDrawCalls > 8) {
+    throw new Error('M0.8 industrial environment draw-call budget exceeded: ' + profile.addedM08.primitiveDrawCalls);
+  }
+  if (profile.addedM08.referencedImages !== 0) {
+    throw new Error('M0.8 must reuse the shared SVG surface maps instead of embedding image assets.');
   }
 }

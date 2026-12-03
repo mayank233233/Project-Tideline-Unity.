@@ -441,5 +441,8 @@ function startGameClient() {
     }
     requestAnimationFrame(frame);
   }
-  targetCount();updateInput();resize();requestAnimationFrame(frame);
+  targetCount();updateInput();resize();
+  // Developer/CI preview mode: start without requiring a physical button click.
+  if(new URLSearchParams(window.location.search).get('autostart')==='1') start();
+  requestAnimationFrame(frame);
 }

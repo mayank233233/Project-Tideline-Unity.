@@ -74,3 +74,6 @@ The material maps are procedural stylised surfaces, not scanned production textu
 A follow-up pass adds wall ventilation louvres, a wall-mounted range status console, additional overhead cross-members and structural corner uprights. Static cube props are merged into material/colour batches at initialisation. Their positions and UV repetition are baked into shared buffers, avoiding one draw call per static prop. A small Node test suite checks grouping, vertex transforms and UV scaling. The first-person fictional emitter is reduced and is not drawn behind the title menu.
 
 These are source-level changes with automated unit tests. They do not establish frame rate on the legacy target computer. The CI preview uses software-rendered Chromium and is not a substitute for the E5200 / GMA 3100.
+
+
+The CI screenshot now opens the normal game page with the `autostart=1` preview flag, so the artifact captures the active training view instead of the title overlay. This flag is intended for local/CI preview capture; it does not change the normal launch flow.

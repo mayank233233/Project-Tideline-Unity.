@@ -9,7 +9,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_ROOT = ROOT / "source-assets" / "polyhaven"
+SOURCE_ROOTS = (
+    ROOT / "source-assets" / "polyhaven",
+    ROOT / "source-assets" / "m08",
+)
 
 
 def main() -> int:
@@ -17,9 +20,14 @@ def main() -> int:
     if not blender:
         raise RuntimeError("Blender executable is required for source-project validation.")
 
-    sources = sorted(SOURCE_ROOT.rglob("*.blend"))
+    sources = sorted(
+        source
+        for root in SOURCE_ROOTS if root.exists()
+        for source in root.rglob("*.blend")
+    )
     if not sources:
-        raise RuntimeError(f"No retained Blender source files found under {SOURCE_ROOT}")
+        roots = ", ".join(str(root) for root in SOURCE_ROOTS)
+        raise RuntimeError(f"No retained Blender source files found under: {roots}")
 
     records = []
     expression = (

@@ -41,6 +41,9 @@ jobs:
       - name: Install pinned Babylon.js packages
         working-directory: zero-hour
         run: npm install --no-audit --no-fund
+      - name: Profile static glTF assets and texture memory estimates
+        working-directory: zero-hour
+        run: npm run profile
       - name: Syntax check
         working-directory: zero-hour
         run: npm run check
@@ -63,7 +66,7 @@ jobs:
       - name: Run headless Chromium Babylon.js WebGL 1 smoke test
         run: |
           google-chrome --version
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&require-m06=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&require-m06=1&require-m07=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
           grep -q 'data-browser-smoke="passed"' "$RUNNER_TEMP/zero-hour-browser-dom.html" || {
             cat "$RUNNER_TEMP/zero-hour-browser-dom.html"
             cat "$RUNNER_TEMP/zero-hour-server.log"
@@ -72,11 +75,11 @@ jobs:
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
       - name: Capture Babylon.js software-rendered preview
         run: |
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=6000 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.6-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1&require-m07=1"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=6000 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.7-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1&require-m07=1"
       - name: Upload software-rendered preview
         uses: actions/upload-artifact@v4
         with:
-          name: zero-hour-m0.6-actual-gameplay-preview
+          name: zero-hour-m0.7-actual-gameplay-preview
           path: ${{ runner.temp }}/zero-hour-m0.6-preview.png
           if-no-files-found: error
           retention-days: 7
@@ -85,11 +88,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add zero-hour/public/assets/m06 zero-hour/source-assets/polyhaven
+          git add zero-hour/public/assets/m06 zero-hour/public/assets/m07 zero-hour/source-assets/polyhaven zero-hour/docs/M0.7_SCENE_PROFILE.json
           if git diff --cached --quiet; then
             echo "Artist assets already committed."
           else
-            git commit -m "Add Poly Haven CC0 artist assets for ZERO HOUR M0.6"
+            git commit -m "Add Poly Haven CC0 environment assets for ZERO HOUR M0.7"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Stop local ZERO HOUR server

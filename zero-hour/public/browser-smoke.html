@@ -47,11 +47,25 @@
             code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
           }));
           const sampleAfterFrames = attempt => {
-            if ((runtime.renderFrames || 0) < 4 && attempt < 40) {
+            if (!runtime.ready && attempt < 40) {
               setTimeout(() => sampleAfterFrames(attempt + 1), 50);
               return;
             }
-            if (runtime.scene) runtime.scene.render();
+            // Virtual-time Chrome may defer rAF. Explicitly step Babylon's render
+            // lifecycle and inspect the framebuffer and draw-call counter.
+            if (runtime.scene && runtime.engine) {
+              for (let frame = 0; frame < 3; frame++) {
+                runtime.engine.beginFrame();
+                runtime.scene.render();
+                runtime.engine.endFrame();
+              }
+              if (runtime.profile && runtime.sceneInstrumentation) {
+                runtime.profile.drawCallsLastFrame = runtime.sceneInstrumentation.drawCallsCounter.current;
+                runtime.profile.activeMeshesLastFrame = runtime.scene.getActiveMeshes().length;
+                runtime.profile.frameTimeMsAverage = runtime.sceneInstrumentation.frameTimeCounter.lastSecAverage || 0;
+                runtime.profile.renderTimeMsAverage = runtime.sceneInstrumentation.renderTimeCounter.lastSecAverage || 0;
+              }
+            }
             let version = '';
             let glError = -1;
             let centerPixel = [0, 0, 0, 0];

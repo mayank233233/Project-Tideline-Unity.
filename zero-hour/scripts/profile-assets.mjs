@@ -46,10 +46,10 @@ function imageDimensions(uri, baseDirectory) {
   }
   if (extension === 'svg' || bytes.subarray(0, 256).toString('utf8').includes('<svg')) {
     const svg = bytes.toString('utf8');
-    const tag = /<svg\\b[^>]*>/i.exec(svg)?.[0] || '';
-    const width = /\\bwidth=["']([0-9.]+)/i.exec(tag);
-    const height = /\\bheight=["']([0-9.]+)/i.exec(tag);
-    const viewBox = /\\bviewBox=["']\\s*[-0-9.]+\\s+[-0-9.]+\\s+([0-9.]+)\\s+([0-9.]+)/i.exec(tag);
+    const tag = /<svg\b[^>]*>/i.exec(svg)?.[0] || '';
+    const width = /\bwidth=["']([0-9.]+)/i.exec(tag);
+    const height = /\bheight=["']([0-9.]+)/i.exec(tag);
+    const viewBox = /\bviewBox=["']\s*[-0-9.]+\s+[-0-9.]+\s+([0-9.]+)\s+([0-9.]+)/i.exec(tag);
     return {
       width: width ? Number(width[1]) : (viewBox ? Number(viewBox[1]) : 0),
       height: height ? Number(height[1]) : (viewBox ? Number(viewBox[2]) : 0),

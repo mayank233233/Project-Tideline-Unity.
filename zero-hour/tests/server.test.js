@@ -65,7 +65,7 @@ test('static server responds with Babylon.js, the glTF environment and health en
 
   const props = await fetch(baseUrl + '/assets/training-bay-props.gltf');
   assert.equal(props.status, 200);
-  assert.match(props.headers.get('content-type') || '', /model\\/gltf\\+json/);
+  assert.ok((props.headers.get('content-type') || '').includes('model/gltf+json'));
   const propPack = await props.json();
   assert.equal(propPack.asset.version, '2.0');
   assert.ok(propPack.nodes.length >= 10);

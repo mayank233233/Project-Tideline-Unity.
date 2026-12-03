@@ -90,8 +90,8 @@ test('static server responds with Babylon.js, the glTF environment and health en
   for (const file of surfaceMaps) {
     const response = await fetch(baseUrl + '/assets/textures/' + file);
     assert.equal(response.status, 200, 'missing authored surface map: ' + file);
-    assert.match(response.headers.get('content-type') || '', /image\\/svg\\+xml/);
-    assert.match(await response.text(), /<svg\\b/);
+    assert.equal((response.headers.get('content-type') || '').split(';')[0], 'image/svg+xml');
+    assert.ok((await response.text()).includes('<svg'));
   }
 
   const script = await fetch(baseUrl + '/js/input.js');

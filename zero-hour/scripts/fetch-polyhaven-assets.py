@@ -174,8 +174,13 @@ def simplify_materials_for_webgl1(gltf_path: Path) -> int:
 def validate_blender_source(path: Path) -> None:
     if not path.is_file() or path.stat().st_size < 1024:
         raise ValueError(f"Blender source is missing or too small: {path}")
-    if path.read_bytes()[:7] != b"BLENDER":
-        raise ValueError(f"Downloaded source is not a Blender project: {path}")
+    signature = path.read_bytes()[:64]
+    if signature[:7] != b"BLENDER":
+        raise ValueError(
+            f"Downloaded source is not a Blender project: {path}; "
+            f"size={path.stat().st_size}; signature_hex={signature.hex()}; "
+            f"signature_text={signature[:48]!r}"
+        )
 
 
 def validate_gltf(gltf_path: Path) -> dict:

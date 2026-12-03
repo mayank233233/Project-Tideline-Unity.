@@ -57,20 +57,25 @@
           setTimeout(() => {
             let version = '';
             let glError = -1;
-            let pixelAlpha = 0;
+            let centerPixel = [0, 0, 0, 0];
             if (gl) {
               gl.finish();
               version = String(gl.getParameter(gl.VERSION));
               const pixel = new Uint8Array(4);
-              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-              pixelAlpha = pixel[3];
+              gl.readPixels(
+                Math.floor(canvas.width / 2),
+                Math.floor(canvas.height / 2),
+                1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel
+              );
+              centerPixel = Array.from(pixel);
               glError = gl.getError();
             }
 
             const details = {
               webgl1: !!gl && version.indexOf('WebGL 1') !== -1,
               canvasSized: canvas.width >= 320 && canvas.height >= 200,
-              renderedFrame: pixelAlpha === 255,
+              renderedScene: centerPixel[3] === 255 && (centerPixel[0] > 40 || centerPixel[1] > 40),
+              centerPixel,
               noWebGLError: !!gl && glError === gl.NO_ERROR,
               gameStarted: !!menu && menu.classList.contains('hidden'),
               pauseWorks: !!pausePanel && !pausePanel.classList.contains('hidden'),

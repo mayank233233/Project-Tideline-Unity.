@@ -1,4 +1,4 @@
-name: ZERO HOUR Node tests
+name: ZERO HOUR automated and browser tests
 
 on:
   push:
@@ -52,6 +52,16 @@ jobs:
             exit 1
           }
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
+      - name: Capture software-rendered arena preview
+        run: |
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=1200 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.2-preview.png" http://127.0.0.1:8080/
+      - name: Upload software-rendered arena preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: zero-hour-m0.2-swiftshader-preview
+          path: ${{ runner.temp }}/zero-hour-m0.2-preview.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Stop local ZERO HOUR server
         if: always()
         run: |

@@ -41,3 +41,29 @@ The renderer uses a deliberately small WebGL 1 pipeline. Output resolution and i
 ## Tests
 
 `npm test` uses Node's built-in test runner against the same input module used by the browser client. Tests cover both mouse modes, direction, sensitivity parity, mode transitions, yaw-relative movement, focus reset and pitch limits. The static server smoke test covers the health endpoint, page/asset delivery and basic invalid-request handling.
+
+## M0.2 — Industrial environment and material pass
+
+M0.2 adds a compact industrial presentation pass to the existing WebGL 1 practice arena:
+
+- Procedural 64×64 tileable concrete, floor, metal, painted-metal, rubber and hazard textures, generated once during startup without external downloads.
+- WebGL 1 UV coordinates and a lightweight textured shader with a flat-colour shader fallback.
+- Textured arena floor and perimeter walls, metal wall supports and pipe runs, a framed rear access panel, overhead beams and light strips, and floor safety markings.
+- Existing cover geometry, targets, controls, score system, pause flow and fictional Arc Pulse remain in place.
+- Shared cube/octahedron geometry and small power-of-two textures are reused; no real-time shadow or physically based rendering system was added.
+
+### M0.2 launch and checks
+
+Run the existing commands from this directory:
+
+```sh
+npm test
+npm run check
+npm start
+```
+
+The checks include the new materials module syntax and static-server delivery of that module. Browser shader compilation and visual inspection still require an actual browser session. Target-PC frame rate, visual quality and driver behaviour have not been measured on the E5200 / GMA 3100 machine.
+
+### Known limitations
+
+The material maps are procedural stylised surfaces, not scanned production textures. The arena remains a compact practice range with static low-poly props; it does not yet have character models, animation, sound, multiplayer, server-authoritative gameplay, full round flow, dynamic lighting or real-time shadows. The flat-colour fallback keeps the previous rendering path available when the textured shader or canvas texture creation is unavailable.

@@ -1,4 +1,5 @@
 import { InputController } from './input.js';
+import { createMaterialLibrary } from './materials.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -33,7 +34,57 @@ function startGameClient() {
     [-9,1.5,-1.2], [9,1.5,-1.2], [0,1.55,4]
   ].map((p,i)=>({x:p[0],y:p[1],z:p[2],active:true,respawn:0,phase:i*0.9}));
 
+  // Fixed industrial dressing. These are static low-poly pieces with reused cube geometry.
+  const sceneDetails = [
+    {p:[-11,1.8,-13.38],s:[.24,3.6,.18],c:[.38,.43,.41],m:'metal',uv:[1,4]},
+    {p:[11,1.8,-13.38],s:[.24,3.6,.18],c:[.38,.43,.41],m:'metal',uv:[1,4]},
+    {p:[-13.38,1.8,-10.5],s:[.18,3.6,.24],c:[.38,.43,.41],m:'metal',uv:[1,4]},
+    {p:[13.38,1.8,10.5],s:[.18,3.6,.24],c:[.38,.43,.41],m:'metal',uv:[1,4]},
+    {p:[0,1.28,-13.34],s:[2.72,2.46,.10],c:[.21,.27,.27],m:'rubber',uv:[2,2]},
+    {p:[-1.47,1.42,-13.25],s:[.14,2.9,.12],c:[.48,.53,.49],m:'metal',uv:[1,3]},
+    {p:[1.47,1.42,-13.25],s:[.14,2.9,.12],c:[.48,.53,.49],m:'metal',uv:[1,3]},
+    {p:[0,2.86,-13.25],s:[3.08,.15,.12],c:[.48,.53,.49],m:'metal',uv:[3,1]},
+    {p:[0,2.57,-13.18],s:[1.26,.10,.035],c:[.78,.62,.34],m:'hazard',uv:[2,1]},
+    {p:[0,3.05,-13.34],s:[21,.13,.13],c:[.40,.46,.43],m:'metal',uv:[12,1]},
+    {p:[-13.34,3.02,0],s:[.13,.13,21],c:[.40,.46,.43],m:'metal',uv:[12,1]},
+    {p:[13.34,3.02,0],s:[.13,.13,21],c:[.40,.46,.43],m:'metal',uv:[12,1]},
+    {p:[0,3.83,-7],s:[25,.14,.18],c:[.35,.41,.39],m:'metal',uv:[12,1]},
+    {p:[0,3.83,7],s:[25,.14,.18],c:[.35,.41,.39],m:'metal',uv:[12,1]},
+    {p:[0,3.72,-7],s:[2.8,.055,.09],c:[.83,.75,.55],m:null,uv:[1,1]},
+    {p:[0,3.72,7],s:[2.8,.055,.09],c:[.83,.75,.55],m:null,uv:[1,1]},
+    {p:[-3.9,.018,0],s:[.09,.018,13],c:[.78,.61,.32],m:'hazard',uv:[1,8]},
+    {p:[3.9,.018,0],s:[.09,.018,13],c:[.78,.61,.32],m:'hazard',uv:[1,8]}
+  ];
+
   const vertexSource = [
+    'attribute vec3 aPosition;',
+    'attribute vec3 aNormal;',
+    'attribute vec2 aUV;',
+    'uniform mat4 uMVP;',
+    'uniform vec3 uColor;',
+    'uniform vec2 uUVScale;',
+    'varying vec3 vColor;',
+    'varying vec2 vUV;',
+    'void main(){',
+    'vec3 l=normalize(vec3(-0.35,0.82,0.44));',
+    'float d=max(dot(normalize(aNormal),l),0.0);',
+    'vColor=uColor*(0.43+0.57*d);',
+    'vUV=aUV*uUVScale;',
+    'gl_Position=uMVP*vec4(aPosition,1.0);',
+    '}'
+  ].join('\n');
+  const fragmentSource = [
+    'precision mediump float;',
+    'uniform sampler2D uTexture;',
+    'uniform float uUseTexture;',
+    'varying vec3 vColor;',
+    'varying vec2 vUV;',
+    'void main(){',
+    'vec3 texel=mix(vec3(1.0),texture2D(uTexture,vUV).rgb,uUseTexture);',
+    'gl_FragColor=vec4(vColor*texel,1.0);',
+    '}'
+  ].join('\n');
+  const legacyVertexSource = [
     'attribute vec3 aPosition;',
     'attribute vec3 aNormal;',
     'uniform mat4 uMVP;',
@@ -42,11 +93,11 @@ function startGameClient() {
     'void main(){',
     'vec3 l=normalize(vec3(-0.35,0.82,0.44));',
     'float d=max(dot(normalize(aNormal),l),0.0);',
-    'vColor=uColor*(0.48+0.52*d);',
+    'vColor=uColor*(0.43+0.57*d);',
     'gl_Position=uMVP*vec4(aPosition,1.0);',
     '}'
   ].join('\n');
-  const fragmentSource = [
+  const legacyFragmentSource = [
     'precision mediump float;',
     'varying vec3 vColor;',
     'void main(){gl_FragColor=vec4(vColor,1.0);}'
@@ -63,20 +114,60 @@ function startGameClient() {
     }
     return s;
   }
-  const program=gl.createProgram();
-  const vs=shader(gl.VERTEX_SHADER,vertexSource);
-  const fs=shader(gl.FRAGMENT_SHADER,fragmentSource);
-  gl.attachShader(program,vs); gl.attachShader(program,fs); gl.linkProgram(program);
-  gl.deleteShader(vs); gl.deleteShader(fs);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)||'Shader link failed');
+  function linkProgram(vertexText,fragmentText) {
+    let vs=null,fs=null,linked=null;
+    try {
+      vs=shader(gl.VERTEX_SHADER,vertexText);
+      fs=shader(gl.FRAGMENT_SHADER,fragmentText);
+      linked=gl.createProgram();
+      gl.attachShader(linked,vs);
+      gl.attachShader(linked,fs);
+      gl.linkProgram(linked);
+      if(!gl.getProgramParameter(linked,gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(linked)||'Shader link failed');
+      }
+      return linked;
+    } catch(error) {
+      if(linked) gl.deleteProgram(linked);
+      throw error;
+    } finally {
+      if(vs) gl.deleteShader(vs);
+      if(fs) gl.deleteShader(fs);
+    }
+  }
+  let texturedPipeline=true;
+  let program;
+  try {
+    program=linkProgram(vertexSource,fragmentSource);
+  } catch(error) {
+    texturedPipeline=false;
+    console.warn('ZERO HOUR: textured shader unavailable; using flat-colour fallback.',error);
+    program=linkProgram(legacyVertexSource,legacyFragmentSource);
+  }
   gl.useProgram(program);
   const aPosition=gl.getAttribLocation(program,'aPosition');
   const aNormal=gl.getAttribLocation(program,'aNormal');
+  const aUV=gl.getAttribLocation(program,'aUV');
   const uMVP=gl.getUniformLocation(program,'uMVP');
   const uColor=gl.getUniformLocation(program,'uColor');
+  const uUVScale=gl.getUniformLocation(program,'uUVScale');
+  const uTexture=gl.getUniformLocation(program,'uTexture');
+  const uUseTexture=gl.getUniformLocation(program,'uUseTexture');
+  let materialTextures=Object.create(null);
+  if(texturedPipeline) {
+    try {
+      materialTextures=createMaterialLibrary(gl);
+    } catch(error) {
+      console.warn('ZERO HOUR: procedural materials unavailable; using flat colours.',error);
+    }
+  }
+  if(uTexture!==null) gl.uniform1i(uTexture,0);
 
   function addFace(out,n,p) {
-    for(const i of [0,1,2,0,2,3]) out.push(p[i][0],p[i][1],p[i][2],n[0],n[1],n[2]);
+    const uv=[[0,0],[1,0],[1,1],[0,1]];
+    for(const i of [0,1,2,0,2,3]) {
+      out.push(p[i][0],p[i][1],p[i][2],n[0],n[1],n[2],uv[i][0],uv[i][1]);
+    }
   }
   function cubeData() {
     const v=[];
@@ -96,7 +187,10 @@ function startGameClient() {
     for(const ix of f) {
       const a=p[ix[0]],b=p[ix[1]],c=p[ix[2]];
       const n=unit(cross([b[0]-a[0],b[1]-a[1],b[2]-a[2]],[c[0]-a[0],c[1]-a[1],c[2]-a[2]]));
-      for(const j of ix) out.push(p[j][0],p[j][1],p[j][2],n[0],n[1],n[2]);
+      for(const j of ix) {
+        const v=p[j];
+        out.push(v[0],v[1],v[2],n[0],n[1],n[2],0.5+v[0]*0.7,0.5+v[2]*0.7);
+      }
     }
     return out;
   }
@@ -104,7 +198,7 @@ function startGameClient() {
     const buffer=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
-    return {buffer,count:data.length/6};
+    return {buffer,count:data.length/8};
   }
   const cube=mesh(cubeData()), octa=mesh(octaData());
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
@@ -127,13 +221,25 @@ function startGameClient() {
     return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1];
   }
   function model(x,y,z,sx,sy,sz) { return [sx,0,0,0,0,sy,0,0,0,0,sz,0,x,y,z,1]; }
-  function draw(m,pv,pos,size,color) {
+  function draw(m,pv,pos,size,color,material=null,uvScale=[1,1]) {
     gl.uniformMatrix4fv(uMVP,false,new Float32Array(multiply(pv,model(pos[0],pos[1],pos[2],size[0],size[1],size[2]))));
     gl.uniform3fv(uColor,new Float32Array(color));
+    if(uUVScale!==null) gl.uniform2fv(uUVScale,new Float32Array(uvScale));
+    const texture=material?materialTextures[material]:null;
+    if(uUseTexture!==null) gl.uniform1f(uUseTexture,texture?1:0);
+    if(texture) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);
-    gl.enableVertexAttribArray(aPosition); gl.enableVertexAttribArray(aNormal);
-    gl.vertexAttribPointer(aPosition,3,gl.FLOAT,false,24,0);
-    gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,24,12);
+    gl.enableVertexAttribArray(aPosition);
+    gl.enableVertexAttribArray(aNormal);
+    gl.vertexAttribPointer(aPosition,3,gl.FLOAT,false,32,0);
+    gl.vertexAttribPointer(aNormal,3,gl.FLOAT,false,32,12);
+    if(aUV>=0) {
+      gl.enableVertexAttribArray(aUV);
+      gl.vertexAttribPointer(aUV,2,gl.FLOAT,false,32,24);
+    }
     gl.drawArrays(gl.TRIANGLES,0,m.count);
   }
   function direction() {
@@ -195,14 +301,17 @@ function startGameClient() {
     const projection=perspective(Math.PI/2.7,canvas.width/canvas.height,.1,55);
     const pv=multiply(projection,lookAt(eye,center,[0,1,0]));
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    draw(cube,pv,[0,-.18,0],[28,.36,28],[.22,.27,.27]);
-    draw(cube,pv,[0,1.3,-13.7],[28,2.6,.5],[.18,.24,.25]);
-    draw(cube,pv,[0,1.3,13.7],[28,2.6,.5],[.18,.24,.25]);
-    draw(cube,pv,[-13.7,1.3,0],[.5,2.6,28],[.18,.24,.25]);
-    draw(cube,pv,[13.7,1.3,0],[.5,2.6,28],[.18,.24,.25]);
+    draw(cube,pv,[0,-.18,0],[28,.36,28],[.22,.27,.27],'floor',[12,12]);
+    draw(cube,pv,[0,1.3,-13.7],[28,2.6,.5],[.18,.24,.25],'concrete',[10,2]);
+    draw(cube,pv,[0,1.3,13.7],[28,2.6,.5],[.18,.24,.25],'concrete',[10,2]);
+    draw(cube,pv,[-13.7,1.3,0],[.5,2.6,28],[.18,.24,.25],'concrete',[2,10]);
+    draw(cube,pv,[13.7,1.3,0],[.5,2.6,28],[.18,.24,.25],'concrete',[2,10]);
+    for(const item of sceneDetails) {
+      draw(cube,pv,item.p,item.s,item.c,item.m,item.uv);
+    }
     for(const b of boxes) {
-      draw(cube,pv,[b[0],b[4]/2,b[1]],[b[2],b[4],b[3]],[.30,.35,.34]);
-      draw(cube,pv,[b[0],b[4]+.035,b[1]],[b[2]+.06,.07,b[3]+.06],[.46,.43,.34]);
+      draw(cube,pv,[b[0],b[4]/2,b[1]],[b[2],b[4],b[3]],[.30,.35,.34],'paintedMetal',[2,2]);
+      draw(cube,pv,[b[0],b[4]+.035,b[1]],[b[2]+.06,.07,b[3]+.06],[.46,.43,.34],'metal',[2,1]);
     }
     for(const t of targets) {
       if(!t.active) { if(now>=t.respawn) {t.active=true;targetCount();} else continue; }
@@ -216,11 +325,11 @@ function startGameClient() {
     // Rendered after the arena with depth testing disabled so it remains fixed to the view.
     const bob=Math.sin(now*.008)*.012;
     gl.disable(gl.DEPTH_TEST);
-    draw(cube,projection,[.38,-.31+bob,-.86],[.27,.17,.38],[.13,.18,.18]);
-    draw(cube,projection,[.38,-.25+bob,-1.08],[.10,.09,.25],[.22,.27,.26]);
-    draw(cube,projection,[.38,-.205+bob,-.90],[.15,.035,.25],[.52,.39,.18]);
-    draw(cube,projection,[.42,-.43+bob,-.79],[.13,.22,.16],[.10,.13,.14]);
-    draw(cube,projection,[.55,-.28+bob,-.88],[.045,.14,.19],[.25,.43,.39]);
+    draw(cube,projection,[.38,-.31+bob,-.86],[.27,.17,.38],[.13,.18,.18],'rubber',[1,2]);
+    draw(cube,projection,[.38,-.25+bob,-1.08],[.10,.09,.25],[.22,.27,.26],'paintedMetal',[1,2]);
+    draw(cube,projection,[.38,-.205+bob,-.90],[.15,.035,.25],[.52,.39,.18],'hazard',[2,1]);
+    draw(cube,projection,[.42,-.43+bob,-.79],[.13,.22,.16],[.10,.13,.14],'rubber',[1,1]);
+    draw(cube,projection,[.55,-.28+bob,-.88],[.045,.14,.19],[.25,.43,.39],null,[1,1]);
     gl.enable(gl.DEPTH_TEST);
   }
   function updateInput() {

@@ -43,7 +43,7 @@ test('static server responds with Babylon.js, the glTF environment and health en
 
   const page = await fetch(baseUrl);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Babylon.js/);
+  assert.match(await page.text(), /BABYLON\\.JS/i);
 
   const engine = await fetch(baseUrl + '/vendor/babylon.js');
   assert.equal(engine.status, 200, 'Babylon.js core must be installed');

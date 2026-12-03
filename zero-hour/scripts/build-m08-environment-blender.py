@@ -50,14 +50,15 @@ def _append_box(material, location, dimensions, bevel, yaw):
     bm = BMS[material]
     created = bmesh.ops.create_cube(bm, size=1.0)
     verts = created["verts"]
-    edges = created["edges"]
+    faces = created["faces"]
+    edges = list({edge for face in faces for edge in face.edges})
     cx, cy, cz = location
     dx, dy, dz = dimensions
     c, s = math.cos(yaw), math.sin(yaw)
     for vert in verts:
         x, y, z = vert.co.x * dx, vert.co.y * dy, vert.co.z * dz
         vert.co = (cx + x * c + z * s, cy + y, cz - x * s + z * c)
-    for face in created["faces"]:
+    for face in faces:
         face.material_index = 0
     if bevel > 0.002:
         bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, profile=0.5, clamp_overlap=True)

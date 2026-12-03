@@ -46,7 +46,12 @@
           window.dispatchEvent(new KeyboardEvent('keydown', {
             code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
           }));
-          setTimeout(() => {
+          const sampleAfterFrames = attempt => {
+            if ((runtime.renderFrames || 0) < 4 && attempt < 40) {
+              setTimeout(() => sampleAfterFrames(attempt + 1), 50);
+              return;
+            }
+            if (runtime.scene) runtime.scene.render();
             let version = '';
             let glError = -1;
             let centerPixel = [0, 0, 0, 0];
@@ -86,6 +91,7 @@
               detailedPropsLoaded: runtime.propsLoaded === true && runtime.propMeshCount >= 5,
               imageTextureMapsLoaded: runtime.propTextureMapCount >= 3,
               environmentAlbedoMapsLoaded: runtime.environmentTextureMapCount >= 8,
+              renderLoopActive: (runtime.renderFrames || 0) >= 4,
               artistAuthoredM06AssetsLoaded: new URLSearchParams(window.location.search).get('require-m06') !== '1' ||
                 (runtime.heroAssetsLoaded === true && runtime.heroAssetCount >= 2 && runtime.heroTriangleCount > 1000 && runtime.heroTriangleCount <= 60000),
               renderedScene: visibleGeometrySamples >= 4,
@@ -103,9 +109,10 @@
               .every(([, value]) => value === true);
             document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
             document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
-          }, 220);
-        }, 220);
-      }, 220);
+          };
+          sampleAfterFrames(0);
+        }, 500);
+      }, 500);
     });
   </script>
 </body>

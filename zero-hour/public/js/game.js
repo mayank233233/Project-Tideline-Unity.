@@ -230,7 +230,7 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
+  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
 
   let imported;
   try {
@@ -518,6 +518,7 @@ async function startGameClient() {
     if (now - state.lastShot > 260) $('charge-fill')?.style && ($('charge-fill').style.transform = 'scaleX(1)');
     if (now > state.toastUntil) toast.textContent = '';
     scene.render();
+    window.__zeroHour.renderFrames++;
     state.frameCount++;
     if (now - state.fpsStart >= 700) {
       $('fps-readout').textContent = 'FPS ' + Math.round(state.frameCount * 1000 / (now - state.fpsStart));

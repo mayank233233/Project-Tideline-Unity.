@@ -63,7 +63,7 @@ jobs:
       - name: Run headless Chromium Babylon.js WebGL 1 smoke test
         run: |
           google-chrome --version
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=7000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&require-m06=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&require-m06=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
           grep -q 'data-browser-smoke="passed"' "$RUNNER_TEMP/zero-hour-browser-dom.html" || {
             cat "$RUNNER_TEMP/zero-hour-browser-dom.html"
             cat "$RUNNER_TEMP/zero-hour-server.log"
@@ -72,7 +72,7 @@ jobs:
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
       - name: Capture Babylon.js software-rendered preview
         run: |
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=2500 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.6-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=6000 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.6-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1"
       - name: Upload software-rendered preview
         uses: actions/upload-artifact@v4
         with:

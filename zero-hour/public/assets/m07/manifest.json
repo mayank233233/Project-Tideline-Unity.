@@ -12,11 +12,11 @@
       "triangleCount": 23822,
       "placement": {
         "position": [
+          -4.2,
           0.0,
-          0.0,
-          -1.0
+          -3.1
         ],
-        "yaw": 0.0,
+        "yaw": 1.57079632679,
         "scale": 1.2
       }
     },
@@ -30,9 +30,9 @@
       "triangleCount": 6268,
       "placement": {
         "position": [
-          12.35,
+          10.15,
           0.0,
-          -8.4
+          -6.2
         ],
         "yaw": 1.57079632679,
         "scale": 1.0
@@ -72,6 +72,61 @@
           4.4
         ],
         "yaw": 1.57079632679,
+        "scale": 1.0,
+        "floorAlign": false
+      }
+    },
+    {
+      "slug": "steel_frame_shelves_01",
+      "name": "Steel Frame Shelves 01",
+      "author": "James Ray Cock",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/steel_frame_shelves_01",
+      "gltfFile": "steel_frame_shelves_01/steel_frame_shelves_01.gltf",
+      "triangleCount": 4348,
+      "placement": {
+        "position": [
+          -7.9,
+          0.0,
+          -1.7
+        ],
+        "yaw": 0.0,
+        "scale": 1.2
+      }
+    },
+    {
+      "slug": "steel_frame_shelves_02",
+      "name": "Steel Frame Shelves 02",
+      "author": "James Ray Cock",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/steel_frame_shelves_02",
+      "gltfFile": "steel_frame_shelves_02/steel_frame_shelves_02.gltf",
+      "triangleCount": 4348,
+      "placement": {
+        "position": [
+          7.9,
+          0.0,
+          -1.7
+        ],
+        "yaw": 0.0,
+        "scale": 1.2
+      }
+    },
+    {
+      "slug": "modular_airduct_circular_01",
+      "name": "Modular Airduct Circular 01",
+      "author": "Riley Queen",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/modular_airduct_circular_01",
+      "gltfFile": "modular_airduct_circular_01/modular_airduct_circular_01.gltf",
+      "triangleCount": 14280,
+      "placement": {
+        "position": [
+          0.0,
+          2.4,
+          -7.5
+        ],
+        "yaw": 0.0,
         "scale": 1.0,
         "floorAlign": false
       }

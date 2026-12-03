@@ -30,3 +30,24 @@ Official Blender source projects and dependencies are retained with the optimise
 - License: CC0 1.0 Universal
 - Runtime file: public/assets/m07/security_light/
 - Blender source: source-assets/polyhaven/m07/security_light/
+
+## Steel Frame Shelves 01
+- Artist(s): James Ray Cock
+- Source: https://polyhaven.com/a/steel_frame_shelves_01
+- License: CC0 1.0 Universal
+- Runtime file: public/assets/m07/steel_frame_shelves_01/
+- Blender source: source-assets/polyhaven/m07/steel_frame_shelves_01/
+
+## Steel Frame Shelves 02
+- Artist(s): James Ray Cock
+- Source: https://polyhaven.com/a/steel_frame_shelves_02
+- License: CC0 1.0 Universal
+- Runtime file: public/assets/m07/steel_frame_shelves_02/
+- Blender source: source-assets/polyhaven/m07/steel_frame_shelves_02/
+
+## Modular Airduct Circular 01
+- Artist(s): Riley Queen
+- Source: https://polyhaven.com/a/modular_airduct_circular_01
+- License: CC0 1.0 Universal
+- Runtime file: public/assets/m07/modular_airduct_circular_01/
+- Blender source: source-assets/polyhaven/m07/modular_airduct_circular_01/

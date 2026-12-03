@@ -169,13 +169,13 @@
     ]
   },
   "addedM07": {
-    "meshRecords": 6,
-    "meshInstances": 6,
-    "primitiveDrawCalls": 7,
-    "triangleCount": 37463,
-    "materialDefinitions": 6,
-    "referencedImages": 5,
-    "rgba8TextureBytesEstimate": 5242880,
+    "meshRecords": 24,
+    "meshInstances": 24,
+    "primitiveDrawCalls": 25,
+    "triangleCount": 60439,
+    "materialDefinitions": 10,
+    "referencedImages": 8,
+    "rgba8TextureBytesEstimate": 8388608,
     "assets": [
       {
         "file": "assets/m07/concrete_road_barrier_02/concrete_road_barrier_02.gltf",
@@ -267,17 +267,80 @@
             "rgba8Bytes": 1048576
           }
         ]
+      },
+      {
+        "file": "assets/m07/steel_frame_shelves_01/steel_frame_shelves_01.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 4348,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 142312,
+        "images": [
+          {
+            "name": "steel_frame_shelves_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/steel_frame_shelves_02/steel_frame_shelves_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 4348,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 142344,
+        "images": [
+          {
+            "name": "steel_frame_shelves_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/modular_airduct_circular_01/modular_airduct_circular_01.gltf",
+        "meshRecords": 16,
+        "meshInstances": 16,
+        "nodeCount": 16,
+        "primitiveDrawCalls": 16,
+        "triangleCount": 14280,
+        "materialDefinitions": 2,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 485456,
+        "images": [
+          {
+            "name": "modular_airduct_circular_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
       }
     ]
   },
   "combined": {
-    "meshRecords": 25,
-    "meshInstances": 31,
-    "primitiveDrawCalls": 71,
-    "triangleCount": 105290,
-    "materialDefinitions": 22,
-    "referencedImages": 11,
-    "rgba8TextureBytesEstimate": 10534912,
+    "meshRecords": 43,
+    "meshInstances": 49,
+    "primitiveDrawCalls": 89,
+    "triangleCount": 128266,
+    "materialDefinitions": 26,
+    "referencedImages": 14,
+    "rgba8TextureBytesEstimate": 13680640,
     "assets": [
       {
         "file": "assets/training-bay.gltf",
@@ -460,6 +523,69 @@
           },
           {
             "name": "security_light_diff-security_light_alpha",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/steel_frame_shelves_01/steel_frame_shelves_01.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 4348,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 142312,
+        "images": [
+          {
+            "name": "steel_frame_shelves_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/steel_frame_shelves_02/steel_frame_shelves_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 4348,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 142344,
+        "images": [
+          {
+            "name": "steel_frame_shelves_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/modular_airduct_circular_01/modular_airduct_circular_01.gltf",
+        "meshRecords": 16,
+        "meshInstances": 16,
+        "nodeCount": 16,
+        "primitiveDrawCalls": 16,
+        "triangleCount": 14280,
+        "materialDefinitions": 2,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 485456,
+        "images": [
+          {
+            "name": "modular_airduct_circular_01_diff",
             "width": 512,
             "height": 512,
             "format": "jpeg",

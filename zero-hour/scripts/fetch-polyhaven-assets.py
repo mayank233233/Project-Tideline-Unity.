@@ -29,14 +29,14 @@ ASSETS = (
         "name": "Portable Generator",
         "source_url": "https://polyhaven.com/a/portable_generator",
         "author_fallback": "James Ray Cock",
-        "placement": {"position": [-9.15, 0.0, -4.65], "yaw": -1.57079632679, "scale": 1.35},
+        "placement": {"position": [-6.6, 0.0, -4.65], "yaw": -1.57079632679, "scale": 1.5},
     },
     {
         "slug": "power_box_01",
         "name": "Power Box 01",
         "source_url": "https://polyhaven.com/a/power_box_01",
         "author_fallback": "Rico Cilliers and Yann Kervran",
-        "placement": {"position": [9.85, 0.0, -5.45], "yaw": 1.57079632679, "scale": 1.35},
+        "placement": {"position": [6.6, 0.0, -5.2], "yaw": 1.57079632679, "scale": 1.65},
     },
 )
 

@@ -38,11 +38,15 @@ jobs:
       - name: Install Blender for source-project validation
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
       - name: Build original M0.8 Blender industrial service hall
         working-directory: zero-hour
-        run: python scripts/build-m08-environment.py
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: |
+          blender --background --factory-startup --python-expr "import numpy; print('Blender NumPy:', numpy.__version__)"
+          python scripts/build-m08-environment.py
       - name: Validate every retained Blender source project
         working-directory: zero-hour
         run: python scripts/validate-blender-sources.py

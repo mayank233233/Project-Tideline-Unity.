@@ -48,7 +48,7 @@ M0.2 adds a compact industrial presentation pass to the existing WebGL 1 practic
 
 - Procedural 64×64 tileable concrete, floor, metal, painted-metal, rubber and hazard textures, generated once during startup without external downloads.
 - WebGL 1 UV coordinates and a lightweight textured shader with a flat-colour shader fallback.
-- Textured arena floor and perimeter walls, metal wall supports and pipe runs, a framed rear access panel, overhead beams and light strips, and floor safety markings.
+- Textured arena floor and perimeter walls, metal wall supports and pipe runs, a framed rear access panel, overhead beams and light strips, and floor safety markings. A follow-up visual pass raised material albedo multipliers and reduced floor tiling after inspecting the CI preview.
 - Existing cover geometry, targets, controls, score system, pause flow and fictional Arc Pulse remain in place.
 - Shared cube/octahedron geometry and small power-of-two textures are reused; no real-time shadow or physically based rendering system was added.
 

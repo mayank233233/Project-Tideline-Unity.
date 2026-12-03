@@ -77,7 +77,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: zero-hour-m0.6-actual-gameplay-preview
-          path: ${{ runner.temp }}/zero-hour-m0.3-preview.png
+          path: ${{ runner.temp }}/zero-hour-m0.6-preview.png
           if-no-files-found: error
           retention-days: 7
       - name: Commit downloaded artist source and runtime assets

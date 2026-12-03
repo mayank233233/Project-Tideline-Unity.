@@ -120,6 +120,46 @@ test('static server responds with Babylon.js, the glTF environment and health en
     assert.equal(blendHeader, 'BLENDER', 'original Blender source must be retained: ' + asset.slug);
   }
 
+  const m07Response = await fetch(baseUrl + '/assets/m07/manifest.json');
+  assert.equal(m07Response.status, 200, 'M0.7 artist asset manifest must be served');
+  const m07 = await m07Response.json();
+  assert.equal(m07.license, 'CC0 1.0');
+  assert.equal(m07.assets.length, 4);
+  assert.deepEqual(m07.assets.map(asset => asset.slug).sort(), [
+    'concrete_road_barrier_02', 'fire_alarm', 'security_light', 'utility_box_02'
+  ]);
+  let m07TriangleCount = 0;
+  for (const asset of m07.assets) {
+    assert.ok(asset.author && asset.sourceUrl && asset.license === 'CC0 1.0 Universal');
+    const gltfResponse = await fetch(baseUrl + '/assets/m07/' + asset.gltfFile);
+    assert.equal(gltfResponse.status, 200, 'missing M0.7 glTF asset: ' + asset.slug);
+    const gltf = await gltfResponse.json();
+    assert.equal(gltf.asset.version, '2.0');
+    assert.ok(gltf.meshes.length > 0);
+    assert.ok(gltf.materials.length > 0);
+    assert.ok(gltf.materials.every(material =>
+      !material.normalTexture &&
+      !material.occlusionTexture &&
+      !material.pbrMetallicRoughness.metallicRoughnessTexture
+    ), 'M0.7 runtime exports must use the simple WebGL 1 material profile');
+    const meshTriangles = gltf.meshes.map(mesh => mesh.primitives.reduce((sum, primitive) => {
+      const accessor = gltf.accessors[primitive.indices ?? primitive.attributes.POSITION];
+      return sum + Math.floor(accessor.count / 3);
+    }, 0));
+    const instances = new Array(gltf.meshes.length).fill(0);
+    for (const node of gltf.nodes || []) if (Number.isInteger(node.mesh)) instances[node.mesh]++;
+    m07TriangleCount += meshTriangles.reduce((sum, count, index) => sum + count * instances[index], 0);
+    const blendPath = path.join(projectRoot, 'source-assets', 'polyhaven', 'm07', asset.slug, asset.slug + '.blend');
+    assert.equal(readFileSync(blendPath).subarray(0, 7).toString('ascii'), 'BLENDER');
+    for (const dependency of [...(gltf.buffers || []), ...(gltf.images || [])]) {
+      if (!dependency.uri || dependency.uri.startsWith('data:')) continue;
+      const encoded = dependency.uri.split('/').map(encodeURIComponent).join('/');
+      const response = await fetch(baseUrl + '/assets/m07/' + asset.slug + '/' + encoded);
+      assert.equal(response.status, 200, 'missing M0.7 asset dependency: ' + asset.slug + '/' + dependency.uri);
+    }
+  }
+  assert.ok(m07TriangleCount <= 65000, 'M0.7 artist assets must remain within the 65K runtime triangle budget');
+
   const script = await fetch(baseUrl + '/js/input.js');
   assert.equal(script.status, 200);
   assert.match(await script.text(), /class InputController/);

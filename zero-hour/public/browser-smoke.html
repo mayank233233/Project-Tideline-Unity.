@@ -93,6 +93,10 @@
               environmentAlbedoMapsLoaded: runtime.environmentTextureMapCount >= 8,
               artistAuthoredM06AssetsLoaded: new URLSearchParams(window.location.search).get('require-m06') !== '1' ||
                 (runtime.heroAssetsLoaded === true && runtime.heroAssetCount >= 2 && runtime.heroTriangleCount > 1000 && runtime.heroTriangleCount <= 60000),
+              artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||
+                (runtime.m07AssetsLoaded === true && runtime.m07AssetCount === 4 && runtime.m07TriangleCount > 1000 && runtime.m07TriangleCount <= 65000),
+              runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
+              drawCallsMeasured: !!runtime.profile && runtime.profile.drawCallsLastFrame > 0,
               renderedScene: visibleGeometrySamples >= 4,
               visibleGeometrySamples,
               centerPixel,
@@ -101,6 +105,7 @@
               pauseWorks: !!pausePanel && !pausePanel.classList.contains('hidden'),
               noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
               browserErrors: window.__zeroHourSmokeErrors,
+              runtimeProfile: runtime.profile || null,
               bootError: window.__zeroHourBootError || null
             };
             const passed = Object.entries(details)

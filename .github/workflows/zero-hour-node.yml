@@ -72,7 +72,7 @@ jobs:
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
       - name: Capture Babylon.js software-rendered preview
         run: |
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=6000 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.6-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=6000 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.6-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1&require-m07=1"
       - name: Upload software-rendered preview
         uses: actions/upload-artifact@v4
         with:

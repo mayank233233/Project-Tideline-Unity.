@@ -22,6 +22,8 @@ import zstandard
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_ROOT = ROOT / "public" / "assets" / "m06"
 SOURCE_ROOT = ROOT / "source-assets" / "polyhaven"
+PUBLIC_M07_ROOT = ROOT / "public" / "assets" / "m07"
+SOURCE_M07_ROOT = SOURCE_ROOT / "m07"
 USER_AGENT = "ZERO-HOUR-M06-AssetBuild/1.0 (https://github.com/mayank233233/Project-Tideline-Unity.)"
 ASSETS = (
     {
@@ -37,6 +39,38 @@ ASSETS = (
         "source_url": "https://polyhaven.com/a/power_box_01",
         "author_fallback": "Rico Cilliers and Yann Kervran",
         "placement": {"position": [3.5, 0.0, 0.0], "yaw": 1.57079632679, "scale": 1.65},
+    },
+)
+
+
+M07_ASSETS = (
+    {
+        "slug": "concrete_road_barrier_02",
+        "name": "Concrete Road Barrier 02",
+        "source_url": "https://polyhaven.com/a/concrete_road_barrier_02",
+        "author_fallback": "Amal Kumar",
+        "placement": {"position": [0.0, 0.0, -1.0], "yaw": 0.0, "scale": 1.2},
+    },
+    {
+        "slug": "utility_box_02",
+        "name": "Utility Box 02",
+        "source_url": "https://polyhaven.com/a/utility_box_02",
+        "author_fallback": "James Ray Cock",
+        "placement": {"position": [12.35, 0.0, -8.4], "yaw": 1.57079632679, "scale": 1.0},
+    },
+    {
+        "slug": "fire_alarm",
+        "name": "Fire Alarm",
+        "source_url": "https://polyhaven.com/a/fire_alarm",
+        "author_fallback": "Slinc",
+        "placement": {"position": [-12.55, 2.05, -4.1], "yaw": -1.57079632679, "scale": 1.0, "floorAlign": False},
+    },
+    {
+        "slug": "security_light",
+        "name": "Security Light",
+        "source_url": "https://polyhaven.com/a/security_light",
+        "author_fallback": "Maximilian Schuster",
+        "placement": {"position": [12.55, 3.15, 4.4], "yaw": 1.57079632679, "scale": 1.0, "floorAlign": False},
     },
 )
 
@@ -217,16 +251,15 @@ def validate_gltf(gltf_path: Path) -> dict:
     return {"triangles": triangles, "meshCount": len(document["meshes"]), "dependencyCount": len(dependencies)}
 
 
-def existing_import_is_complete() -> bool:
-    manifest_path = SOURCE_ROOT / "manifest.json"
+def _asset_set_is_complete(assets: tuple, public_root: Path, source_root: Path, manifest_name: str) -> bool:
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if len(manifest.get("assets", [])) != len(ASSETS):
+        manifest = json.loads((source_root / manifest_name).read_text(encoding="utf-8"))
+        if len(manifest.get("assets", [])) != len(assets):
             return False
-        for asset in ASSETS:
+        for asset in assets:
             slug = asset["slug"]
-            runtime = PUBLIC_ROOT / slug / f"{slug}.gltf"
-            source = SOURCE_ROOT / slug / f"{slug}.blend"
+            runtime = public_root / slug / f"{slug}.gltf"
+            source = source_root / slug / f"{slug}.blend"
             if not runtime.is_file() or not source.is_file():
                 return False
             validate_blender_source(source)
@@ -235,6 +268,12 @@ def existing_import_is_complete() -> bool:
     except (OSError, ValueError, KeyError, json.JSONDecodeError):
         return False
 
+
+def existing_import_is_complete() -> bool:
+    return (
+        _asset_set_is_complete(ASSETS, PUBLIC_ROOT, SOURCE_ROOT, "manifest.json")
+        and _asset_set_is_complete(M07_ASSETS, PUBLIC_M07_ROOT, SOURCE_M07_ROOT, "manifest.json")
+    )
 
 def main() -> int:
     if existing_import_is_complete():
@@ -315,7 +354,78 @@ def main() -> int:
     (PUBLIC_ROOT / "manifest.json").write_text(json.dumps(public_manifest, indent=2) + "\n", encoding="utf-8")
     (SOURCE_ROOT / "manifest.json").write_text(json.dumps(source_manifest, indent=2) + "\n", encoding="utf-8")
     (SOURCE_ROOT / "ASSET_CREDITS.md").write_text("\n".join(credits), encoding="utf-8")
-    print("M0.6 asset import and validation completed.")
+    public_m07_manifest = {"schemaVersion": 1, "license": "CC0 1.0", "assets": []}
+    source_m07_manifest = {"schemaVersion": 1, "license": "CC0 1.0", "assets": []}
+    m07_credits = [
+        "# ZERO HOUR M0.7 — Artist asset credits",
+        "",
+        "All listed Poly Haven models are released under CC0 1.0 Universal.",
+        "Official Blender source projects and dependencies are retained with the optimised WebGL 1 glTF exports.",
+        "",
+    ]
+    for asset in M07_ASSETS:
+        slug = asset["slug"]
+        print(f"Downloading Poly Haven M0.7 asset: {asset['name']} ({slug})")
+        info = get_json(f"https://api.polyhaven.com/info/{slug}")
+        files = get_json(f"https://api.polyhaven.com/files/{slug}")
+        runtime_folder = PUBLIC_M07_ROOT / slug
+        source_folder = SOURCE_M07_ROOT / slug
+        gltf_resolution, gltf_record = choose_format_record(files, "gltf")
+        blend_resolution, blend_record = choose_format_record(files, "blend")
+        gltf_path = download_with_includes(gltf_record, runtime_folder, f"{slug}.gltf")
+        blend_path = download_with_includes(blend_record, source_folder, f"{slug}.blend")
+        validate_blender_source(blend_path)
+        resized_maps = simplify_materials_for_webgl1(gltf_path)
+        stats = validate_gltf(gltf_path)
+        author_data = info.get("authors") or {}
+        authors = list(author_data.keys()) if isinstance(author_data, dict) else list(author_data)
+        author_text = ", ".join(authors) or asset["author_fallback"]
+        record = {
+            "slug": slug,
+            "name": info.get("name", asset["name"]),
+            "author": author_text,
+            "sourceUrl": asset["source_url"],
+            "license": "CC0 1.0 Universal",
+            "publishedTriangleCount": info.get("polycount"),
+            "dimensions": info.get("dimensions"),
+            "gltfResolution": gltf_resolution,
+            "blendResolution": blend_resolution,
+            "gltfFile": f"{slug}/{slug}.gltf",
+            "blendSource": f"{slug}/{slug}.blend",
+            "runtimeTriangleCount": stats["triangles"],
+            "meshCount": stats["meshCount"],
+            "externalDependencyCount": stats["dependencyCount"],
+            "baseColourMapsReducedTo512": resized_maps,
+            "placement": asset["placement"],
+        }
+        public_m07_manifest["assets"].append({
+            "slug": slug,
+            "name": record["name"],
+            "author": author_text,
+            "license": record["license"],
+            "sourceUrl": record["sourceUrl"],
+            "gltfFile": record["gltfFile"],
+            "triangleCount": stats["triangles"],
+            "placement": asset["placement"],
+        })
+        source_m07_manifest["assets"].append(record)
+        m07_credits.extend([
+            f"## {record['name']}",
+            f"- Artist(s): {author_text}",
+            f"- Source: {asset['source_url']}",
+            "- License: CC0 1.0 Universal",
+            f"- Runtime file: public/assets/m07/{slug}/",
+            f"- Blender source: source-assets/polyhaven/m07/{slug}/",
+            "",
+        ])
+        print(json.dumps(record, sort_keys=True))
+
+    PUBLIC_M07_ROOT.mkdir(parents=True, exist_ok=True)
+    SOURCE_M07_ROOT.mkdir(parents=True, exist_ok=True)
+    (PUBLIC_M07_ROOT / "manifest.json").write_text(json.dumps(public_m07_manifest, indent=2) + "\n", encoding="utf-8")
+    (SOURCE_M07_ROOT / "manifest.json").write_text(json.dumps(source_m07_manifest, indent=2) + "\n", encoding="utf-8")
+    (SOURCE_M07_ROOT / "ASSET_CREDITS.md").write_text("\n".join(m07_credits), encoding="utf-8")
+    print("M0.6 and M0.7 artist asset import and validation completed.")
     return 0
 
 
@@ -323,5 +433,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as error:
-        print(f"M0.6 asset import failed: {error}", file=sys.stderr)
+        print(f"M0.6/M0.7 asset import failed: {error}", file=sys.stderr)
         raise

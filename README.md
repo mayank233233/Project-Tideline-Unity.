@@ -4,17 +4,19 @@ An original open-world crime-action game in production. Its intended genre loop 
 
 ## Separate browser FPS project — ZERO HOUR
 
-`zero-hour/` is a separate browser-based FPS prototype; it is not part of the Unity PORT SABLE project. The previous browser ZIP was not recoverable from Git history, so this branch now contains a clean, original M0.1 source rebuild.
+`zero-hour/` is a separate browser-based practice FPS and is not part of the Unity PORT SABLE project. The current renderer is Babylon.js **9.38.1** using **WebGL 1 only**, with locally installed npm packages and a glTF 2.0 industrial training bay.
 
 Run from `zero-hour/` with Node.js 18.20.8 or newer:
 
 ```sh
+npm install
 npm run check
+npm run profile
 npm test
 npm start
 ```
 
-Open `http://127.0.0.1:8080`. The current slice provides a WebGL 1 practice arena, a fictional first-person Arc Pulse emitter, basic collision-aware movement, Pointer Lock and right-mouse look, and local target scoring. It is not yet a multiplayer game. Browser verification and performance testing on the E5200 / GMA 3100 / Windows 8.1 target PC remain outstanding. See [ZERO HOUR setup and scope](zero-hour/README.md).
+Open `http://127.0.0.1:8080`. M0.7 adds a focused set of artist-authored Poly Haven CC0 environment props and retains their Blender sources and local glTF runtime exports. The browser still uses the original movement, camera, target-score and pause/resume flow. CI verifies a Chromium/WebGL 1 SwiftShader render and captures a gameplay screenshot; this is not a physical Intel GMA 3100 test. See [ZERO HOUR setup, asset pipeline and verification limits](zero-hour/README.md).
 
 ## Current campaign canon
 

@@ -184,7 +184,75 @@ async function loadM06HeroAssets(scene) {
   return { assets: loadedAssets, triangleCount };
 }
 
+async function loadM07EnvironmentAssets(scene) {
+  const response = await fetch('./assets/m07/manifest.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('M0.7 asset manifest request failed: HTTP ' + response.status);
+  const manifest = await response.json();
+  if (!Array.isArray(manifest.assets) || manifest.assets.length !== 4) {
+    throw new Error('M0.7 manifest must contain the four reviewed industrial assets.');
+  }
+
+  const loadedAssets = [];
+  let triangleCount = 0;
+  for (const definition of manifest.assets) {
+    const placement = definition.placement || {};
+    const position = placement.position || [0, 0, 0];
+    const imported = await BABYLON.SceneLoader.ImportMeshAsync(
+      null,
+      './assets/m07/' + definition.slug + '/',
+      definition.slug + '.gltf',
+      scene
+    );
+    const meshes = imported.meshes.filter(Boolean);
+    const root = meshes.find(mesh => mesh.name === '__root__')
+      || meshes.find(mesh => !mesh.parent)
+      || meshes[0];
+    if (!root) throw new Error('M0.7 asset has no scene root: ' + definition.slug);
+
+    root.rotationQuaternion = null;
+    root.position.set(Number(position[0] || 0), Number(position[1] || 0), Number(position[2] || 0));
+    root.rotation.y = Number(placement.yaw || 0);
+    root.scaling.setAll(Number(placement.scale || 1));
+    root.computeWorldMatrix(true);
+
+    let minimumY = Infinity;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      mesh.computeWorldMatrix(true);
+      minimumY = Math.min(minimumY, mesh.getBoundingInfo().boundingBox.minimumWorld.y);
+    }
+    if (!Number.isFinite(minimumY)) throw new Error('M0.7 asset has no renderable geometry: ' + definition.slug);
+    if (placement.floorAlign !== false) root.position.y -= minimumY;
+    root.computeWorldMatrix(true);
+
+    const materialCache = new Map();
+    let assetMeshes = 0;
+    let assetTriangles = 0;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      if (mesh.material) mesh.material = makeLegacyMaterial(mesh.material, scene, materialCache);
+      mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = false;
+      mesh.computeWorldMatrix(true);
+      const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
+      assetTriangles += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
+      assetMeshes++;
+    }
+    for (const mesh of meshes) {
+      if (mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0) mesh.freezeWorldMatrix();
+    }
+    root.computeWorldMatrix(true);
+    if (assetMeshes === 0 || assetTriangles === 0) throw new Error('M0.7 asset failed geometry validation: ' + definition.slug);
+
+    triangleCount += assetTriangles;
+    loadedAssets.push({ slug: definition.slug, meshCount: assetMeshes, triangleCount: assetTriangles });
+  }
+  if (triangleCount > 65000) throw new Error('M0.7 static asset triangle budget exceeded: ' + triangleCount);
+  return { assets: loadedAssets, triangleCount, source: 'Poly Haven CC0 1.0' };
+}
+
 async function startGameClient() {
+  const assetLoadStartedAt = performance.now();
   if (!BABYLON || !BABYLON.Engine || !BABYLON.SceneLoader) {
     showFatalError('BABYLON.JS NOT FOUND', 'Run npm install from the zero-hour directory, then restart the local server.');
     return;
@@ -204,6 +272,10 @@ async function startGameClient() {
   engine.setHardwareScalingLevel(2);
 
   const scene = new BABYLON.Scene(engine);
+  const sceneInstrumentation = new BABYLON.SceneInstrumentation(scene);
+  sceneInstrumentation.captureFrameTime = true;
+  sceneInstrumentation.captureRenderTime = true;
+  sceneInstrumentation.captureActiveMeshesEvaluationTime = true;
   scene.clearColor = new BABYLON.Color4(0.035, 0.052, 0.054, 1);
   scene.skipPointerMovePicking = true;
   scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
@@ -230,7 +302,7 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
+  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
   let imported;
   try {
@@ -300,6 +372,19 @@ async function startGameClient() {
   window.__zeroHour.heroTriangleCount = m06.triangleCount;
   window.__zeroHour.heroAssets = m06.assets;
 
+  // M0.7 adds a curated, CC0 industrial set without changing the movement or collision model.
+  let m07;
+  try {
+    m07 = await loadM07EnvironmentAssets(scene);
+  } catch (error) {
+    throw new Error('M0.7 environment asset import failed: ' + (error && error.message ? error.message : error));
+  }
+  window.__zeroHour.m07AssetsLoaded = true;
+  window.__zeroHour.m07AssetCount = m07.assets.length;
+  window.__zeroHour.m07TriangleCount = m07.triangleCount;
+  window.__zeroHour.m07Assets = m07.assets;
+  window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
+
   const input = new InputController({ sensitivity: 0.0025 });
   const state = {
     score: 0,
@@ -309,6 +394,7 @@ async function startGameClient() {
     lastFrame: performance.now(),
     fpsStart: performance.now(),
     frameCount: 0,
+    frameSamples: [],
     toastUntil: 0
   };
   const obstacles = [
@@ -342,6 +428,50 @@ async function startGameClient() {
     ring.isPickable = false;
     return { x: p[0], y: p[1], z: p[2], active: true, respawn: 0, phase: i * 0.9, mesh, ring };
   });
+
+  function collectRuntimeSceneProfile() {
+    const meshes = scene.meshes.filter(mesh => mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0);
+    let triangles = 0;
+    for (const mesh of meshes) {
+      const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
+      triangles += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
+    }
+    const seenTextures = new Set();
+    let textureMemoryBytesEstimate = 0;
+    for (const texture of scene.textures) {
+      const internal = texture.getInternalTexture ? texture.getInternalTexture() : null;
+      const identity = internal || texture;
+      if (seenTextures.has(identity)) continue;
+      seenTextures.add(identity);
+      const size = texture.getSize ? texture.getSize() : null;
+      if (!size || !Number.isFinite(size.width) || !Number.isFinite(size.height)) continue;
+      // RGBA8 estimate with a 4/3 allowance for a complete mip chain.
+      textureMemoryBytesEstimate += Math.ceil(size.width * size.height * 4 * 4 / 3);
+    }
+    return {
+      meshCount: meshes.length,
+      sceneMeshObjects: scene.meshes.length,
+      totalTriangles: triangles,
+      materialCount: scene.materials.length,
+      textureCount: scene.textures.length,
+      textureMemoryBytesEstimate,
+      textureMemoryBasis: 'RGBA8 plus estimated mip-chain overhead; driver allocation may differ',
+      assetLoadMs: window.__zeroHour.assetLoadMs,
+      drawCallsLastFrame: 0,
+      activeMeshesLastFrame: 0,
+      frameTimeMsLast: 0,
+      frameTimeMsAverage: 0,
+      renderTimeMsAverage: 0,
+      frameIntervalMsP50: 0,
+      frameIntervalMsP95: 0
+    };
+  }
+  function percentile(values, percent) {
+    if (!values.length) return 0;
+    const sorted = values.slice().sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * percent))];
+  }
+  window.__zeroHour.profile = collectRuntimeSceneProfile();
 
   function updateResolution() {
     const rect = canvas.getBoundingClientRect();
@@ -496,8 +626,13 @@ async function startGameClient() {
   });
   engine.runRenderLoop(() => {
     const now = performance.now();
-    const dt = Math.min(0.05, Math.max(0, (now - state.lastFrame) / 1000));
+    const frameElapsedMs = Math.max(0, now - state.lastFrame);
+    const dt = Math.min(0.05, frameElapsedMs / 1000);
     state.lastFrame = now;
+    if (frameElapsedMs > 0 && frameElapsedMs < 2000) {
+      state.frameSamples.push(frameElapsedMs);
+      if (state.frameSamples.length > 300) state.frameSamples.shift();
+    }
     if (state.playing && !state.paused) move(dt);
     const pitchCos = Math.cos(input.pitch);
     const lookDirection = new BABYLON.Vector3(
@@ -520,8 +655,20 @@ async function startGameClient() {
     scene.render();
     window.__zeroHour.renderFrames++;
     state.frameCount++;
+    const profile = window.__zeroHour.profile;
+    if (profile) {
+      profile.drawCallsLastFrame = sceneInstrumentation.drawCallsCounter.current;
+      profile.activeMeshesLastFrame = scene.getActiveMeshes().length;
+      profile.frameTimeMsLast = frameElapsedMs;
+      profile.frameTimeMsAverage = sceneInstrumentation.frameTimeCounter.lastSecAverage || 0;
+      profile.renderTimeMsAverage = sceneInstrumentation.renderTimeCounter.lastSecAverage || 0;
+    }
     if (now - state.fpsStart >= 700) {
       $('fps-readout').textContent = 'FPS ' + Math.round(state.frameCount * 1000 / (now - state.fpsStart));
+      if (profile) {
+        profile.frameIntervalMsP50 = percentile(state.frameSamples, 0.50);
+        profile.frameIntervalMsP95 = percentile(state.frameSamples, 0.95);
+      }
       state.frameCount = 0;
       state.fpsStart = now;
     }

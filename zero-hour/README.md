@@ -83,3 +83,35 @@ A passing SwiftShader check is not a GMA 3100 test. Windows 8.1 browser compatib
 ## Scope
 
 This remains a local practice prototype, not a complete multiplayer FPS. The targets and Arc Pulse are fictional arcade elements. The old `materials.js` and `geometry.js` modules remain only for their isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
+
+
+## M0.7 — Environment art overhaul (focused service-bay section)
+
+M0.7 adds a small, curated set of artist-authored Poly Haven models to the existing training bay. The first section focuses on the forward service/cover lane and the two service walls rather than adding a large, unmeasured environment pack.
+
+The new CC0 1.0 assets are:
+- **Concrete Road Barrier 02** — Amal Kumar; replaces the central cover silhouette with a weathered, chipped concrete road barrier.
+- **Utility Box 02** — James Ray Cock; adds a detailed electrical distribution cabinet to the right service wall.
+- **Fire Alarm** — Slinc; adds a wall-mounted emergency alarm station.
+- **Security Light** — Maximilian Schuster; adds a weathered industrial wall light.
+
+Official Poly Haven Blender projects are retained below `source-assets/polyhaven/m07/`. Their glTF 2.0 exports and required dependencies are served locally below `public/assets/m07/`. The runtime importer uses the CC0 manifest placements, converts materials to Babylon StandardMaterial for the existing WebGL 1 path, removes normal/occlusion/metallic-roughness channels from the M0.7 runtime materials, and reduces referenced base-colour images to at most 512 pixels. No runtime CDN dependency or graphics API migration is introduced.
+
+The M0.6 shell, props, generator and utility power box are retained. The new cover and wall props do not change the existing player start, camera, input handling, obstacle collision, target positions, score rules, or pause/resume flow. Static imported meshes are frozen after placement; Babylon's standard camera-frustum selection remains enabled. This is a first focused art pass, not a claim that every wall, floor, door or cover module is now production art.
+
+### M0.7 profiling
+
+Run `npm run profile` after the artist-asset import step. The script writes `docs/M0.7_SCENE_PROFILE.json` with per-glTF mesh instances, primitive submissions, triangle counts, material definitions, referenced image dimensions, geometry buffer bytes, and an RGBA8 texture-memory estimate. The texture estimate is a static lower-bound approximation; it excludes GPU driver padding, mipmaps and implementation-specific allocations.
+
+The running Babylon scene also exposes `window.__zeroHour.profile`: runtime mesh and triangle counts, material and texture counts, estimated RGBA8 texture memory with mip-chain allowance, exact Babylon SceneInstrumentation draw calls, asset-load duration, frame-time and render-time averages, and browser frame-interval P50/P95. CI captures these values in the smoke-test output. SwiftShader measurements are CI diagnostics only; they are not representative of the Intel GMA 3100.
+
+### CC0 source pages
+
+- [Concrete Road Barrier 02](https://polyhaven.com/a/concrete_road_barrier_02)
+- [Utility Box 02](https://polyhaven.com/a/utility_box_02)
+- [Fire Alarm](https://polyhaven.com/a/fire_alarm)
+- [Security Light](https://polyhaven.com/a/security_light)
+
+The machine-readable source, author, licence, placement and runtime paths are in `public/assets/m07/manifest.json`; the source-side credits are in `source-assets/polyhaven/m07/ASSET_CREDITS.md`.
+
+CI validates glTF 2.0 files and dependencies, checks the retained Blender project signatures, enforces the M0.7 triangle budget, runs all Node tests, launches Babylon.js 9.38.1 in Chromium using WebGL 1 with SwiftShader, checks scene rendering and start/pause behaviour, and captures a 1440×900 gameplay screenshot. SwiftShader is not physical-GPU verification.

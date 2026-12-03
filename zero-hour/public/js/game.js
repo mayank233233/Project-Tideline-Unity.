@@ -1,6 +1,6 @@
 import { InputController } from './input.js';
 import { createMaterialLibrary } from './materials.js';
-import { batchCubeInstances } from './geometry.js';
+import { batchCubeInstances, createCylinderVertices } from './geometry.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -251,6 +251,20 @@ function startGameClient() {
   }
   const coverBatches=batchCubeInstances(unitCubeVertices,coverInstances)
     .map(batch=>({...batch,mesh:mesh(batch.vertices)}));
+  const pipeInstances = [
+    {p:[0,3.18,-13.27],s:[21,.15,.15],c:[.67,.72,.68],m:'metal',uv:[12,1]},
+    {p:[13.27,2.50,0],s:[.15,.15,21],c:[.67,.72,.68],m:'metal',uv:[12,1]},
+    {p:[-13.27,2.34,0],s:[.13,.13,21],c:[.58,.65,.61],m:'metal',uv:[12,1]},
+    {p:[-5.4,1.42,-13.27],s:[.12,2.55,.12],c:[.58,.65,.61],m:'metal',uv:[1,3]},
+    {p:[5.8,1.36,-13.27],s:[.12,2.45,.12],c:[.58,.65,.61],m:'metal',uv:[1,3]},
+    {p:[13.27,1.4,5.2],s:[.12,2.5,.12],c:[.58,.65,.61],m:'metal',uv:[1,3]}
+  ];
+  const pipeMeshes = [
+    {vertices:createCylinderVertices(8,'x'),items:pipeInstances.filter((_,i)=>i===0)},
+    {vertices:createCylinderVertices(8,'z'),items:pipeInstances.filter((_,i)=>i===1||i===2)},
+    {vertices:createCylinderVertices(8,'y'),items:pipeInstances.filter((_,i)=>i>=3)}
+  ].flatMap(group=>batchCubeInstances(group.vertices,group.items)
+    .map(batch=>({...batch,mesh:mesh(batch.vertices)})));
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   gl.clearColor(.055,.085,.092,1);
 
@@ -351,6 +365,8 @@ function startGameClient() {
     const projection=perspective(Math.PI/2.7,canvas.width/canvas.height,.1,55);
     const pv=multiply(projection,lookAt(eye,center,[0,1,0]));
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    // Low industrial ceiling closes the range and catches the overhead service lighting.
+    draw(cube,pv,[0,4.28,0],[28,.12,28],[.50,.56,.53],'metal',[10,10]);
     draw(cube,pv,[0,-.18,0],[28,.36,28],[.78,.82,.78],'floor',[4,4]);
     draw(cube,pv,[0,1.3,-13.7],[28,2.6,.5],[.72,.76,.73],'concrete',[10,2]);
     draw(cube,pv,[0,1.3,13.7],[28,2.6,.5],[.72,.76,.73],'concrete',[10,2]);
@@ -360,6 +376,9 @@ function startGameClient() {
       draw(batch.mesh,pv,[0,0,0],[1,1,1],batch.color,batch.material,[1,1]);
     }
     for(const batch of coverBatches) {
+      draw(batch.mesh,pv,[0,0,0],[1,1,1],batch.color,batch.material,[1,1]);
+    }
+    for(const batch of pipeMeshes) {
       draw(batch.mesh,pv,[0,0,0],[1,1,1],batch.color,batch.material,[1,1]);
     }
     for(const t of targets) {

@@ -80,3 +80,8 @@ The CI screenshot now opens the normal game page with the `autostart=1` preview 
 
 
 The nearest practice target was moved farther downrange and all target diamonds were reduced slightly to keep the centre of the view clear. The weapon panel is now anchored to the viewport bottom so it remains visible at common desktop/mobile sizes. CI preview mode suppresses mouse-lock requests and their fallback toast; the normal game controls are unchanged.
+
+
+### M0.2.2 — Enclosed range and low-poly service pipes
+
+The next scene pass adds a ceiling slab and axis-aligned eight-sided cylindrical pipes along the rear and side walls. Pipe meshes are generated once at startup and merged into static material batches. Their radial cross-sections use matching scale values so the existing axis-aligned vertex normals remain valid. Automated tests check cylinder bounds, finite vertex data and invalid parameter handling. Actual visual quality and frame time on the GMA 3100 remain unverified.

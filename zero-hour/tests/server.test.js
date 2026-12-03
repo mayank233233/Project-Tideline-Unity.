@@ -101,6 +101,8 @@ test('static server responds with Babylon.js, the glTF environment and health en
   assert.equal(m06.license, 'CC0 1.0');
   assert.equal(m06.assets.length, 2);
   const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  assert.deepEqual(m06.assets.map(asset => asset.placement.position), [[-3.5, 0, 0], [3.5, 0, 0]]);
+
   for (const asset of m06.assets) {
     assert.ok(asset.slug && asset.gltfFile && asset.sourceUrl);
     const gltfResponse = await fetch(baseUrl + '/assets/m06/' + asset.gltfFile);

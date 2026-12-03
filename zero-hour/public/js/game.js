@@ -106,13 +106,13 @@ async function loadM06HeroAssets(scene) {
   const definitions = [
     {
       slug: 'portable_generator',
-      position: [-6.6, 0, -4.65],
+      position: [-3.5, 0, 0.0],
       yaw: -Math.PI / 2,
       scale: 1.5
     },
     {
       slug: 'power_box_01',
-      position: [6.6, 0, -5.2],
+      position: [3.5, 0, 0.0],
       yaw: Math.PI / 2,
       scale: 1.65
     }
@@ -316,7 +316,7 @@ async function startGameClient() {
     [-7.4, 3.0, 1.7, 3.4], [7.4, 2.0, 1.7, 3.6],
     [0, -1, 2.2, 1.25], [-9.8, -6, 2.4, 2.4], [9.8, -6, 2.4, 2.4],
     [-7.9, -1.7, 2.6, 1.95], [7.9, -1.7, 2.6, 1.95],
-    [-6.6, -4.65, 1.95, 1.55], [6.6, -5.2, 1.4, 1.35]
+    [-3.5, 0.0, 1.95, 1.55], [3.5, 0.0, 1.4, 1.35]
   ];
   const targetPositions = [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],

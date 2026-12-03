@@ -24,9 +24,9 @@
       "baseColourMapsReducedTo512": 1,
       "placement": {
         "position": [
-          -6.6,
+          -3.5,
           0,
-          -4.65
+          0
         ],
         "yaw": -1.5707963267948966,
         "scale": 1.5
@@ -54,13 +54,13 @@
       "baseColourMapsReducedTo512": 1,
       "placement": {
         "position": [
-          6.6,
+          3.5,
           0,
-          -5.2
+          0
         ],
         "yaw": 1.5707963267948966,
         "scale": 1.65
       }
     }
   ]
-}
+}\n

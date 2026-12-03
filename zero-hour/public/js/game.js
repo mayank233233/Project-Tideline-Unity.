@@ -19,6 +19,7 @@ if (!gl) {
 
 function startGameClient() {
   const input = new InputController({ sensitivity: 0.0025 });
+  const previewMode = new URLSearchParams(window.location.search).get('autostart') === '1';
   const state = {
     player: { x: 0, y: 1.65, z: 8.5 },
     score: 0, playing: false, paused: false, lastShot: -1000,
@@ -32,7 +33,7 @@ function startGameClient() {
   ];
   const targets = [
     [-5.7,1.55,-8.4], [0,1.9,-11], [5.7,1.55,-8.4],
-    [-9,1.5,-1.2], [9,1.5,-1.2], [0,1.55,4]
+    [-9,1.5,-1.2], [9,1.5,-1.2], [0,1.55,.5]
   ].map((p,i)=>({x:p[0],y:p[1],z:p[2],active:true,respawn:0,phase:i*0.9}));
 
   // Fixed industrial dressing. These are static low-poly pieces with reused cube geometry.
@@ -215,7 +216,7 @@ function startGameClient() {
   function unit(v) { const n=Math.hypot(v[0],v[1],v[2])||1; return [v[0]/n,v[1]/n,v[2]/n]; }
   function cross(a,b) { return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]; }
   function octaData() {
-    const p=[[0,.7,0],[0,-.7,0],[.7,0,0],[-.7,0,0],[0,0,.7],[0,0,-.7]];
+    const p=[[0,.56,0],[0,-.56,0],[.56,0,0],[-.56,0,0],[0,0,.56],[0,0,-.56]];
     const f=[[0,2,4],[0,4,3],[0,3,5],[0,5,2],[1,4,2],[1,3,4],[1,5,3],[1,2,5]],out=[];
     for(const ix of f) {
       const a=p[ix[0]],b=p[ix[1]],c=p[ix[2]];
@@ -386,6 +387,7 @@ function startGameClient() {
     $('input-readout').textContent='INPUT: '+(input.pointerLocked?'POINTER LOCK':input.rightMouseDown?'RMB FALLBACK':'RMB LOOK READY');
   }
   function requestLock() {
+    if(previewMode) return;
     if(!canvas.requestPointerLock) { say('HOLD RIGHT MOUSE AND MOVE TO LOOK',2200);return; }
     try {
       const result=canvas.requestPointerLock();
@@ -443,6 +445,6 @@ function startGameClient() {
   }
   targetCount();updateInput();resize();
   // Developer/CI preview mode: start without requiring a physical button click.
-  if(new URLSearchParams(window.location.search).get('autostart')==='1') start();
+  if(previewMode) start();
   requestAnimationFrame(frame);
 }

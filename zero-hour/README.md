@@ -77,3 +77,6 @@ These are source-level changes with automated unit tests. They do not establish 
 
 
 The CI screenshot now opens the normal game page with the `autostart=1` preview flag, so the artifact captures the active training view instead of the title overlay. This flag is intended for local/CI preview capture; it does not change the normal launch flow.
+
+
+The nearest practice target was moved farther downrange and all target diamonds were reduced slightly to keep the centre of the view clear. The weapon panel is now anchored to the viewport bottom so it remains visible at common desktop/mobile sizes. CI preview mode suppresses mouse-lock requests and their fallback toast; the normal game controls are unchanged.

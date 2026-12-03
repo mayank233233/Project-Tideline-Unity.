@@ -26,6 +26,15 @@
   <output id="browser-smoke-result">Running browser smoke test…</output>
 
   <script>
+    // Pre-create the WebGL 1 context with a preserved back buffer for readPixels.
+    // This exists only in the test harness; the shipped game keeps preserveDrawingBuffer disabled.
+    document.getElementById('game-canvas').getContext('webgl', {
+      alpha: false,
+      antialias: false,
+      depth: true,
+      powerPreference: 'low-power',
+      preserveDrawingBuffer: true
+    });
     window.__zeroHourSmokeErrors = [];
     window.addEventListener('error', event => {
       window.__zeroHourSmokeErrors.push(String(event.message || 'Uncaught browser error'));

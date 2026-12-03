@@ -29,3 +29,32 @@ jobs:
       - name: Run input and server tests
         working-directory: zero-hour
         run: npm test
+      - name: Start local ZERO HOUR server
+        run: |
+          cd zero-hour
+          HOST=127.0.0.1 PORT=8080 node server.js > "$RUNNER_TEMP/zero-hour-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/zero-hour-server.pid"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8080/healthz > /dev/null; then
+              exit 0
+            fi
+            sleep 0.25
+          done
+          cat "$RUNNER_TEMP/zero-hour-server.log"
+          exit 1
+      - name: Run headless Chromium WebGL smoke test
+        run: |
+          google-chrome --version
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=2500 --dump-dom http://127.0.0.1:8080/browser-smoke.html > "$RUNNER_TEMP/zero-hour-browser-dom.html"
+          grep -q 'data-browser-smoke="passed"' "$RUNNER_TEMP/zero-hour-browser-dom.html" || {
+            cat "$RUNNER_TEMP/zero-hour-browser-dom.html"
+            cat "$RUNNER_TEMP/zero-hour-server.log"
+            exit 1
+          }
+          grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
+      - name: Stop local ZERO HOUR server
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/zero-hour-server.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/zero-hour-server.pid")" 2>/dev/null || true
+          fi

@@ -62,7 +62,7 @@ npm run check
 npm start
 ```
 
-The checks include the new materials module syntax and static-server delivery of that module. Browser shader compilation and visual inspection still require an actual browser session. Target-PC frame rate, visual quality and driver behaviour have not been measured on the E5200 / GMA 3100 machine.
+The CI workflow now also opens a dedicated browser smoke page in headless Chromium with SwiftShader. It checks WebGL 1 context creation, a rendered frame, WebGL error state, JavaScript errors, starting the session and opening the pause panel. This is a software-rendered browser check, not a performance proxy for the E5200 / GMA 3100. Visual quality, Windows 8.1 driver behaviour and target-PC frame rate remain unverified.
 
 ### Known limitations
 

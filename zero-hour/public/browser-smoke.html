@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ZERO HOUR browser smoke test</title>
+</head>
+<body>
+  <canvas id="game-canvas" width="320" height="200" aria-label="Test canvas"></canvas>
+  <div id="fps-readout">FPS --</div>
+  <div id="resolution-readout">RENDER --</div>
+  <div id="input-readout">INPUT --</div>
+  <div id="targets-left">6 TARGETS ACTIVE</div>
+  <div id="score">0000</div>
+  <div id="charge-fill"></div>
+  <div id="crosshair"></div>
+  <div id="hit-marker"></div>
+  <div id="toast"></div>
+  <section id="menu">
+    <button id="start-button" type="button">Start test</button>
+  </section>
+  <section id="pause-panel" class="hidden">
+    <p class="panel-copy">Paused</p>
+    <button id="resume-button" type="button">Resume</button>
+  </section>
+  <output id="browser-smoke-result">Running browser smoke test…</output>
+
+  <script>
+    window.__zeroHourSmokeErrors = [];
+    window.addEventListener('error', event => {
+      window.__zeroHourSmokeErrors.push(String(event.message || 'Uncaught browser error'));
+    });
+    window.addEventListener('unhandledrejection', event => {
+      window.__zeroHourSmokeErrors.push(String(event.reason || 'Unhandled promise rejection'));
+    });
+  </script>
+  <script type="module" src="./js/game.js"></script>
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const canvas = document.getElementById('game-canvas');
+        const gl = canvas.getContext('webgl');
+        const menu = document.getElementById('menu');
+        const pausePanel = document.getElementById('pause-panel');
+        const startButton = document.getElementById('start-button');
+
+        if (startButton) startButton.click();
+
+        setTimeout(() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', {
+            code: 'Escape',
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true
+          }));
+
+          setTimeout(() => {
+            let version = '';
+            let glError = -1;
+            let pixelAlpha = 0;
+            if (gl) {
+              gl.finish();
+              version = String(gl.getParameter(gl.VERSION));
+              const pixel = new Uint8Array(4);
+              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+              pixelAlpha = pixel[3];
+              glError = gl.getError();
+            }
+
+            const details = {
+              webgl1: !!gl && version.indexOf('WebGL 1') !== -1,
+              canvasSized: canvas.width >= 320 && canvas.height >= 200,
+              renderedFrame: pixelAlpha === 255,
+              noWebGLError: !!gl && glError === gl.NO_ERROR,
+              gameStarted: !!menu && menu.classList.contains('hidden'),
+              pauseWorks: !!pausePanel && !pausePanel.classList.contains('hidden'),
+              noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
+              browserErrors: window.__zeroHourSmokeErrors
+            };
+            const passed = Object.entries(details)
+              .filter(([key]) => key !== 'browserErrors')
+              .every(([, value]) => value === true);
+
+            document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
+            document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
+          }, 180);
+        }, 180);
+      }, 180);
+    });
+  </script>
+</body>
+</html>

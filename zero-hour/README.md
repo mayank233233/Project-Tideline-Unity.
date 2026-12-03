@@ -50,7 +50,8 @@ M0.2 adds a compact industrial presentation pass to the existing WebGL 1 practic
 - WebGL 1 UV coordinates and a lightweight textured shader with a flat-colour shader fallback.
 - Textured arena floor and perimeter walls, metal wall supports and pipe runs, a framed rear access panel, overhead beams and light strips, and floor safety markings. A follow-up visual pass raised material albedo multipliers and reduced floor tiling after inspecting the CI preview.
 - Existing cover geometry, targets, controls, score system, pause flow and fictional Arc Pulse remain in place.
-- Shared cube/octahedron geometry and small power-of-two textures are reused; no real-time shadow or physically based rendering system was added.
+- Static industrial props and cover blocks are CPU-batched by material and colour into merged cube meshes, reducing separate draw calls while retaining shared cube and octahedron geometry. The first-person emitter is smaller and hidden on the title screen.
+- Small power-of-two textures are reused; no real-time shadow or physically based rendering system was added.
 
 ### M0.2 launch and checks
 
@@ -67,3 +68,9 @@ The CI workflow now also opens a dedicated browser smoke page in headless Chromi
 ### Known limitations
 
 The material maps are procedural stylised surfaces, not scanned production textures. The arena remains a compact practice range with static low-poly props; it does not yet have character models, animation, sound, multiplayer, server-authoritative gameplay, full round flow, dynamic lighting or real-time shadows. The flat-colour fallback keeps the previous rendering path available when the textured shader or canvas texture creation is unavailable.
+
+### M0.2.1 — Static scene batching and facility fixtures
+
+A follow-up pass adds wall ventilation louvres, a wall-mounted range status console, additional overhead cross-members and structural corner uprights. Static cube props are merged into material/colour batches at initialisation. Their positions and UV repetition are baked into shared buffers, avoiding one draw call per static prop. A small Node test suite checks grouping, vertex transforms and UV scaling. The first-person fictional emitter is reduced and is not drawn behind the title menu.
+
+These are source-level changes with automated unit tests. They do not establish frame rate on the legacy target computer. The CI preview uses software-rendered Chromium and is not a substitute for the E5200 / GMA 3100.

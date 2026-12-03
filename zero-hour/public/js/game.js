@@ -1,5 +1,6 @@
 import { InputController } from './input.js';
 import { createMaterialLibrary } from './materials.js';
+import { batchCubeInstances } from './geometry.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -53,7 +54,39 @@ function startGameClient() {
     {p:[0,3.72,-7],s:[2.8,.055,.09],c:[.83,.75,.55],m:null,uv:[1,1]},
     {p:[0,3.72,7],s:[2.8,.055,.09],c:[.83,.75,.55],m:null,uv:[1,1]},
     {p:[-3.9,.018,0],s:[.09,.018,13],c:[.78,.61,.32],m:'hazard',uv:[1,8]},
-    {p:[3.9,.018,0],s:[.09,.018,13],c:[.78,.61,.32],m:'hazard',uv:[1,8]}
+    {p:[3.9,.018,0],s:[.09,.018,13],c:[.78,.61,.32],m:'hazard',uv:[1,8]},
+
+    // Ventilation housing and louvres on the right-hand wall.
+    {p:[13.38,1.92,-4.2],s:[.10,1.45,2.65],c:[.20,.25,.24],m:'rubber',uv:[2,2]},
+    {p:[13.32,1.18,-4.2],s:[.10,.10,2.85],c:[.76,.81,.77],m:'metal',uv:[2,1]},
+    {p:[13.32,2.66,-4.2],s:[.10,.10,2.85],c:[.76,.81,.77],m:'metal',uv:[2,1]},
+    {p:[13.30,1.92,-5.58],s:[.10,1.55,.10],c:[.76,.81,.77],m:'metal',uv:[1,2]},
+    {p:[13.30,1.92,-2.82],s:[.10,1.55,.10],c:[.76,.81,.77],m:'metal',uv:[1,2]},
+    ...Array.from({length:8},(_,i)=>({p:[13.28,1.34+i*.165,-4.2],s:[.09,.055,2.48],c:[.52,.59,.55],m:'metal',uv:[1,5]})),
+
+    // Wall-mounted range status console with distinct indicator lamps.
+    {p:[-13.38,1.72,-3.1],s:[.10,1.65,2.20],c:[.19,.25,.24],m:'rubber',uv:[2,2]},
+    {p:[-13.30,1.91,-3.1],s:[.09,.98,1.46],c:[.38,.46,.43],m:'paintedMetal',uv:[2,2]},
+    {p:[-13.24,2.20,-3.1],s:[.04,.38,.92],c:[.11,.18,.17],m:'rubber',uv:[1,1]},
+    {p:[-13.21,1.58,-3.1],s:[.04,.08,.82],c:[.76,.61,.34],m:'hazard',uv:[2,1]},
+    {p:[-13.19,2.19,-3.38],s:[.035,.12,.12],c:[.25,.78,.57],m:null,uv:[1,1]},
+    {p:[-13.19,2.19,-3.10],s:[.035,.12,.12],c:[.82,.62,.30],m:null,uv:[1,1]},
+    {p:[-13.19,2.19,-2.82],s:[.035,.12,.12],c:[.72,.34,.25],m:null,uv:[1,1]},
+
+    // Additional roof cross-members imply an overhead service gantry.
+    {p:[0,3.72,-10],s:[25,.12,.16],c:[.69,.75,.70],m:'metal',uv:[12,1]},
+    {p:[0,3.72,-2],s:[25,.12,.16],c:[.69,.75,.70],m:'metal',uv:[12,1]},
+    {p:[0,3.72,3],s:[25,.12,.16],c:[.69,.75,.70],m:'metal',uv:[12,1]},
+    {p:[0,3.72,10],s:[25,.12,.16],c:[.69,.75,.70],m:'metal',uv:[12,1]},
+    {p:[0,3.61,-10],s:[1.65,.055,.25],c:[.93,.84,.62],m:null,uv:[1,1]},
+    {p:[0,3.61,-2],s:[1.65,.055,.25],c:[.93,.84,.62],m:null,uv:[1,1]},
+    {p:[0,3.61,3],s:[1.65,.055,.25],c:[.93,.84,.62],m:null,uv:[1,1]},
+    {p:[0,3.61,10],s:[1.65,.055,.25],c:[.93,.84,.62],m:null,uv:[1,1]},
+
+    // Structural corner uprights.
+    ...[-11,11].flatMap(x=>[-11,11].map(z=>({
+      p:[x,2.1,z],s:[.12,4.2,.12],c:[.72,.77,.73],m:'metal',uv:[1,4]
+    })))
   ];
 
   const vertexSource = [
@@ -200,7 +233,23 @@ function startGameClient() {
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
     return {buffer,count:data.length/8};
   }
-  const cube=mesh(cubeData()), octa=mesh(octaData());
+  const unitCubeVertices=cubeData();
+  const cube=mesh(unitCubeVertices), octa=mesh(octaData());
+  const sceneBatches=batchCubeInstances(unitCubeVertices,sceneDetails)
+    .map(batch=>({...batch,mesh:mesh(batch.vertices)}));
+  const coverInstances=[];
+  for(const b of boxes) {
+    coverInstances.push({
+      p:[b[0],b[4]/2,b[1]],s:[b[2],b[4],b[3]],
+      c:[.78,.82,.79],m:'paintedMetal',uv:[2,2]
+    });
+    coverInstances.push({
+      p:[b[0],b[4]+.035,b[1]],s:[b[2]+.06,.07,b[3]+.06],
+      c:[.84,.81,.70],m:'metal',uv:[2,1]
+    });
+  }
+  const coverBatches=batchCubeInstances(unitCubeVertices,coverInstances)
+    .map(batch=>({...batch,mesh:mesh(batch.vertices)}));
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   gl.clearColor(.055,.085,.092,1);
 
@@ -306,31 +355,32 @@ function startGameClient() {
     draw(cube,pv,[0,1.3,13.7],[28,2.6,.5],[.72,.76,.73],'concrete',[10,2]);
     draw(cube,pv,[-13.7,1.3,0],[.5,2.6,28],[.72,.76,.73],'concrete',[2,10]);
     draw(cube,pv,[13.7,1.3,0],[.5,2.6,28],[.72,.76,.73],'concrete',[2,10]);
-    for(const item of sceneDetails) {
-      draw(cube,pv,item.p,item.s,item.c,item.m,item.uv);
+    for(const batch of sceneBatches) {
+      draw(batch.mesh,pv,[0,0,0],[1,1,1],batch.color,batch.material,[1,1]);
     }
-    for(const b of boxes) {
-      draw(cube,pv,[b[0],b[4]/2,b[1]],[b[2],b[4],b[3]],[.78,.82,.79],'paintedMetal',[2,2]);
-      draw(cube,pv,[b[0],b[4]+.035,b[1]],[b[2]+.06,.07,b[3]+.06],[.84,.81,.70],'metal',[2,1]);
+    for(const batch of coverBatches) {
+      draw(batch.mesh,pv,[0,0,0],[1,1,1],batch.color,batch.material,[1,1]);
     }
     for(const t of targets) {
       if(!t.active) { if(now>=t.respawn) {t.active=true;targetCount();} else continue; }
       const pulseSize=1+Math.sin(now*.003+t.phase)*.07;
       draw(octa,pv,[t.x,t.y+Math.sin(now*.0017+t.phase)*.11,t.z],[pulseSize,pulseSize,pulseSize],[.75,.56,.24]);
     }
-    for(const x of [-11,11]) for(const z of [-11,11])
-      draw(cube,pv,[x,2.1,z],[.12,4.2,.12],[.42,.47,.43]);
+    // Structural corner uprights are included in the static scene batches above.
 
     // Camera-space fictional Arc Pulse emitter; intentionally not a real-world weapon model.
     // Rendered after the arena with depth testing disabled so it remains fixed to the view.
-    const bob=Math.sin(now*.008)*.012;
-    gl.disable(gl.DEPTH_TEST);
-    draw(cube,projection,[.38,-.31+bob,-.86],[.27,.17,.38],[.13,.18,.18],'rubber',[1,2]);
-    draw(cube,projection,[.38,-.25+bob,-1.08],[.10,.09,.25],[.82,.87,.83],'paintedMetal',[1,2]);
-    draw(cube,projection,[.38,-.205+bob,-.90],[.15,.035,.25],[.92,.76,.44],'hazard',[2,1]);
-    draw(cube,projection,[.42,-.43+bob,-.79],[.13,.22,.16],[.10,.13,.14],'rubber',[1,1]);
-    draw(cube,projection,[.55,-.28+bob,-.88],[.045,.14,.19],[.25,.43,.39],null,[1,1]);
-    gl.enable(gl.DEPTH_TEST);
+    if(state.playing) {
+      const bob=Math.sin(now*.008)*.008;
+      gl.disable(gl.DEPTH_TEST);
+      // Smaller camera-space model leaves more of the scene visible.
+      draw(cube,projection,[.31,-.37+bob,-1.12],[.15,.105,.22],[.13,.18,.18],'rubber',[1,2]);
+      draw(cube,projection,[.31,-.34+bob,-1.30],[.065,.055,.14],[.82,.87,.83],'paintedMetal',[1,2]);
+      draw(cube,projection,[.31,-.31+bob,-1.16],[.085,.022,.14],[.92,.76,.44],'hazard',[2,1]);
+      draw(cube,projection,[.33,-.45+bob,-1.08],[.075,.14,.09],[.10,.13,.14],'rubber',[1,1]);
+      draw(cube,projection,[.40,-.36+bob,-1.15],[.025,.07,.105],[.25,.43,.39],null,[1,1]);
+      gl.enable(gl.DEPTH_TEST);
+    }
   }
   function updateInput() {
     $('input-readout').textContent='INPUT: '+(input.pointerLocked?'POINTER LOCK':input.rightMouseDown?'RMB FALLBACK':'RMB LOOK READY');

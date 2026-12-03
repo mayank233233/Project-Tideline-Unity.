@@ -53,6 +53,10 @@ test('static server responds with the game and a health endpoint', async t => {
   assert.equal(materials.status, 200);
   assert.match(await materials.text(), /createMaterialLibrary/);
 
+  const geometry = await fetch(`${baseUrl}/js/geometry.js`);
+  assert.equal(geometry.status, 200);
+  assert.match(await geometry.text(), /batchCubeInstances/);
+
   const missing = await fetch(`${baseUrl}/not-found`);
   assert.equal(missing.status, 404);
 

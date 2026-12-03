@@ -40,7 +40,7 @@ The renderer uses a deliberately small WebGL 1 pipeline. Output resolution and i
 
 ## Tests
 
-`npm test` uses Node's built-in test runner against the same input module used by the browser client. Tests cover both mouse modes, direction, sensitivity parity, mode transitions, yaw-relative movement, focus reset and pitch limits. The static server smoke test covers the health endpoint, page/asset delivery and basic invalid-request handling.
+`npm test` uses Node's built-in test runner against the input and procedural material modules. Tests cover both mouse modes, direction, sensitivity parity, mode transitions, yaw-relative movement, focus reset, pitch limits, six 64×64 texture uploads, repeat wrapping, mipmap generation and graceful fallback when texture allocation or the 2D canvas context fails. The static server smoke test covers the health endpoint, page/asset delivery and basic invalid-request handling.
 
 ## M0.2 — Industrial environment and material pass
 

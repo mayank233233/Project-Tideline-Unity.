@@ -1,0 +1,473 @@
+{
+  "schemaVersion": 1,
+  "profileType": "static-glTF-asset-profile",
+  "textureEstimate": "RGBA8 base-level allocation; driver padding, mipmaps and material duplication are not included",
+  "baselineM06": {
+    "meshRecords": 19,
+    "meshInstances": 25,
+    "primitiveDrawCalls": 64,
+    "triangleCount": 67827,
+    "materialDefinitions": 16,
+    "referencedImages": 6,
+    "rgba8TextureBytesEstimate": 5292032,
+    "assets": [
+      {
+        "file": "assets/training-bay.gltf",
+        "meshRecords": 8,
+        "meshInstances": 8,
+        "nodeCount": 8,
+        "primitiveDrawCalls": 8,
+        "triangleCount": 6612,
+        "materialDefinitions": 8,
+        "referencedImages": 0,
+        "rgba8TextureBytesEstimate": 0,
+        "geometryBufferBytes": 493560,
+        "images": []
+      },
+      {
+        "file": "assets/training-bay-props.gltf",
+        "meshRecords": 5,
+        "meshInstances": 11,
+        "nodeCount": 11,
+        "primitiveDrawCalls": 49,
+        "triangleCount": 13524,
+        "materialDefinitions": 5,
+        "referencedImages": 3,
+        "rgba8TextureBytesEstimate": 49152,
+        "geometryBufferBytes": 883584,
+        "images": [
+          {
+            "name": "Industrial base color",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          },
+          {
+            "name": "Metallic roughness",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          },
+          {
+            "name": "Fine tangent normal",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          }
+        ]
+      },
+      {
+        "file": "assets/m06/portable_generator/portable_generator.gltf",
+        "meshRecords": 4,
+        "meshInstances": 4,
+        "nodeCount": 4,
+        "primitiveDrawCalls": 5,
+        "triangleCount": 26419,
+        "materialDefinitions": 2,
+        "referencedImages": 2,
+        "rgba8TextureBytesEstimate": 2097152,
+        "geometryBufferBytes": 939572,
+        "images": [
+          {
+            "name": "portable_generator_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          },
+          {
+            "name": "portable_generator_diff-portable_generator_alpha",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m06/power_box_01/power_box_01.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 2,
+        "triangleCount": 21272,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 782096,
+        "images": [
+          {
+            "name": "power_box_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      }
+    ],
+    "surfaceMaps": [
+      {
+        "file": "assets/textures/concrete-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/floor-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/painted-metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/rubber-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/warning-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/signal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/dark-metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      }
+    ]
+  },
+  "addedM07": {
+    "meshRecords": 6,
+    "meshInstances": 6,
+    "primitiveDrawCalls": 7,
+    "triangleCount": 37463,
+    "materialDefinitions": 6,
+    "referencedImages": 5,
+    "rgba8TextureBytesEstimate": 5242880,
+    "assets": [
+      {
+        "file": "assets/m07/concrete_road_barrier_02/concrete_road_barrier_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 23822,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 542900,
+        "images": [
+          {
+            "name": "concrete_road_barrier_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/utility_box_02/utility_box_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 6268,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 199784,
+        "images": [
+          {
+            "name": "utility_box_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/fire_alarm/fire_alarm.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 2,
+        "triangleCount": 2705,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 112072,
+        "images": [
+          {
+            "name": "fire_alarm_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/security_light/security_light.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 3,
+        "triangleCount": 4668,
+        "materialDefinitions": 3,
+        "referencedImages": 2,
+        "rgba8TextureBytesEstimate": 2097152,
+        "geometryBufferBytes": 141352,
+        "images": [
+          {
+            "name": "security_light_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          },
+          {
+            "name": "security_light_diff-security_light_alpha",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      }
+    ]
+  },
+  "combined": {
+    "meshRecords": 25,
+    "meshInstances": 31,
+    "primitiveDrawCalls": 71,
+    "triangleCount": 105290,
+    "materialDefinitions": 22,
+    "referencedImages": 11,
+    "rgba8TextureBytesEstimate": 10534912,
+    "assets": [
+      {
+        "file": "assets/training-bay.gltf",
+        "meshRecords": 8,
+        "meshInstances": 8,
+        "nodeCount": 8,
+        "primitiveDrawCalls": 8,
+        "triangleCount": 6612,
+        "materialDefinitions": 8,
+        "referencedImages": 0,
+        "rgba8TextureBytesEstimate": 0,
+        "geometryBufferBytes": 493560,
+        "images": []
+      },
+      {
+        "file": "assets/training-bay-props.gltf",
+        "meshRecords": 5,
+        "meshInstances": 11,
+        "nodeCount": 11,
+        "primitiveDrawCalls": 49,
+        "triangleCount": 13524,
+        "materialDefinitions": 5,
+        "referencedImages": 3,
+        "rgba8TextureBytesEstimate": 49152,
+        "geometryBufferBytes": 883584,
+        "images": [
+          {
+            "name": "Industrial base color",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          },
+          {
+            "name": "Metallic roughness",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          },
+          {
+            "name": "Fine tangent normal",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          }
+        ]
+      },
+      {
+        "file": "assets/m06/portable_generator/portable_generator.gltf",
+        "meshRecords": 4,
+        "meshInstances": 4,
+        "nodeCount": 4,
+        "primitiveDrawCalls": 5,
+        "triangleCount": 26419,
+        "materialDefinitions": 2,
+        "referencedImages": 2,
+        "rgba8TextureBytesEstimate": 2097152,
+        "geometryBufferBytes": 939572,
+        "images": [
+          {
+            "name": "portable_generator_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          },
+          {
+            "name": "portable_generator_diff-portable_generator_alpha",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m06/power_box_01/power_box_01.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 2,
+        "triangleCount": 21272,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 782096,
+        "images": [
+          {
+            "name": "power_box_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/concrete_road_barrier_02/concrete_road_barrier_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 23822,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 542900,
+        "images": [
+          {
+            "name": "concrete_road_barrier_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/utility_box_02/utility_box_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 6268,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 199784,
+        "images": [
+          {
+            "name": "utility_box_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/fire_alarm/fire_alarm.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 2,
+        "triangleCount": 2705,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 112072,
+        "images": [
+          {
+            "name": "fire_alarm_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/security_light/security_light.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 3,
+        "triangleCount": 4668,
+        "materialDefinitions": 3,
+        "referencedImages": 2,
+        "rgba8TextureBytesEstimate": 2097152,
+        "geometryBufferBytes": 141352,
+        "images": [
+          {
+            "name": "security_light_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          },
+          {
+            "name": "security_light_diff-security_light_alpha",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      }
+    ],
+    "sceneMaterialsAreRuntimeDeduplicated": false
+  }
+}

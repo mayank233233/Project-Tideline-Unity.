@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "license": "CC0 1.0",
+  "assets": [
+    {
+      "slug": "concrete_road_barrier_02",
+      "name": "Concrete Road Barrier 02",
+      "author": "Amal Kumar",
+      "sourceUrl": "https://polyhaven.com/a/concrete_road_barrier_02",
+      "license": "CC0 1.0 Universal",
+      "publishedTriangleCount": 42578,
+      "dimensions": [
+        1566.9698119163513,
+        442.20101833343506,
+        1111.9812715332955
+      ],
+      "gltfResolution": "1k",
+      "blendResolution": "1k",
+      "gltfFile": "concrete_road_barrier_02/concrete_road_barrier_02.gltf",
+      "blendSource": "concrete_road_barrier_02/concrete_road_barrier_02.blend",
+      "runtimeTriangleCount": 23822,
+      "meshCount": 1,
+      "externalDependencyCount": 4,
+      "baseColourMapsReducedTo512": 1,
+      "placement": {
+        "position": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "yaw": 0.0,
+        "scale": 1.2
+      }
+    },
+    {
+      "slug": "utility_box_02",
+      "name": "Utility Box 02",
+      "author": "James Ray Cock",
+      "sourceUrl": "https://polyhaven.com/a/utility_box_02",
+      "license": "CC0 1.0 Universal",
+      "publishedTriangleCount": 6268,
+      "dimensions": [
+        920.0001955032349,
+        431.999996304512,
+        1120.3334331512451
+      ],
+      "gltfResolution": "1k",
+      "blendResolution": "1k",
+      "gltfFile": "utility_box_02/utility_box_02.gltf",
+      "blendSource": "utility_box_02/utility_box_02.blend",
+      "runtimeTriangleCount": 6268,
+      "meshCount": 1,
+      "externalDependencyCount": 4,
+      "baseColourMapsReducedTo512": 1,
+      "placement": {
+        "position": [
+          12.35,
+          0.0,
+          -8.4
+        ],
+        "yaw": 1.57079632679,
+        "scale": 1.0
+      }
+    },
+    {
+      "slug": "fire_alarm",
+      "name": "Fire Alarm",
+      "author": "Slinc",
+      "sourceUrl": "https://polyhaven.com/a/fire_alarm",
+      "license": "CC0 1.0 Universal",
+      "publishedTriangleCount": 2705,
+      "dimensions": [
+        99.44874793291092,
+        26.374715380370617,
+        143.64254474639893
+      ],
+      "gltfResolution": "1k",
+      "blendResolution": "1k",
+      "gltfFile": "fire_alarm/fire_alarm.gltf",
+      "blendSource": "fire_alarm/fire_alarm.blend",
+      "runtimeTriangleCount": 2705,
+      "meshCount": 2,
+      "externalDependencyCount": 4,
+      "baseColourMapsReducedTo512": 1,
+      "placement": {
+        "position": [
+          -12.55,
+          2.05,
+          -4.1
+        ],
+        "yaw": -1.57079632679,
+        "scale": 1.0,
+        "floorAlign": false
+      }
+    },
+    {
+      "slug": "security_light",
+      "name": "Security Light",
+      "author": "Maximilian Schuster",
+      "sourceUrl": "https://polyhaven.com/a/security_light",
+      "license": "CC0 1.0 Universal",
+      "publishedTriangleCount": 4668,
+      "dimensions": [
+        323.14473390579224,
+        417.2230511903763,
+        530.9766530990601
+      ],
+      "gltfResolution": "1k",
+      "blendResolution": "1k",
+      "gltfFile": "security_light/security_light.gltf",
+      "blendSource": "security_light/security_light.blend",
+      "runtimeTriangleCount": 4668,
+      "meshCount": 2,
+      "externalDependencyCount": 5,
+      "baseColourMapsReducedTo512": 1,
+      "placement": {
+        "position": [
+          12.55,
+          3.15,
+          4.4
+        ],
+        "yaw": 1.57079632679,
+        "scale": 1.0,
+        "floorAlign": false
+      }
+    }
+  ]
+}

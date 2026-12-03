@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "license": "CC0 1.0",
+  "assets": [
+    {
+      "slug": "concrete_road_barrier_02",
+      "name": "Concrete Road Barrier 02",
+      "author": "Amal Kumar",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/concrete_road_barrier_02",
+      "gltfFile": "concrete_road_barrier_02/concrete_road_barrier_02.gltf",
+      "triangleCount": 23822,
+      "placement": {
+        "position": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "yaw": 0.0,
+        "scale": 1.2
+      }
+    },
+    {
+      "slug": "utility_box_02",
+      "name": "Utility Box 02",
+      "author": "James Ray Cock",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/utility_box_02",
+      "gltfFile": "utility_box_02/utility_box_02.gltf",
+      "triangleCount": 6268,
+      "placement": {
+        "position": [
+          12.35,
+          0.0,
+          -8.4
+        ],
+        "yaw": 1.57079632679,
+        "scale": 1.0
+      }
+    },
+    {
+      "slug": "fire_alarm",
+      "name": "Fire Alarm",
+      "author": "Slinc",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/fire_alarm",
+      "gltfFile": "fire_alarm/fire_alarm.gltf",
+      "triangleCount": 2705,
+      "placement": {
+        "position": [
+          -12.55,
+          2.05,
+          -4.1
+        ],
+        "yaw": -1.57079632679,
+        "scale": 1.0,
+        "floorAlign": false
+      }
+    },
+    {
+      "slug": "security_light",
+      "name": "Security Light",
+      "author": "Maximilian Schuster",
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/security_light",
+      "gltfFile": "security_light/security_light.gltf",
+      "triangleCount": 4668,
+      "placement": {
+        "position": [
+          12.55,
+          3.15,
+          4.4
+        ],
+        "yaw": 1.57079632679,
+        "scale": 1.0,
+        "floorAlign": false
+      }
+    }
+  ]
+}

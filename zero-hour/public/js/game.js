@@ -22,11 +22,11 @@ function createSurfaceTexture(name, scene, color) {
   const texture = new BABYLON.DynamicTexture('surface-' + name, { width: size, height: size }, scene, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
   const ctx = texture.getContext();
   const styles = {
-    Concrete: ['#68736f', '#89918a'],
-    Floor: ['#3b4542', '#53605b'],
-    Metal: ['#66736f', '#a2aaa3'],
-    PaintedMetal: ['#465c55', '#6e8278'],
-    Rubber: ['#222b29', '#3b4541'],
+    Concrete: ['#7f8b84', '#a8b1a8'],
+    Floor: ['#505c57', '#707c74'],
+    Metal: ['#7f8b85', '#b7c0b7'],
+    PaintedMetal: ['#5a6e65', '#899b8e'],
+    Rubber: ['#303a36', '#53605a'],
     Warning: ['#bc9145', '#e2bd70'],
     Signal: ['#285e59', '#69b2a0'],
     DarkMetal: ['#2b3734', '#52615c']
@@ -162,8 +162,8 @@ async function startGameClient() {
   scene.skipPointerMovePicking = true;
   scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
   scene.fogColor = new BABYLON.Color3(0.12, 0.16, 0.15);
-  scene.fogStart = 19;
-  scene.fogEnd = 48;
+  scene.fogStart = 23;
+  scene.fogEnd = 62;
 
   const camera = new BABYLON.UniversalCamera('player-camera', new BABYLON.Vector3(0, 1.65, 8.5), scene);
   camera.inputs.clear();
@@ -177,13 +177,13 @@ async function startGameClient() {
   scene.activeCamera = camera;
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
-  ambient.intensity = 0.86;
+  ambient.intensity = 1.03;
   ambient.groundColor = new BABYLON.Color3(0.18, 0.21, 0.19);
   const key = new BABYLON.DirectionalLight('broad-overhead', new BABYLON.Vector3(0.35, -1, 0.28), scene);
-  key.intensity = 0.62;
+  key.intensity = 0.78;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, assetLoaded: false, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
+  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
 
   let imported;
   try {
@@ -206,6 +206,29 @@ async function startGameClient() {
   if (environmentMeshCount < 6) throw new Error('Training environment import was incomplete: expected material-separated scene meshes.');
   window.__zeroHour.assetLoaded = true;
   window.__zeroHour.environmentMeshCount = environmentMeshCount;
+
+  // Load detailed machinery as separate glTF mesh instances with embedded PBR maps.
+  const textureCountBeforeProps = scene.textures.length;
+  let propsImported;
+  try {
+    propsImported = await BABYLON.SceneLoader.ImportMeshAsync(null, './assets/', 'training-bay-props.gltf', scene);
+  } catch (error) {
+    throw new Error('The industrial prop pack failed to load: ' + (error && error.message ? error.message : error));
+  }
+  let propMeshCount = 0;
+  for (const mesh of propsImported.meshes) {
+    if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+    mesh.isPickable = false;
+    mesh.computeWorldMatrix(true);
+    mesh.freezeWorldMatrix();
+    propMeshCount++;
+  }
+  const importedTextureCount = Math.max(0, scene.textures.length - textureCountBeforeProps);
+  if (propMeshCount < 5) throw new Error('Industrial prop import incomplete: expected fan, cabinet, pump, cable-tray and door-drive meshes.');
+  if (importedTextureCount < 3) throw new Error('The prop pack did not load its base-colour, normal and metallic/roughness images.');
+  window.__zeroHour.propsLoaded = true;
+  window.__zeroHour.propMeshCount = propMeshCount;
+  window.__zeroHour.propTextureMapCount = importedTextureCount;
 
   const input = new InputController({ sensitivity: 0.0025 });
   const state = {

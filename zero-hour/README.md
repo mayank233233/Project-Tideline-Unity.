@@ -43,6 +43,16 @@ The camera's vertical input sign is inverted exactly once in `InputController.ap
 
 The environment is now an imported asset rather than a long list of runtime cube calls. It is still a custom low-poly game environment, not photorealistic art or CS2/Valorant-level content. Character models, animation, sound, multiplayer, server-authoritative gameplay, round progression and a production asset library are not implemented.
 
+## M0.4 — Detailed industrial prop pack and image-based materials
+
+M0.4 adds `public/assets/training-bay-props.gltf`, a separate glTF 2.0 prop scene with ten placements built from five reusable authored assemblies: axial ventilation/fan modules, electrical control cabinets, pressure-pump/valve skids, overhead cable trays, and rear bulkhead door drives. These models include fan blades and machined intake rings, cooling fins, inset instrument faces, tactile switches, cable glands, insulated hoses, pressure gauges, valve handwheels, cable bundles, clamp rings and fasteners. The prop meshes are not runtime cube decorations.
+
+The prop pack embeds three PNG image maps: base colour, tangent-space normal, and metallic/roughness. Each glTF PBR material references the complete map set. The game retains these imported maps and uses conservative material response, one ambient light and one directional light. The existing room shell remains a separate asset and its lightweight materials were brightened for visibility.
+
+The map images are original tiling textures created by the project asset builder; they are not scanned or photogrammetry textures. The environment remains stylised low-poly artwork, not photorealistic production art. The maps add surface response and fine variation without adding expensive real-time post-processing.
+
+Verification checks the prop pack's five authored mesh types, ten placements, five PBR materials, three embedded image maps, and successful Babylon import in CI. CI still uses SwiftShader and does not verify performance on the E5200/GMA 3100.
+
 ## Verification status
 
 The CI workflow installs the pinned npm packages, runs Node tests and opens the game in headless Chromium with SwiftShader. The browser smoke test checks WebGL 1, Babylon's reported WebGL version, glTF import, scene rendering, start/pause and uncaught browser errors.

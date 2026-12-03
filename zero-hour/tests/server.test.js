@@ -62,6 +62,23 @@ test('static server responds with Babylon.js, the glTF environment and health en
   assert.ok(model.meshes.length >= 6);
   assert.ok(model.materials.length >= 6);
 
+
+  const props = await fetch(baseUrl + '/assets/training-bay-props.gltf');
+  assert.equal(props.status, 200);
+  assert.match(props.headers.get('content-type') || '', /model\\/gltf\\+json/);
+  const propPack = await props.json();
+  assert.equal(propPack.asset.version, '2.0');
+  assert.ok(propPack.nodes.length >= 10);
+  assert.ok(propPack.meshes.length >= 5);
+  assert.ok(propPack.materials.length >= 5);
+  assert.equal(propPack.images.length, 3);
+  assert.ok(propPack.images.every(image => image.uri.startsWith('data:image/png;base64,')));
+  assert.ok(propPack.materials.every(material =>
+    material.pbrMetallicRoughness.baseColorTexture &&
+    material.pbrMetallicRoughness.metallicRoughnessTexture &&
+    material.normalTexture
+  ));
+
   const script = await fetch(baseUrl + '/js/input.js');
   assert.equal(script.status, 200);
   assert.match(await script.text(), /class InputController/);

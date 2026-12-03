@@ -64,6 +64,8 @@
               lookingDownRange: !!runtime.camera && runtime.camera.getDirection(BABYLON.Vector3.Forward()).z < -0.95,
               canvasSized: canvas.width >= 320 && canvas.height >= 200,
               environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
+              detailedPropsLoaded: runtime.propsLoaded === true && runtime.propMeshCount >= 5,
+              imageTextureMapsLoaded: runtime.propTextureMapCount >= 3,
               renderedScene: centerPixel[3] === 255 && (centerPixel[0] > 20 || centerPixel[1] > 20),
               centerPixel,
               noWebGLError: !!gl && glError === gl.NO_ERROR,

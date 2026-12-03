@@ -86,6 +86,8 @@
               detailedPropsLoaded: runtime.propsLoaded === true && runtime.propMeshCount >= 5,
               imageTextureMapsLoaded: runtime.propTextureMapCount >= 3,
               environmentAlbedoMapsLoaded: runtime.environmentTextureMapCount >= 8,
+              artistAuthoredM06AssetsLoaded: new URLSearchParams(window.location.search).get('require-m06') !== '1' ||
+                (runtime.heroAssetsLoaded === true && runtime.heroAssetCount >= 2 && runtime.heroTriangleCount > 1000 && runtime.heroTriangleCount <= 60000),
               renderedScene: visibleGeometrySamples >= 4,
               visibleGeometrySamples,
               centerPixel,

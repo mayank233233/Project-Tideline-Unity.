@@ -63,6 +63,17 @@ The material conversion no longer multiplies an already-coloured image map by th
 
 The browser smoke test now checks that all eight environment surface maps load in addition to the three embedded prop maps and the detailed glTF meshes. CI remains a software-rendered check and does not establish E5200/GMA 3100 performance or driver compatibility.
 
+## M0.6 — Artist-authored industrial assets
+
+M0.6 introduces two external artist-authored industrial models from Poly Haven: Portable Generator and Power Box 01. Both are released under CC0 1.0 Universal. Their official Blender source projects and dependencies are retained under source-assets/polyhaven; the browser uses the official glTF exports under public/assets/m06.
+
+The runtime import is deliberately restricted to a WebGL 1-compatible material path. Base-colour maps are reduced to 512 pixels maximum; normal, occlusion and metallic/roughness maps are removed from these two runtime exports, and the PBR materials are converted to StandardMaterial instances. This reduces shader complexity but does not claim the assets are fully physically based. Their detailed geometry remains artist-authored, rather than regenerated from application code.
+
+The current pair adds the documented source triangle count of the two models to the scene. The runtime loader measures triangles after import and rejects the pair if the total exceeds 60,000. It uses static meshes, two limited placements and approximate collision bounds. This is an art-quality milestone, not a measured 60-FPS result.
+
+Asset names, authors, source URLs, licence and runtime paths are stored in public/assets/m06/manifest.json. The original Blender projects are retained for future editing and retopology. CI validates both Blender file signatures, glTF dependencies, the lightweight material profile, the real browser import and the captured gameplay view.
+
+
 ## Verification status
 
 The CI workflow installs the pinned npm packages, runs Node tests and opens the game in headless Chromium with SwiftShader. The browser smoke test checks WebGL 1, Babylon's reported WebGL version, glTF import, scene rendering, start/pause and uncaught browser errors.

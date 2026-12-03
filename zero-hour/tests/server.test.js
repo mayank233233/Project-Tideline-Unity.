@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -92,6 +93,29 @@ test('static server responds with Babylon.js, the glTF environment and health en
     assert.equal(response.status, 200, 'missing authored surface map: ' + file);
     assert.equal((response.headers.get('content-type') || '').split(';')[0], 'image/svg+xml');
     assert.ok((await response.text()).includes('<svg'));
+  }
+
+  const m06Response = await fetch(baseUrl + '/assets/m06/manifest.json');
+  assert.equal(m06Response.status, 200, 'M0.6 artist asset manifest must be served');
+  const m06 = await m06Response.json();
+  assert.equal(m06.license, 'CC0 1.0');
+  assert.equal(m06.assets.length, 2);
+  const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  for (const asset of m06.assets) {
+    assert.ok(asset.slug && asset.gltfFile && asset.sourceUrl);
+    const gltfResponse = await fetch(baseUrl + '/assets/m06/' + asset.gltfFile);
+    assert.equal(gltfResponse.status, 200, 'missing artist-authored glTF: ' + asset.slug);
+    const gltf = await gltfResponse.json();
+    assert.equal(gltf.asset.version, '2.0');
+    assert.ok(gltf.meshes.length > 0);
+    assert.ok(gltf.materials.every(material =>
+      !material.normalTexture &&
+      !material.occlusionTexture &&
+      !material.pbrMetallicRoughness.metallicRoughnessTexture
+    ), 'runtime export should retain the lightweight WebGL 1 material profile');
+    const blendPath = path.join(projectRoot, 'source-assets', 'polyhaven', asset.slug, asset.slug + '.blend');
+    const blendHeader = readFileSync(blendPath).subarray(0, 7).toString('ascii');
+    assert.equal(blendHeader, 'BLENDER', 'original Blender source must be retained: ' + asset.slug);
   }
 
   const script = await fetch(baseUrl + '/js/input.js');

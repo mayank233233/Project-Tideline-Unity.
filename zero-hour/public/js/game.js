@@ -84,6 +84,106 @@ function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   return material;
 }
 
+function makeLegacyMaterial(source, scene, cache) {
+  const cacheKey = source && (source.uniqueId || source.name) || 'default';
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
+  const material = new BABYLON.StandardMaterial('m06-legacy-' + cacheKey, scene);
+  material.diffuseTexture = source && source.albedoTexture ? source.albedoTexture : null;
+  material.diffuseColor = source && source.albedoColor && source.albedoColor.clone
+    ? source.albedoColor.clone()
+    : new BABYLON.Color3(0.68, 0.70, 0.67);
+  material.specularColor = new BABYLON.Color3(0.16, 0.18, 0.16);
+  material.specularPower = 24;
+  material.maxSimultaneousLights = 2;
+  material.backFaceCulling = source && typeof source.backFaceCulling === 'boolean'
+    ? source.backFaceCulling
+    : true;
+  cache.set(cacheKey, material);
+  return material;
+}
+
+async function loadM06HeroAssets(scene) {
+  const definitions = [
+    {
+      slug: 'portable_generator',
+      position: [-9.15, 0, -4.65],
+      yaw: -Math.PI / 2,
+      scale: 1.35
+    },
+    {
+      slug: 'power_box_01',
+      position: [9.85, 0, -5.45],
+      yaw: Math.PI / 2,
+      scale: 1.35
+    }
+  ];
+  const loadedAssets = [];
+  let triangleCount = 0;
+
+  for (const definition of definitions) {
+    const imported = await BABYLON.SceneLoader.ImportMeshAsync(
+      null,
+      './assets/m06/' + definition.slug + '/',
+      definition.slug + '.gltf',
+      scene
+    );
+    const meshes = imported.meshes.filter(Boolean);
+    const root = meshes.find(mesh => mesh.name === '__root__')
+      || meshes.find(mesh => !mesh.parent)
+      || meshes[0];
+    if (!root) throw new Error('M0.6 asset has no scene root: ' + definition.slug);
+
+    root.rotationQuaternion = null;
+    root.position.set(definition.position[0], definition.position[1], definition.position[2]);
+    root.rotation.y = definition.yaw;
+    root.scaling.setAll(definition.scale);
+    root.computeWorldMatrix(true);
+
+    let minimumY = Infinity;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      mesh.computeWorldMatrix(true);
+      const bounds = mesh.getBoundingInfo().boundingBox;
+      minimumY = Math.min(minimumY, bounds.minimumWorld.y);
+    }
+    if (!Number.isFinite(minimumY)) throw new Error('M0.6 asset contains no renderable geometry: ' + definition.slug);
+    root.position.y -= minimumY;
+    root.computeWorldMatrix(true);
+
+    const materialCache = new Map();
+    let assetMeshes = 0;
+    let assetTriangles = 0;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      if (mesh.material) mesh.material = makeLegacyMaterial(mesh.material, scene, materialCache);
+      mesh.isPickable = false;
+      mesh.computeWorldMatrix(true);
+      const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
+      assetTriangles += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
+      assetMeshes++;
+    }
+    for (const mesh of meshes) {
+      if (mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0) mesh.freezeWorldMatrix();
+    }
+    root.computeWorldMatrix(true);
+
+    if (assetMeshes === 0 || assetTriangles === 0) {
+      throw new Error('M0.6 asset failed geometry validation: ' + definition.slug);
+    }
+    triangleCount += assetTriangles;
+    loadedAssets.push({
+      slug: definition.slug,
+      meshCount: assetMeshes,
+      triangleCount: assetTriangles
+    });
+  }
+
+  if (triangleCount > 60000) {
+    throw new Error('M0.6 low-cost mesh budget exceeded: ' + triangleCount + ' triangles');
+  }
+  return { assets: loadedAssets, triangleCount };
+}
+
 async function startGameClient() {
   if (!BABYLON || !BABYLON.Engine || !BABYLON.SceneLoader) {
     showFatalError('BABYLON.JS NOT FOUND', 'Run npm install from the zero-hour directory, then restart the local server.');
@@ -130,7 +230,7 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
+  window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
 
   let imported;
   try {
@@ -188,6 +288,18 @@ async function startGameClient() {
   window.__zeroHour.propMeshCount = propMeshCount;
   window.__zeroHour.propTextureMapCount = importedTextureCount;
 
+  // Import two artist-authored CC0 models using simple materials for the WebGL 1 renderer.
+  let m06;
+  try {
+    m06 = await loadM06HeroAssets(scene);
+  } catch (error) {
+    throw new Error('M0.6 artist asset import failed: ' + (error && error.message ? error.message : error));
+  }
+  window.__zeroHour.heroAssetsLoaded = true;
+  window.__zeroHour.heroAssetCount = m06.assets.length;
+  window.__zeroHour.heroTriangleCount = m06.triangleCount;
+  window.__zeroHour.heroAssets = m06.assets;
+
   const input = new InputController({ sensitivity: 0.0025 });
   const state = {
     score: 0,
@@ -203,7 +315,8 @@ async function startGameClient() {
     [-4.2, -3.1, 3.4, 1.6], [3.9, -4.7, 3.2, 1.6],
     [-7.4, 3.0, 1.7, 3.4], [7.4, 2.0, 1.7, 3.6],
     [0, -1, 2.2, 1.25], [-9.8, -6, 2.4, 2.4], [9.8, -6, 2.4, 2.4],
-    [-7.9, -1.7, 2.6, 1.95], [7.9, -1.7, 2.6, 1.95]
+    [-7.9, -1.7, 2.6, 1.95], [7.9, -1.7, 2.6, 1.95],
+    [-9.15, -4.65, 1.9, 1.55], [9.85, -5.45, 1.45, 1.2]
   ];
   const targetPositions = [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],

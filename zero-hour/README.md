@@ -1,6 +1,6 @@
-# ZERO HOUR — Babylon.js browser build (M0.3)
+# ZERO HOUR — Babylon.js browser build (M0.8)
 
-ZERO HOUR is a small local browser practice prototype. M0.3 replaces the hand-written raw-WebGL renderer with Babylon.js and imports an original, material-separated glTF 2.0 industrial training-bay environment.
+ZERO HOUR is a fictional, single-player browser-based arcade FPS. It uses Babylon.js 9.38.1, WebGL 1, and Blender-authored glTF environment art. The current branch is an actively developed vertical slice, not a finished commercial release.
 
 ## Requirements
 
@@ -120,3 +120,27 @@ The running Babylon scene also exposes `window.__zeroHour.profile`: runtime mesh
 The machine-readable source, author, licence, placement and runtime paths are in `public/assets/m07/manifest.json`; the source-side credits are in `source-assets/polyhaven/m07/ASSET_CREDITS.md`.
 
 CI validates glTF 2.0 files and dependencies, opens each retained .blend source in Blender background mode and checks that it contains mesh geometry, enforces the M0.7 triangle budget, runs all Node tests, launches Babylon.js 9.38.1 in Chromium using WebGL 1 with SwiftShader, checks scene rendering and start/pause behaviour, and captures a 1440×900 gameplay screenshot only after the smoke tests pass. SwiftShader is not physical-GPU verification.
+
+
+## M0.8 — Blender-authored industrial service hall
+
+M0.8 replaces the previous blockout shell with an original Blender-authored environment. The editable source is `source-assets/m08/industrial_service_hall.blend`; the runtime asset is `public/assets/m08/industrial_service_hall.gltf` plus its binary buffer. The scene is assembled into seven material batches covering modular floor cassettes, concrete wall bays, steel columns, ceiling framing and lights, cargo/personnel doors, HVAC/cable services, and wall-mounted electrical cabinets.
+
+The verified Blender 5.0.1 export contains **30,256 triangles**, **7 mesh/material batches**, **7 primitive submissions**, and a **1,775,904-byte geometry buffer**. It uses the eight shared SVG albedo maps rather than embedding duplicate images. The generated source, glTF, manifest, credits and static profile are committed to this branch.
+
+### M0.8 Chromium validation baseline
+
+GitHub Actions run #51 passed the Blender source validation, glTF build, Node tests, static asset profile, and Chromium WebGL 1 smoke test using SwiftShader. The captured runtime profile reported:
+
+- 100 renderable meshes and 153,986 runtime triangles.
+- 68 Babylon draw calls and 104 active meshes on the sampled frame.
+- 47 materials and 37 textures.
+- 15,794,190 bytes estimated RGBA8 texture allocation including a mip-chain allowance.
+- 505.7 ms from client startup to completion of asset loading.
+- No WebGL errors, uncaught browser errors or failed environment imports.
+
+These are reproducible CI/SwiftShader diagnostics, not target-PC frame-rate benchmarks. The screenshot path renders the preview at native resolution; the normal game keeps a 0.5 internal render scale for lower-end GPUs. The FPS counter displays `--` when no valid frame sample exists instead of reporting a false zero.
+
+### Release status and known gaps
+
+The game remains single-player and local. Multiplayer, server-authoritative sessions, production save/progression, expanded campaign content, character animation, production audio, accessibility review, browser/device compatibility matrix, and final release packaging remain future work. No test on the user's physical PC has been performed or is assumed. Do not interpret SwiftShader success as proof of Intel GMA 3100 performance.

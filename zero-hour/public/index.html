@@ -4,30 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#10191c">
-  <title>ZERO HOUR — Industrial Training Bay</title>
+  <title>ZERO HOUR — Industrial Service Hall</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <main id="game-shell">
-    <canvas id="game-canvas" aria-label="ZERO HOUR 3D training arena" tabindex="0"></canvas>
+    <canvas id="game-canvas" aria-label="ZERO HOUR 3D industrial service hall arcade game" tabindex="0"></canvas>
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">ZH</span><span>ZERO HOUR <small>INDUSTRIAL RANGE // M0.7</small></span></div>
+      <div class="brand"><span class="brand-mark">ZH</span><span>ZERO HOUR <small>INDUSTRIAL SERVICE HALL // M0.8</small></span></div>
       <div class="readouts"><span id="fps-readout">FPS --</span><span id="resolution-readout">RENDER -- × --</span><span id="input-readout">INPUT: READY</span></div>
     </header>
     <section class="hud" aria-live="polite">
-      <div class="mission-label"><span class="live-dot"></span> SIMULATION / RANGE 01</div>
-      <div class="objective">Calibrate the pulse emitter <span id="targets-left">6 TARGETS ACTIVE</span></div>
+      <div class="mission-label"><span class="live-dot"></span> SIMULATION / SERVICE HALL 01</div>
+      <div class="objective">Explore the industrial service hall <span id="targets-left">6 TARGETS ACTIVE</span></div>
       <div class="score-panel"><span>SCORE</span><strong id="score">0000</strong></div>
     </section>
     <div id="crosshair" aria-hidden="true"><i></i><b></b><i></i><em></em></div>
     <div id="hit-marker" aria-hidden="true">+</div>
     <div id="toast" role="status" aria-live="polite"></div>
     <section id="menu" class="panel">
-      <div class="panel-eyebrow">PORT SABLE // SYSTEMS TEST</div>
+      <div class="panel-eyebrow">PORT SABLE // ENVIRONMENT BUILD M0.8</div>
       <h1>ZERO <span>HOUR</span></h1>
-      <p class="subtitle">Artist-authored industrial asset test.</p>
-      <p class="panel-copy">M0.7 refines the service bay with a curated set of CC0 industrial assets, authored cover and wall equipment, and a measured WebGL 1 scene profile.</p>
-      <button id="start-button" type="button">ENTER TRAINING BAY</button>
+      <p class="subtitle">Blender-authored industrial architecture.</p>
+      <p class="panel-copy">M0.8 replaces the blockout shell with original Blender geometry: modular concrete bays, steel framing, overhead HVAC, lighting, access doors and wall-mounted utility systems. Selected CC0 artist assets remain integrated as industrial set dressing.</p>
+      <button id="start-button" type="button">ENTER SERVICE HALL</button>
       <div class="control-grid">
         <div><kbd>W A S D</kbd><span>MOVE</span></div>
         <div><kbd>MOUSE</kbd><span>LOOK</span></div>
@@ -42,7 +42,7 @@
       <p class="panel-copy">Input has been cleared. Resume when ready.</p>
       <button id="resume-button" type="button">RESUME</button>
     </section>
-    <footer class="footer"><span>BABYLON.JS 9.38.1 / WEBGL 1 / ENVIRONMENT ART</span><span>LOCAL PRACTICE BUILD · POLY HAVEN CC0 ASSETS</span></footer>
+    <footer class="footer"><span>BABYLON.JS 9.38.1 / WEBGL 1 / M0.8 ENVIRONMENT</span><span>LOCAL ARCADE BUILD · ORIGINAL GEOMETRY + CC0 ASSETS</span></footer>
   </main>
   <script src="./vendor/babylon.js"></script>
   <script src="./vendor/babylonjs.loaders.js"></script>

@@ -115,6 +115,10 @@
               artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||
                 (runtime.m07AssetsLoaded === true && runtime.m07AssetCount === 7 && runtime.m07TriangleCount > 1000 && runtime.m07TriangleCount <= 65000),
               runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
+              runtimeTrianglesWithinBudget: !!runtime.profile && runtime.profile.totalTriangles <= 160000,
+              runtimeMeshesWithinBudget: !!runtime.profile && runtime.profile.meshCount <= 105,
+              runtimeDrawCallsWithinBudget: !!runtime.profile && runtime.profile.drawCallsLastFrame > 0 && runtime.profile.drawCallsLastFrame <= 75,
+              runtimeTextureMemoryWithinBudget: !!runtime.profile && runtime.profile.textureMemoryBytesEstimate <= 18 * 1024 * 1024,
               drawCallsMeasured: !!runtime.profile && runtime.profile.drawCallsLastFrame > 0,
               renderedScene: visibleGeometrySamples >= 4,
               visibleGeometrySamples,

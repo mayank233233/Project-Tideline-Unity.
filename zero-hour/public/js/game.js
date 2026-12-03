@@ -80,6 +80,7 @@ function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   if (name === 'Warning') {
     material.emissiveColor = new BABYLON.Color3(0.06, 0.035, 0.012);
   }
+  material.freeze();
   cache.set(name, material);
   return material;
 }
@@ -98,6 +99,7 @@ function makeLegacyMaterial(source, scene, cache) {
   material.backFaceCulling = source && typeof source.backFaceCulling === 'boolean'
     ? source.backFaceCulling
     : true;
+  material.freeze();
   cache.set(cacheKey, material);
   return material;
 }
@@ -195,6 +197,7 @@ async function loadM06HeroAssets(scene) {
       if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
       if (mesh.material) mesh.material = makeLegacyMaterial(mesh.material, scene, materialCache);
       mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = false;
       mesh.computeWorldMatrix(true);
       const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
       assetTriangles += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
@@ -296,7 +299,9 @@ async function startGameClient() {
     return;
   }
 
-  const previewMode = new URLSearchParams(window.location.search).get('autostart') === '1';
+  const viewParameters = new URLSearchParams(window.location.search);
+  const previewMode = viewParameters.get('autostart') === '1';
+  const qualityPreview = previewMode && viewParameters.get('quality-preview') === '1';
   const engine = new BABYLON.Engine(canvas, false, {
     alpha: false,
     antialias: false,
@@ -307,7 +312,8 @@ async function startGameClient() {
     failIfMajorPerformanceCaveat: false,
     adaptToDeviceRatio: false
   });
-  engine.setHardwareScalingLevel(2);
+  // Keep the normal game at half resolution for low-end GPUs; CI artwork previews render at native resolution.
+  engine.setHardwareScalingLevel(qualityPreview ? 1 : 2);
 
   const scene = new BABYLON.Scene(engine);
   const sceneInstrumentation = new BABYLON.SceneInstrumentation(scene);
@@ -378,6 +384,7 @@ async function startGameClient() {
     if (material.roughness !== undefined) material.roughness = Math.max(material.roughness, 0.62);
     if (material.directIntensity !== undefined) material.directIntensity = 1.18;
     if (material.environmentIntensity !== undefined) material.environmentIntensity = 0.08;
+    if (material.freeze) material.freeze();
   }
   for (const mesh of propsImported.meshes) {
     if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
@@ -685,7 +692,8 @@ async function startGameClient() {
       profile.renderTimeMsAverage = sceneInstrumentation.renderTimeCounter.lastSecAverage || 0;
     }
     if (now - state.fpsStart >= 700) {
-      $('fps-readout').textContent = 'FPS ' + Math.round(state.frameCount * 1000 / (now - state.fpsStart));
+      const measuredFps = state.frameCount > 0 ? Math.round(state.frameCount * 1000 / (now - state.fpsStart)) : 0;
+      $('fps-readout').textContent = measuredFps > 0 ? 'FPS ' + measuredFps : 'FPS --';
       if (profile) {
         profile.frameIntervalMsP50 = percentile(state.frameSamples, 0.50);
         profile.frameIntervalMsP95 = percentile(state.frameSamples, 0.95);

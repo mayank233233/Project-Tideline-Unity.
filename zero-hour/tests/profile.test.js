@@ -18,3 +18,15 @@ test('M0.7 static scene profile accounts for geometry, materials, draw submissio
   assert.ok(profile.combined.triangleCount > profile.baselineM06.triangleCount);
   assert.ok(profile.combined.rgba8TextureBytesEstimate >= profile.baselineM06.rgba8TextureBytesEstimate);
 });
+
+test('M0.8 industrial architecture stays inside its WebGL 1 geometry and draw-call budgets', () => {
+  const profile = buildProfile();
+  assert.equal(profile.addedM08.assets.length, 1);
+  assert.equal(profile.addedM08.assets[0].file, 'assets/m08/industrial_service_hall.gltf');
+  assert.ok(profile.addedM08.triangleCount >= 1000);
+  assert.ok(profile.addedM08.triangleCount <= 40000);
+  assert.ok(profile.addedM08.primitiveDrawCalls >= 6);
+  assert.ok(profile.addedM08.primitiveDrawCalls <= 8);
+  assert.equal(profile.addedM08.referencedImages, 0);
+  assert.ok(profile.combined.triangleCount >= profile.addedM08.triangleCount);
+});

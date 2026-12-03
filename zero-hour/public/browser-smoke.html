@@ -114,6 +114,7 @@
                 (runtime.heroAssetsLoaded === true && runtime.heroAssetCount >= 2 && runtime.heroTriangleCount > 1000 && runtime.heroTriangleCount <= 60000),
               artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||
                 (runtime.m07AssetsLoaded === true && runtime.m07AssetCount === 7 && runtime.m07TriangleCount > 1000 && runtime.m07TriangleCount <= 65000),
+              collisionSystemReady: runtime.collisionSystemReady === true && runtime.collisionObstacleCount >= 5,
               runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
               runtimeTrianglesWithinBudget: !!runtime.profile && runtime.profile.totalTriangles <= 160000,
               runtimeMeshesWithinBudget: !!runtime.profile && runtime.profile.meshCount <= 105,

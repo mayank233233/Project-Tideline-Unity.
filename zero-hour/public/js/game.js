@@ -1,4 +1,5 @@
 import { InputController } from './input.js';
+import { canOccupyXZ, collectWorldXZBounds } from './collision.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -158,6 +159,7 @@ async function loadM06HeroAssets(scene) {
     }
   ];
   const loadedAssets = [];
+  const collisionBounds = [];
   let triangleCount = 0;
 
   for (const definition of definitions) {
@@ -212,6 +214,8 @@ async function loadM06HeroAssets(scene) {
       throw new Error('M0.6 asset failed geometry validation: ' + definition.slug);
     }
     triangleCount += assetTriangles;
+    const obstacleBounds = collectWorldXZBounds(meshes);
+    if (obstacleBounds) collisionBounds.push({ ...obstacleBounds, asset: definition.slug });
     loadedAssets.push({
       slug: definition.slug,
       meshCount: assetMeshes,
@@ -222,7 +226,7 @@ async function loadM06HeroAssets(scene) {
   if (triangleCount > 60000) {
     throw new Error('M0.6 low-cost mesh budget exceeded: ' + triangleCount + ' triangles');
   }
-  return { assets: loadedAssets, triangleCount };
+  return { assets: loadedAssets, triangleCount, collisionBounds };
 }
 
 async function loadM07EnvironmentAssets(scene) {
@@ -234,6 +238,7 @@ async function loadM07EnvironmentAssets(scene) {
   }
 
   const loadedAssets = [];
+  const collisionBounds = [];
   let triangleCount = 0;
   for (const definition of manifest.assets) {
     const placement = definition.placement || {};
@@ -286,10 +291,14 @@ async function loadM07EnvironmentAssets(scene) {
     if (assetMeshes === 0 || assetTriangles === 0) throw new Error('M0.7 asset failed geometry validation: ' + definition.slug);
 
     triangleCount += assetTriangles;
+    if (placement.floorAlign !== false) {
+      const obstacleBounds = collectWorldXZBounds(meshes);
+      if (obstacleBounds) collisionBounds.push({ ...obstacleBounds, asset: definition.slug });
+    }
     loadedAssets.push({ slug: definition.slug, meshCount: assetMeshes, triangleCount: assetTriangles });
   }
   if (triangleCount > 65000) throw new Error('M0.7 static asset triangle budget exceeded: ' + triangleCount);
-  return { assets: loadedAssets, triangleCount, source: 'Poly Haven CC0 1.0' };
+  return { assets: loadedAssets, triangleCount, source: 'Poly Haven CC0 1.0', collisionBounds };
 }
 
 async function startGameClient() {
@@ -346,7 +355,7 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
+  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, collisionObstacleCount: 0, collisionSystemReady: false, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
   const surfaceMaps = await loadSurfaceMaps(scene);
   let m08;
@@ -423,6 +432,9 @@ async function startGameClient() {
   window.__zeroHour.m07AssetCount = m07.assets.length;
   window.__zeroHour.m07TriangleCount = m07.triangleCount;
   window.__zeroHour.m07Assets = m07.assets;
+  const collisionBounds = [...m06.collisionBounds, ...m07.collisionBounds];
+  window.__zeroHour.collisionObstacleCount = collisionBounds.length;
+  window.__zeroHour.collisionSystemReady = true;
   window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
 
   const input = new InputController({ sensitivity: 0.0025 });
@@ -513,8 +525,8 @@ async function startGameClient() {
     $('resolution-readout').textContent = 'OUT ' + outWidth + '×' + outHeight + ' / GPU ' + engine.getRenderWidth() + '×' + engine.getRenderHeight();
   }
   function occupied(x, z) {
-    // Keep navigation within the perimeter of the static industrial hall.
-    return x > -12.35 && x < 12.35 && z > -12.35 && z < 12.35;
+    // Respect the hall perimeter and transformed bounds of floor-mounted imported machinery.
+    return canOccupyXZ(x, z, collisionBounds);
   }
   function move(dt) {
     const v = input.getMovement();

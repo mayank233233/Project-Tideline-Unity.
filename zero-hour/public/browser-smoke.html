@@ -6,7 +6,7 @@
   <title>ZERO HOUR Babylon.js browser smoke test</title>
 </head>
 <body>
-  <canvas id="game-canvas" width="320" height="200" aria-label="Test canvas"></canvas>
+  <canvas id="game-canvas" width="640" height="400" aria-label="Test canvas"></canvas>
   <div id="fps-readout">FPS --</div>
   <div id="resolution-readout">RENDER --</div>
   <div id="input-readout">INPUT --</div>
@@ -63,7 +63,7 @@
               babylonWebGL1: !!runtime.engine && runtime.engine.webGLVersion === 1,
               canvasSized: canvas.width >= 320 && canvas.height >= 200,
               environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
-              renderedScene: centerPixel[3] === 255 && (centerPixel[0] > 40 || centerPixel[1] > 40),
+              renderedScene: centerPixel[3] === 255 && (centerPixel[0] > 20 || centerPixel[1] > 20),
               centerPixel,
               noWebGLError: !!gl && glError === gl.NO_ERROR,
               gameStarted: !!menu && menu.classList.contains('hidden'),

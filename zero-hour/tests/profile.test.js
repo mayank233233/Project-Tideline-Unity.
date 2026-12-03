@@ -2,19 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildProfile } from '../scripts/profile-assets.mjs';
 
-test('M0.7 static scene profile accounts for geometry, materials, draw submissions and textures', () => {
+test('M0.8 replaces the M0.7 blockout scene with a lower-cost authored environment', () => {
   const profile = buildProfile();
-  assert.equal(profile.profileType, 'static-glTF-asset-profile');
-  assert.ok(profile.baselineM06.triangleCount > 0);
-  assert.ok(profile.baselineM06.primitiveDrawCalls > 0);
-  assert.ok(profile.baselineM06.materialDefinitions > 0);
-  assert.ok(profile.baselineM06.rgba8TextureBytesEstimate > 0);
-  assert.equal(profile.addedM07.assets.length, 7);
-  assert.ok(profile.addedM07.assets.some(asset => asset.file.includes('steel_frame_shelves_01')));
-  assert.ok(profile.addedM07.assets.some(asset => asset.file.includes('modular_airduct_circular_01')));
-  assert.ok(profile.addedM07.triangleCount > 0);
-  assert.ok(profile.addedM07.triangleCount <= 65000);
-  assert.ok(profile.addedM07.primitiveDrawCalls > 0);
-  assert.ok(profile.combined.triangleCount > profile.baselineM06.triangleCount);
-  assert.ok(profile.combined.rgba8TextureBytesEstimate >= profile.baselineM06.rgba8TextureBytesEstimate);
+  assert.equal(profile.profileType, 'm0.8-static-glTF-runtime-comparison');
+  assert.ok(profile.baselineM07.triangleCount > 100000);
+  assert.ok(profile.baselineM07.primitiveDrawCalls >= 80);
+  assert.equal(profile.runtimeM08.assets.length, 1);
+  assert.equal(profile.runtimeM08.assets[0].file, 'assets/m08/industrial_training_bay.gltf');
+  assert.ok(profile.runtimeM08.triangleCount > 1000);
+  assert.ok(profile.runtimeM08.triangleCount <= 40000);
+  assert.ok(profile.runtimeM08.meshInstances >= 6);
+  assert.ok(profile.runtimeM08.primitiveDrawCalls >= 6);
+  assert.ok(profile.runtimeM08.primitiveDrawCalls <= 8);
+  assert.ok(profile.runtimeM08.materialDefinitions >= 6);
+  assert.equal(profile.runtimeM08.textureCount, 8);
+  assert.ok(profile.runtimeM08.rgba8TextureBytesEstimate < profile.baselineM07.rgba8TextureBytesEstimate);
+  assert.ok(profile.runtimeM08.triangleCount < profile.baselineM07.triangleCount);
+  assert.ok(profile.runtimeM08.primitiveDrawCalls < profile.baselineM07.primitiveDrawCalls);
+  assert.ok(profile.improvement.triangleReductionPercent > 0);
+  assert.ok(profile.improvement.primitiveSubmissionReductionPercent > 0);
 });

@@ -7,6 +7,7 @@ maximum and an inexpensive material profile for legacy WebGL 1 hardware.
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -232,10 +233,13 @@ def validate_blender_source(path: Path) -> None:
     if not path.is_file() or path.stat().st_size < 1024:
         raise ValueError(f"Blender source is missing or too small: {path}")
     data = path.read_bytes()
-    # Current Poly Haven Blender exports use a Zstandard-compressed .blend container.
+    # Poly Haven distributes Blender sources as raw, Zstandard-compressed or gzip-wrapped files.
     if data[:4] == b"\x28\xb5\x2f\xfd":
         with zstandard.ZstdDecompressor().stream_reader(io.BytesIO(data)) as reader:
             data = reader.read()
+        path.write_bytes(data)
+    elif data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
         path.write_bytes(data)
     if data[:7] != b"BLENDER":
         raise ValueError(

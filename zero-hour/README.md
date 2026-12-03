@@ -119,4 +119,4 @@ The running Babylon scene also exposes `window.__zeroHour.profile`: runtime mesh
 
 The machine-readable source, author, licence, placement and runtime paths are in `public/assets/m07/manifest.json`; the source-side credits are in `source-assets/polyhaven/m07/ASSET_CREDITS.md`.
 
-CI validates glTF 2.0 files and dependencies, checks the retained Blender project signatures, enforces the M0.7 triangle budget, runs all Node tests, launches Babylon.js 9.38.1 in Chromium using WebGL 1 with SwiftShader, checks scene rendering and start/pause behaviour, and captures a 1440×900 gameplay screenshot. SwiftShader is not physical-GPU verification.
+CI validates glTF 2.0 files and dependencies, opens each retained .blend source in Blender background mode and checks that it contains mesh geometry, enforces the M0.7 triangle budget, runs all Node tests, launches Babylon.js 9.38.1 in Chromium using WebGL 1 with SwiftShader, checks scene rendering and start/pause behaviour, and captures a 1440×900 gameplay screenshot only after the smoke tests pass. SwiftShader is not physical-GPU verification.

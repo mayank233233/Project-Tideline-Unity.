@@ -35,9 +35,17 @@ jobs:
       - name: Fetch and prepare CC0 artist assets
         working-directory: zero-hour
         run: python scripts/fetch-polyhaven-assets.py
+      - name: Install Blender for source-project validation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+      - name: Validate every retained Blender source project
+        working-directory: zero-hour
+        run: python scripts/validate-blender-sources.py
       - name: Validate asset preparation script syntax
         working-directory: zero-hour
-        run: python -m py_compile scripts/fetch-polyhaven-assets.py
+        run: python -m py_compile scripts/fetch-polyhaven-assets.py scripts/validate-blender-sources.py
       - name: Install pinned Babylon.js packages
         working-directory: zero-hour
         run: npm install --no-audit --no-fund
@@ -74,11 +82,11 @@ jobs:
           }
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
       - name: Capture Babylon.js software-rendered preview
-        if: always()
+        if: success()
         run: |
           google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --run-all-compositor-stages-before-draw --virtual-time-budget=10000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.7-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m06=1&require-m07=1"
       - name: Upload software-rendered preview
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: zero-hour-m0.7-actual-gameplay-preview

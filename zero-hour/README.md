@@ -47,11 +47,11 @@ The environment is now an imported asset rather than a long list of runtime cube
 
 M0.4 adds `public/assets/training-bay-props.gltf`, a separate glTF 2.0 prop scene with ten placements built from five reusable authored assemblies: axial ventilation/fan modules, electrical control cabinets, pressure-pump/valve skids, overhead cable trays, and rear bulkhead door drives. These models include fan blades and machined intake rings, cooling fins, inset instrument faces, tactile switches, cable glands, insulated hoses, pressure gauges, valve handwheels, cable bundles, clamp rings and fasteners. The prop meshes are not runtime cube decorations.
 
-The prop pack embeds three PNG image maps: base colour, tangent-space normal, and metallic/roughness. Each glTF PBR material references the complete map set. The game retains these imported maps and uses conservative material response, one ambient light and one directional light. The existing room shell remains a separate asset and its lightweight materials were brightened for visibility.
+The prop pack embeds three PNG image maps: base colour, tangent-space normal, and metallic/roughness. Each glTF PBR material references the complete map set. The game retains these imported maps and uses conservative material response, one ambient light and one directional light. This visibility pass relocates the side-wall fans, cabinets and floor pump skids into the actual gameplay camera frustum, brightens their PBR response, and reduces the nearest target so it no longer hides the range. The existing room shell remains a separate asset.
 
 The map images are original tiling textures created by the project asset builder; they are not scanned or photogrammetry textures. The environment remains stylised low-poly artwork, not photorealistic production art. The maps add surface response and fine variation without adding expensive real-time post-processing.
 
-Verification checks the prop pack's five authored mesh types, ten placements, five PBR materials, three embedded image maps, and successful Babylon import in CI. CI still uses SwiftShader and does not verify performance on the E5200/GMA 3100.
+Verification checks the prop pack's five authored mesh types, ten placements, five PBR materials, three embedded image maps, modeled vertex count, camera-visible placement bounds, and successful Babylon import in CI. CI still uses SwiftShader and does not verify performance on the E5200/GMA 3100.
 
 ## Verification status
 

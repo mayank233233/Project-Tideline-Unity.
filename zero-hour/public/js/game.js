@@ -177,10 +177,11 @@ async function startGameClient() {
   scene.activeCamera = camera;
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
-  ambient.intensity = 1.03;
-  ambient.groundColor = new BABYLON.Color3(0.18, 0.21, 0.19);
+  ambient.intensity = 1.18;
+  ambient.groundColor = new BABYLON.Color3(0.27, 0.30, 0.27);
+  scene.ambientColor = new BABYLON.Color3(0.16, 0.18, 0.16);
   const key = new BABYLON.DirectionalLight('broad-overhead', new BABYLON.Vector3(0.35, -1, 0.28), scene);
-  key.intensity = 0.78;
+  key.intensity = 0.90;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
   window.__zeroHour = { engine, scene, camera, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion };
@@ -216,6 +217,15 @@ async function startGameClient() {
     throw new Error('The industrial prop pack failed to load: ' + (error && error.message ? error.message : error));
   }
   let propMeshCount = 0;
+  for (const material of propsImported.materials || []) {
+    if (!material) continue;
+    material.backFaceCulling = false;
+    if (material.albedoColor && material.albedoColor.scaleInPlace) material.albedoColor.scaleInPlace(1.16);
+    if (material.metallic !== undefined) material.metallic = Math.min(material.metallic, 0.48);
+    if (material.roughness !== undefined) material.roughness = Math.max(material.roughness, 0.62);
+    if (material.directIntensity !== undefined) material.directIntensity = 1.18;
+    if (material.environmentIntensity !== undefined) material.environmentIntensity = 0.08;
+  }
   for (const mesh of propsImported.meshes) {
     if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
     mesh.isPickable = false;
@@ -248,7 +258,7 @@ async function startGameClient() {
   ];
   const targetPositions = [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],
-    [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, 0.5]
+    [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
   ];
   const targetMaterial = new BABYLON.StandardMaterial('target-amber', scene);
   targetMaterial.diffuseColor = new BABYLON.Color3(0.92, 0.53, 0.17);
@@ -259,11 +269,11 @@ async function startGameClient() {
   ringMaterial.emissiveColor = new BABYLON.Color3(0.08, 0.25, 0.20);
   ringMaterial.specularColor = BABYLON.Color3.Black();
   const targets = targetPositions.map((p, i) => {
-    const mesh = BABYLON.MeshBuilder.CreatePolyhedron('target-' + i, { type: 1, size: 0.56 }, scene);
+    const mesh = BABYLON.MeshBuilder.CreatePolyhedron('target-' + i, { type: 1, size: 0.42 }, scene);
     mesh.position.set(p[0], p[1], p[2]);
     mesh.material = targetMaterial;
     mesh.isPickable = false;
-    const ring = BABYLON.MeshBuilder.CreateTorus('target-ring-' + i, { diameter: 1.12, thickness: 0.035, tessellation: 12 }, scene);
+    const ring = BABYLON.MeshBuilder.CreateTorus('target-ring-' + i, { diameter: 0.92, thickness: 0.035, tessellation: 12 }, scene);
     ring.rotation.x = Math.PI / 2;
     ring.position.set(p[0], 0.055, p[2]);
     ring.material = ringMaterial;
@@ -317,7 +327,7 @@ async function startGameClient() {
       if (along <= 0 || along > 28) continue;
       const distanceSquared = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
       const perpendicularSquared = Math.max(0, distanceSquared - along * along);
-      if (perpendicularSquared <= 0.68 * 0.68 && along < best) {
+      if (perpendicularSquared <= 0.56 * 0.56 && along < best) {
         hit = target;
         best = along;
       }

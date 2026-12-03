@@ -69,7 +69,11 @@ test('static server responds with Babylon.js, the glTF environment and health en
   const propPack = await props.json();
   assert.equal(propPack.asset.version, '2.0');
   assert.ok(propPack.nodes.length >= 10);
+  assert.ok(propPack.nodes.some(node => node.name.includes('Ventilation') && node.translation[2] < -7));
+  assert.ok(propPack.nodes.some(node => node.name.includes('Pressure pump') && Math.abs(node.translation[0]) < 10));
   assert.ok(propPack.meshes.length >= 5);
+  const propVertexCount = propPack.meshes.flatMap(mesh => mesh.primitives).reduce((total, primitive) => total + propPack.accessors[primitive.attributes.POSITION].count, 0);
+  assert.ok(propVertexCount > 12000, 'industrial assemblies must contain authored mesh detail, not only placeholder primitives');
   assert.ok(propPack.materials.length >= 5);
   assert.equal(propPack.images.length, 3);
   assert.ok(propPack.images.every(image => image.uri.startsWith('data:image/png;base64,')));

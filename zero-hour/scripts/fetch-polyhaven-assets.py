@@ -16,6 +16,8 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
 from PIL import Image
+import io
+import zstandard
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_ROOT = ROOT / "public" / "assets" / "m06"
@@ -174,12 +176,16 @@ def simplify_materials_for_webgl1(gltf_path: Path) -> int:
 def validate_blender_source(path: Path) -> None:
     if not path.is_file() or path.stat().st_size < 1024:
         raise ValueError(f"Blender source is missing or too small: {path}")
-    signature = path.read_bytes()[:64]
-    if signature[:7] != b"BLENDER":
+    data = path.read_bytes()
+    # Current Poly Haven Blender exports use a Zstandard-compressed .blend container.
+    if data[:4] == b"\x28\xb5\x2f\xfd":
+        with zstandard.ZstdDecompressor().stream_reader(io.BytesIO(data)) as reader:
+            data = reader.read()
+        path.write_bytes(data)
+    if data[:7] != b"BLENDER":
         raise ValueError(
-            f"Downloaded source is not a Blender project: {path}; "
-            f"size={path.stat().st_size}; signature_hex={signature.hex()}; "
-            f"signature_text={signature[:48]!r}"
+            f"Downloaded source is not a valid Blender project: {path}; "
+            f"size={len(data)}; signature={data[:16]!r}"
         )
 
 

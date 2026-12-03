@@ -123,7 +123,7 @@
               bootError: window.__zeroHourBootError || null
             };
             const passed = Object.entries(details)
-              .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'bootError'].includes(key))
+              .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError'].includes(key))
               .every(([, value]) => value === true);
             document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
             document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');

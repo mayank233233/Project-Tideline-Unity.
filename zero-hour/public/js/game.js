@@ -73,7 +73,7 @@ function createSimpleMaterial(source, scene, cache, surfaceMaps) {
     Rubber: 10, Warning: 20, Signal: 34, DarkMetal: 32
   })[name] || 22;
   material.maxSimultaneousLights = 2;
-  material.backFaceCulling = true;
+  material.backFaceCulling = false;
   if (name === 'Signal') {
     material.emissiveColor = new BABYLON.Color3(0.08, 0.26, 0.21);
   }
@@ -102,45 +102,153 @@ function makeLegacyMaterial(source, scene, cache) {
   return material;
 }
 
-async function loadM08EnvironmentAssets(scene, surfaceMaps) {
-  const response = await fetch('./assets/m08/manifest.json', { cache: 'no-cache' });
-  if (!response.ok) throw new Error('M0.8 environment manifest request failed: HTTP ' + response.status);
-  const manifest = await response.json();
-  const asset = manifest.assets && manifest.assets[0];
-  if (!asset || manifest.assets.length !== 1 || !asset.gltfFile) {
-    throw new Error('M0.8 manifest must describe one material-batched industrial environment.');
+async function loadM06HeroAssets(scene) {
+  const definitions = [
+    {
+      slug: 'portable_generator',
+      position: [-3.5, 0, 0.0],
+      yaw: -Math.PI / 2,
+      scale: 1.5
+    },
+    {
+      slug: 'power_box_01',
+      position: [3.5, 0, 0.0],
+      yaw: Math.PI / 2,
+      scale: 1.65
+    }
+  ];
+  const loadedAssets = [];
+  let triangleCount = 0;
+
+  for (const definition of definitions) {
+    const imported = await BABYLON.SceneLoader.ImportMeshAsync(
+      null,
+      './assets/m06/' + definition.slug + '/',
+      definition.slug + '.gltf',
+      scene
+    );
+    const meshes = imported.meshes.filter(Boolean);
+    const root = meshes.find(mesh => mesh.name === '__root__')
+      || meshes.find(mesh => !mesh.parent)
+      || meshes[0];
+    if (!root) throw new Error('M0.6 asset has no scene root: ' + definition.slug);
+
+    root.rotationQuaternion = null;
+    root.position.set(definition.position[0], definition.position[1], definition.position[2]);
+    root.rotation.y = definition.yaw;
+    root.scaling.setAll(definition.scale);
+    root.computeWorldMatrix(true);
+
+    let minimumY = Infinity;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      mesh.computeWorldMatrix(true);
+      const bounds = mesh.getBoundingInfo().boundingBox;
+      minimumY = Math.min(minimumY, bounds.minimumWorld.y);
+    }
+    if (!Number.isFinite(minimumY)) throw new Error('M0.6 asset contains no renderable geometry: ' + definition.slug);
+    root.position.y -= minimumY;
+    root.computeWorldMatrix(true);
+
+    const materialCache = new Map();
+    let assetMeshes = 0;
+    let assetTriangles = 0;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      if (mesh.material) mesh.material = makeLegacyMaterial(mesh.material, scene, materialCache);
+      mesh.isPickable = false;
+      mesh.computeWorldMatrix(true);
+      const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
+      assetTriangles += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
+      assetMeshes++;
+    }
+    for (const mesh of meshes) {
+      if (mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0) mesh.freezeWorldMatrix();
+    }
+    root.computeWorldMatrix(true);
+
+    if (assetMeshes === 0 || assetTriangles === 0) {
+      throw new Error('M0.6 asset failed geometry validation: ' + definition.slug);
+    }
+    triangleCount += assetTriangles;
+    loadedAssets.push({
+      slug: definition.slug,
+      meshCount: assetMeshes,
+      triangleCount: assetTriangles
+    });
   }
 
-  const imported = await BABYLON.SceneLoader.ImportMeshAsync(
-    null, './assets/m08/', asset.gltfFile.split('/').pop(), scene
-  );
-  const materialCache = new Map();
-  let meshCount = 0;
+  if (triangleCount > 60000) {
+    throw new Error('M0.6 low-cost mesh budget exceeded: ' + triangleCount + ' triangles');
+  }
+  return { assets: loadedAssets, triangleCount };
+}
+
+async function loadM07EnvironmentAssets(scene) {
+  const response = await fetch('./assets/m07/manifest.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('M0.7 asset manifest request failed: HTTP ' + response.status);
+  const manifest = await response.json();
+  if (!Array.isArray(manifest.assets) || manifest.assets.length !== 7) {
+    throw new Error('M0.7 manifest must contain the seven reviewed industrial assets.');
+  }
+
+  const loadedAssets = [];
   let triangleCount = 0;
-  for (const mesh of imported.meshes) {
-    if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
-    mesh.material = createSimpleMaterial(mesh.material, scene, materialCache, surfaceMaps);
-    mesh.isPickable = false;
-    mesh.alwaysSelectAsActiveMesh = false;
-    mesh.computeWorldMatrix(true);
-    const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
-    triangleCount += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
-    mesh.freezeWorldMatrix();
-    meshCount++;
+  for (const definition of manifest.assets) {
+    const placement = definition.placement || {};
+    const position = placement.position || [0, 0, 0];
+    const imported = await BABYLON.SceneLoader.ImportMeshAsync(
+      null,
+      './assets/m07/' + definition.slug + '/',
+      definition.slug + '.gltf',
+      scene
+    );
+    const meshes = imported.meshes.filter(Boolean);
+    const root = meshes.find(mesh => mesh.name === '__root__')
+      || meshes.find(mesh => !mesh.parent)
+      || meshes[0];
+    if (!root) throw new Error('M0.7 asset has no scene root: ' + definition.slug);
+
+    root.rotationQuaternion = null;
+    root.position.set(Number(position[0] || 0), Number(position[1] || 0), Number(position[2] || 0));
+    root.rotation.y = Number(placement.yaw || 0);
+    root.scaling.setAll(Number(placement.scale || 1));
+    root.computeWorldMatrix(true);
+
+    let minimumY = Infinity;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      mesh.computeWorldMatrix(true);
+      minimumY = Math.min(minimumY, mesh.getBoundingInfo().boundingBox.minimumWorld.y);
+    }
+    if (!Number.isFinite(minimumY)) throw new Error('M0.7 asset has no renderable geometry: ' + definition.slug);
+    if (placement.floorAlign !== false) root.position.y -= minimumY;
+    root.computeWorldMatrix(true);
+
+    const materialCache = new Map();
+    let assetMeshes = 0;
+    let assetTriangles = 0;
+    for (const mesh of meshes) {
+      if (!mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+      if (mesh.material) mesh.material = makeLegacyMaterial(mesh.material, scene, materialCache);
+      mesh.isPickable = false;
+      mesh.alwaysSelectAsActiveMesh = false;
+      mesh.computeWorldMatrix(true);
+      const indices = mesh.getTotalIndices ? mesh.getTotalIndices() : 0;
+      assetTriangles += indices ? Math.floor(indices / 3) : Math.floor(mesh.getTotalVertices() / 3);
+      assetMeshes++;
+    }
+    for (const mesh of meshes) {
+      if (mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0) mesh.freezeWorldMatrix();
+    }
+    root.computeWorldMatrix(true);
+    if (assetMeshes === 0 || assetTriangles === 0) throw new Error('M0.7 asset failed geometry validation: ' + definition.slug);
+
+    triangleCount += assetTriangles;
+    loadedAssets.push({ slug: definition.slug, meshCount: assetMeshes, triangleCount: assetTriangles });
   }
-  if (meshCount < 6 || triangleCount < 1000) {
-    throw new Error('M0.8 environment export is incomplete: expected six material batches and renderable architecture.');
-  }
-  if (triangleCount > 40000) {
-    throw new Error('M0.8 authored environment exceeds the 40,000-triangle runtime budget: ' + triangleCount);
-  }
-  return {
-    assets: manifest.assets,
-    meshCount,
-    triangleCount,
-    moduleCount: Number(asset.moduleCount || 0),
-    materialCount: materialCache.size
-  };
+  if (triangleCount > 65000) throw new Error('M0.7 static asset triangle budget exceeded: ' + triangleCount);
+  return { assets: loadedAssets, triangleCount, source: 'Poly Haven CC0 1.0' };
 }
 
 async function startGameClient() {
@@ -194,30 +302,87 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = {
-    engine, scene, camera, sceneInstrumentation,
-    assetLoaded: false, environmentMeshCount: 0, environmentTextureMapCount: 0,
-    m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
-    renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null
-  };
+  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
-  const surfaceMaps = await loadSurfaceMaps(scene);
-  let m08;
+  let imported;
   try {
-    m08 = await loadM08EnvironmentAssets(scene, surfaceMaps);
+    imported = await BABYLON.SceneLoader.ImportMeshAsync(null, './assets/', 'training-bay.gltf', scene);
   } catch (error) {
     engine.dispose();
-    throw new Error('M0.8 authored environment import failed: ' + (error && error.message ? error.message : error));
+    throw new Error('The training-bay.gltf environment could not be loaded: ' + (error && error.message ? error.message : error));
   }
+  const surfaceMaps = await loadSurfaceMaps(scene);
+  const materialCache = new Map();
+  let environmentMeshCount = 0;
+  for (const mesh of imported.meshes) {
+    if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+    const source = mesh.material;
+    mesh.material = createSimpleMaterial(source, scene, materialCache, surfaceMaps);
+    mesh.isPickable = false;
+    mesh.computeWorldMatrix(true);
+    mesh.freezeWorldMatrix();
+    environmentMeshCount++;
+  }
+  if (environmentMeshCount < 6) throw new Error('Training environment import was incomplete: expected material-separated scene meshes.');
   window.__zeroHour.assetLoaded = true;
-  window.__zeroHour.environmentMeshCount = m08.meshCount;
+  window.__zeroHour.environmentMeshCount = environmentMeshCount;
   window.__zeroHour.environmentTextureMapCount = Object.keys(surfaceMaps).length;
-  window.__zeroHour.m08AssetsLoaded = true;
-  window.__zeroHour.m08AssetCount = m08.assets.length;
-  window.__zeroHour.m08ModuleCount = m08.moduleCount;
-  window.__zeroHour.m08TriangleCount = m08.triangleCount;
-  window.__zeroHour.m08MaterialCount = m08.materialCount;
-  window.__zeroHour.m08Assets = m08.assets;
+
+  // Load detailed machinery as separate glTF mesh instances with embedded PBR maps.
+  const textureCountBeforeProps = scene.textures.length;
+  let propsImported;
+  try {
+    propsImported = await BABYLON.SceneLoader.ImportMeshAsync(null, './assets/', 'training-bay-props.gltf', scene);
+  } catch (error) {
+    throw new Error('The industrial prop pack failed to load: ' + (error && error.message ? error.message : error));
+  }
+  let propMeshCount = 0;
+  for (const material of propsImported.materials || []) {
+    if (!material) continue;
+    material.backFaceCulling = false;
+    if (material.albedoColor && material.albedoColor.scaleInPlace) material.albedoColor.scaleInPlace(1.34);
+    if (material.metallic !== undefined) material.metallic = Math.min(material.metallic, 0.48);
+    if (material.roughness !== undefined) material.roughness = Math.max(material.roughness, 0.62);
+    if (material.directIntensity !== undefined) material.directIntensity = 1.18;
+    if (material.environmentIntensity !== undefined) material.environmentIntensity = 0.08;
+  }
+  for (const mesh of propsImported.meshes) {
+    if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
+    mesh.isPickable = false;
+    mesh.computeWorldMatrix(true);
+    mesh.freezeWorldMatrix();
+    propMeshCount++;
+  }
+  const importedTextureCount = Math.max(0, scene.textures.length - textureCountBeforeProps);
+  if (propMeshCount < 5) throw new Error('Industrial prop import incomplete: expected fan, cabinet, pump, cable-tray and door-drive meshes.');
+  if (importedTextureCount < 3) throw new Error('The prop pack did not load its base-colour, normal and metallic/roughness images.');
+  window.__zeroHour.propsLoaded = true;
+  window.__zeroHour.propMeshCount = propMeshCount;
+  window.__zeroHour.propTextureMapCount = importedTextureCount;
+
+  // Import two artist-authored CC0 models using simple materials for the WebGL 1 renderer.
+  let m06;
+  try {
+    m06 = await loadM06HeroAssets(scene);
+  } catch (error) {
+    throw new Error('M0.6 artist asset import failed: ' + (error && error.message ? error.message : error));
+  }
+  window.__zeroHour.heroAssetsLoaded = true;
+  window.__zeroHour.heroAssetCount = m06.assets.length;
+  window.__zeroHour.heroTriangleCount = m06.triangleCount;
+  window.__zeroHour.heroAssets = m06.assets;
+
+  // M0.7 adds a curated, CC0 industrial set without changing the movement or collision model.
+  let m07;
+  try {
+    m07 = await loadM07EnvironmentAssets(scene);
+  } catch (error) {
+    throw new Error('M0.7 environment asset import failed: ' + (error && error.message ? error.message : error));
+  }
+  window.__zeroHour.m07AssetsLoaded = true;
+  window.__zeroHour.m07AssetCount = m07.assets.length;
+  window.__zeroHour.m07TriangleCount = m07.triangleCount;
+  window.__zeroHour.m07Assets = m07.assets;
   window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
 
   const input = new InputController({ sensitivity: 0.0025 });

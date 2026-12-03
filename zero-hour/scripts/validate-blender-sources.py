@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open every retained third-party and original project .blend source in Blender background mode."""
+"""Open every retained Poly Haven .blend source in Blender background mode."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_ROOT = ROOT / "source-assets"
+SOURCE_ROOT = ROOT / "source-assets" / "polyhaven"
 
 
 def main() -> int:

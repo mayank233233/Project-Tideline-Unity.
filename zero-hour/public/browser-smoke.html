@@ -102,10 +102,13 @@
               lookingDownRange: !!runtime.camera && runtime.camera.getDirection(BABYLON.Vector3.Forward()).z < -0.95,
               canvasSized: canvas.width >= 320 && canvas.height >= 200,
               environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
-              m08EnvironmentLoaded: runtime.m08AssetsLoaded === true && runtime.m08AssetCount === 1 &&
-                runtime.m08ModuleCount >= 6 && runtime.m08TriangleCount > 1000 && runtime.m08TriangleCount <= 40000,
+              detailedPropsLoaded: runtime.propsLoaded === true && runtime.propMeshCount >= 5,
+              imageTextureMapsLoaded: runtime.propTextureMapCount >= 3,
               environmentAlbedoMapsLoaded: runtime.environmentTextureMapCount >= 8,
-              materialBatchesBounded: runtime.m08MaterialCount >= 6 && runtime.m08MaterialCount <= 8,
+              artistAuthoredM06AssetsLoaded: new URLSearchParams(window.location.search).get('require-m06') !== '1' ||
+                (runtime.heroAssetsLoaded === true && runtime.heroAssetCount >= 2 && runtime.heroTriangleCount > 1000 && runtime.heroTriangleCount <= 60000),
+              artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||
+                (runtime.m07AssetsLoaded === true && runtime.m07AssetCount === 7 && runtime.m07TriangleCount > 1000 && runtime.m07TriangleCount <= 65000),
               runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
               drawCallsMeasured: !!runtime.profile && runtime.profile.drawCallsLastFrame > 0,
               renderedScene: visibleGeometrySamples >= 4,

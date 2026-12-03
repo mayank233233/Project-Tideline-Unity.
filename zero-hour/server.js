@@ -7,11 +7,16 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_ROOT = path.resolve(ROOT, 'public');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
+const VENDOR_FILES = new Map([
+  ['/vendor/babylon.js', path.resolve(ROOT, 'node_modules/babylonjs/babylon.js')],
+  ['/vendor/babylonjs.loaders.js', path.resolve(ROOT, 'node_modules/babylonjs-loaders/babylonjs.loaders.min.js')]
+]);
 const TYPES = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'],
+  ['.gltf', 'model/gltf+json; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
   ['.png', 'image/png'],
   ['.ico', 'image/x-icon']
@@ -41,20 +46,25 @@ const server = http.createServer((req, res) => {
 
   if (urlPath === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, project: 'ZERO HOUR', mode: 'local-practice-prototype' }));
+    return res.end(JSON.stringify({ ok: true, project: 'ZERO HOUR', mode: 'local-practice-prototype', renderer: 'Babylon.js WebGL 1' }));
   }
 
   if (urlPath === '/') urlPath = '/index.html';
-  const filePath = path.resolve(PUBLIC_ROOT, '.' + urlPath);
-  if (!filePath.startsWith(PUBLIC_ROOT + path.sep) && filePath !== path.join(PUBLIC_ROOT, 'index.html')) {
+  const vendorPath = VENDOR_FILES.get(urlPath);
+  const filePath = vendorPath || path.resolve(PUBLIC_ROOT, '.' + urlPath);
+  if (!vendorPath && !filePath.startsWith(PUBLIC_ROOT + path.sep) && filePath !== path.join(PUBLIC_ROOT, 'index.html')) {
     return sendText(res, 403, 'Forbidden');
   }
-  if (!existsSync(filePath) || !statSync(filePath).isFile()) return sendText(res, 404, 'Not found');
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+    return sendText(res, vendorPath ? 503 : 404, vendorPath
+      ? 'Babylon.js dependencies are not installed. Run npm install in the zero-hour directory.'
+      : 'Not found');
+  }
 
   const ext = path.extname(filePath).toLowerCase();
   res.writeHead(200, {
     'Content-Type': TYPES.get(ext) || 'application/octet-stream',
-    'Cache-Control': 'no-cache',
+    'Cache-Control': vendorPath ? 'public, max-age=86400' : 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer'
   });
@@ -67,7 +77,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log('ZERO HOUR local build: http://' + HOST + ':' + PORT);
-  console.log('Practice prototype only; multiplayer is not implemented in this build.');
+  console.log('Babylon.js WebGL 1 renderer; practice prototype only, no multiplayer.');
 });
 
 function shutdown() {

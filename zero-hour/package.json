@@ -1,13 +1,17 @@
 {
   "name": "zero-hour-browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "ZERO HOUR WebGL 1 browser FPS prototype, rebuilt as a clean source baseline",
+  "description": "ZERO HOUR browser practice prototype using Babylon.js and a WebGL 1 asset pipeline",
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "test": "node --test tests/*.test.js",
     "check": "node --check server.js && node --check public/js/input.js && node --check public/js/materials.js && node --check public/js/geometry.js && node --check public/js/game.js"
+  },
+  "dependencies": {
+    "babylonjs": "9.38.1",
+    "babylonjs-loaders": "9.38.1"
   },
   "engines": {
     "node": ">=18.20.0"

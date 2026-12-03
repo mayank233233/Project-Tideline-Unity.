@@ -23,10 +23,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '18.20.8'
+      - name: Install pinned Babylon.js packages
+        working-directory: zero-hour
+        run: npm install --no-audit --no-fund
       - name: Syntax check
         working-directory: zero-hour
         run: npm run check
-      - name: Run input and server tests
+      - name: Run input, server and asset tests
         working-directory: zero-hour
         run: npm test
       - name: Start local ZERO HOUR server
@@ -42,24 +45,24 @@ jobs:
           done
           cat "$RUNNER_TEMP/zero-hour-server.log"
           exit 1
-      - name: Run headless Chromium WebGL smoke test
+      - name: Run headless Chromium Babylon.js WebGL 1 smoke test
         run: |
           google-chrome --version
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=2500 --dump-dom http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1 > "$RUNNER_TEMP/zero-hour-browser-dom.html"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=3500 --dump-dom http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1 > "$RUNNER_TEMP/zero-hour-browser-dom.html"
           grep -q 'data-browser-smoke="passed"' "$RUNNER_TEMP/zero-hour-browser-dom.html" || {
             cat "$RUNNER_TEMP/zero-hour-browser-dom.html"
             cat "$RUNNER_TEMP/zero-hour-server.log"
             exit 1
           }
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
-      - name: Capture software-rendered arena preview
+      - name: Capture Babylon.js software-rendered preview
         run: |
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=1600 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.2-preview.png" "http://127.0.0.1:8080/?autostart=1"
-      - name: Upload software-rendered arena preview
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=2500 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.3-preview.png" "http://127.0.0.1:8080/?autostart=1"
+      - name: Upload software-rendered preview
         uses: actions/upload-artifact@v4
         with:
-          name: zero-hour-m0.2-swiftshader-preview
-          path: ${{ runner.temp }}/zero-hour-m0.2-preview.png
+          name: zero-hour-m0.3-babylon-webgl1-preview
+          path: ${{ runner.temp }}/zero-hour-m0.3-preview.png
           if-no-files-found: error
           retention-days: 7
       - name: Stop local ZERO HOUR server

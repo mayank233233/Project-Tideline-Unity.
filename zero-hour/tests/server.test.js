@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const port = 18080 + Math.floor(Math.random() * 1000);
-const baseUrl = `http://127.0.0.1:${port}`;
+const baseUrl = 'http://127.0.0.1:' + port;
 let server;
 
-test('static server responds with the game and a health endpoint', async t => {
+test('static server responds with Babylon.js, the glTF environment and health endpoint', async t => {
   server = spawn(process.execPath, ['server.js'], {
     cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
@@ -28,41 +28,48 @@ test('static server responds with the game and a health endpoint', async t => {
   });
 
   let ready = false;
-  for (let attempt=0; attempt<40; attempt++) {
+  for (let attempt = 0; attempt < 40; attempt++) {
     try {
-      const response = await fetch(`${baseUrl}/healthz`, { signal: AbortSignal.timeout(400) });
+      const response = await fetch(baseUrl + '/healthz', { signal: AbortSignal.timeout(400) });
       if (response.ok) { ready = true; break; }
     } catch { /* server is still starting */ }
     await new Promise(resolve => setTimeout(resolve, 50));
   }
-  assert.equal(ready, true, `server did not start: ${stderr}`);
+  assert.equal(ready, true, 'server did not start: ' + stderr);
 
-  const health = await fetch(`${baseUrl}/healthz`);
+  const health = await fetch(baseUrl + '/healthz');
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).project, 'ZERO HOUR');
+  assert.equal((await health.json()).renderer, 'Babylon.js WebGL 1');
 
   const page = await fetch(baseUrl);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /ZERO HOUR/);
+  assert.match(await page.text(), /Babylon.js/);
 
-  const script = await fetch(`${baseUrl}/js/input.js`);
+  const engine = await fetch(baseUrl + '/vendor/babylon.js');
+  assert.equal(engine.status, 200, 'Babylon.js core must be installed');
+  assert.match(engine.headers.get('content-type') || '', /javascript/);
+  assert.match(await engine.text(), /BABYLON/);
+
+  const loader = await fetch(baseUrl + '/vendor/babylonjs.loaders.js');
+  assert.equal(loader.status, 200, 'Babylon.js glTF loader must be installed');
+  assert.match(loader.headers.get('content-type') || '', /javascript/);
+
+  const environment = await fetch(baseUrl + '/assets/training-bay.gltf');
+  assert.equal(environment.status, 200);
+  assert.match(environment.headers.get('content-type') || '', /model\/gltf\+json/);
+  const model = await environment.json();
+  assert.equal(model.asset.version, '2.0');
+  assert.ok(model.meshes.length >= 6);
+  assert.ok(model.materials.length >= 6);
+
+  const script = await fetch(baseUrl + '/js/input.js');
   assert.equal(script.status, 200);
   assert.match(await script.text(), /class InputController/);
 
-  const materials = await fetch(`${baseUrl}/js/materials.js`);
-  assert.equal(materials.status, 200);
-  assert.match(await materials.text(), /createMaterialLibrary/);
-
-  const geometry = await fetch(`${baseUrl}/js/geometry.js`);
-  assert.equal(geometry.status, 200);
-  assert.match(await geometry.text(), /batchCubeInstances/);
-
-  const missing = await fetch(`${baseUrl}/not-found`);
+  const missing = await fetch(baseUrl + '/not-found');
   assert.equal(missing.status, 404);
-
   const post = await fetch(baseUrl, { method: 'POST' });
   assert.equal(post.status, 405);
-
-  const traversal = await fetch(`${baseUrl}/%2e%2e/server.js`);
+  const traversal = await fetch(baseUrl + '/%2e%2e/server.js');
   assert.ok([403, 404].includes(traversal.status));
 });

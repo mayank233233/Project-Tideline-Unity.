@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>ZERO HOUR browser smoke test</title>
+  <title>ZERO HOUR Babylon.js browser smoke test</title>
 </head>
 <body>
   <canvas id="game-canvas" width="320" height="200" aria-label="Test canvas"></canvas>
@@ -16,33 +16,20 @@
   <div id="crosshair"></div>
   <div id="hit-marker"></div>
   <div id="toast"></div>
-  <section id="menu">
-    <button id="start-button" type="button">Start test</button>
-  </section>
-  <section id="pause-panel" class="hidden">
-    <p class="panel-copy">Paused</p>
-    <button id="resume-button" type="button">Resume</button>
-  </section>
+  <section id="menu"><button id="start-button" type="button">Start test</button></section>
+  <section id="pause-panel" class="hidden"><p class="panel-copy">Paused</p><button id="resume-button" type="button">Resume</button></section>
   <output id="browser-smoke-result">Running browser smoke test…</output>
 
   <script>
-    // Pre-create the WebGL 1 context with a preserved back buffer for readPixels.
-    // This exists only in the test harness; the shipped game keeps preserveDrawingBuffer disabled.
     document.getElementById('game-canvas').getContext('webgl', {
-      alpha: false,
-      antialias: false,
-      depth: true,
-      powerPreference: 'low-power',
-      preserveDrawingBuffer: true
+      alpha: false, antialias: false, depth: true, powerPreference: 'low-power', preserveDrawingBuffer: true
     });
     window.__zeroHourSmokeErrors = [];
-    window.addEventListener('error', event => {
-      window.__zeroHourSmokeErrors.push(String(event.message || 'Uncaught browser error'));
-    });
-    window.addEventListener('unhandledrejection', event => {
-      window.__zeroHourSmokeErrors.push(String(event.reason || 'Unhandled promise rejection'));
-    });
+    window.addEventListener('error', event => window.__zeroHourSmokeErrors.push(String(event.message || 'Uncaught browser error')));
+    window.addEventListener('unhandledrejection', event => window.__zeroHourSmokeErrors.push(String(event.reason || 'Unhandled promise rejection')));
   </script>
+  <script src="./vendor/babylon.js"></script>
+  <script src="./vendor/babylonjs.loaders.js"></script>
   <script type="module" src="./js/game.js"></script>
   <script>
     window.addEventListener('load', () => {
@@ -52,17 +39,13 @@
         const menu = document.getElementById('menu');
         const pausePanel = document.getElementById('pause-panel');
         const startButton = document.getElementById('start-button');
-
+        const runtime = window.__zeroHour || {};
         if (startButton) startButton.click();
 
         setTimeout(() => {
           window.dispatchEvent(new KeyboardEvent('keydown', {
-            code: 'Escape',
-            key: 'Escape',
-            bubbles: true,
-            cancelable: true
+            code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
           }));
-
           setTimeout(() => {
             let version = '';
             let glError = -1;
@@ -71,35 +54,32 @@
               gl.finish();
               version = String(gl.getParameter(gl.VERSION));
               const pixel = new Uint8Array(4);
-              gl.readPixels(
-                Math.floor(canvas.width / 2),
-                Math.floor(canvas.height / 2),
-                1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel
-              );
+              gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
               centerPixel = Array.from(pixel);
               glError = gl.getError();
             }
-
             const details = {
               webgl1: !!gl && version.indexOf('WebGL 1') !== -1,
+              babylonWebGL1: !!runtime.engine && runtime.engine.webGLVersion === 1,
               canvasSized: canvas.width >= 320 && canvas.height >= 200,
+              environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
               renderedScene: centerPixel[3] === 255 && (centerPixel[0] > 40 || centerPixel[1] > 40),
               centerPixel,
               noWebGLError: !!gl && glError === gl.NO_ERROR,
               gameStarted: !!menu && menu.classList.contains('hidden'),
               pauseWorks: !!pausePanel && !pausePanel.classList.contains('hidden'),
               noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
-              browserErrors: window.__zeroHourSmokeErrors
+              browserErrors: window.__zeroHourSmokeErrors,
+              bootError: window.__zeroHourBootError || null
             };
             const passed = Object.entries(details)
-              .filter(([key]) => key !== 'browserErrors' && key !== 'centerPixel')
+              .filter(([key]) => !['browserErrors', 'centerPixel', 'bootError'].includes(key))
               .every(([, value]) => value === true);
-
             document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
             document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
-          }, 180);
-        }, 180);
-      }, 180);
+          }, 220);
+        }, 220);
+      }, 220);
     });
   </script>
 </body>

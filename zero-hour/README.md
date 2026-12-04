@@ -27,7 +27,7 @@ Open `http://127.0.0.1:8080`. Babylon.js and its glTF loader are installed local
 - `W A S D`: move relative to camera yaw
 - Mouse: look up/down/left/right
 - Right mouse + move: look fallback when Pointer Lock is unavailable
-- Left click: activate the fictional Arc Pulse target-practice interaction
+- Left click: scan a floating signal beacon during the timed survey
 - `Esc`: release Pointer Lock / pause
 
 The camera's vertical input sign is inverted exactly once in `InputController.applyMouseDelta()`. Pointer Lock and right-mouse fallback share the same sensitivity and pitch clamp. Input state is cleared on focus loss and tab visibility loss.
@@ -82,7 +82,7 @@ A passing SwiftShader check is not a GMA 3100 test. Windows 8.1 browser compatib
 
 ## Scope
 
-This remains a local practice prototype, not a complete multiplayer FPS. The targets and Arc Pulse are fictional arcade elements. The old `materials.js` and `geometry.js` modules remain only for their isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
+This remains a local practice prototype, not a complete multiplayer FPS. The floating beacons and signal scanner are fictional, nonviolent arcade elements. The old `materials.js` and `geometry.js` modules remain only for their isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
 
 
 ## M0.7 — Environment art overhaul (focused service-bay section)
@@ -146,13 +146,18 @@ These are reproducible CI/SwiftShader diagnostics, not target-PC frame-rate benc
 The game remains single-player and local. Multiplayer, server-authoritative sessions, production save/progression, expanded campaign content, character animation, production audio, accessibility review, browser/device compatibility matrix, and final release packaging remain future work. No test on the user's physical PC has been performed or is assumed. Do not interpret SwiftShader success as proof of Intel GMA 3100 performance.
 
 
-## M0.9 — First-person Arc Pulse emitter
+## M0.9 — First-person interaction tool
 
-The first-person view now includes an original, low-poly Arc Pulse gadget attached to the player camera. Its model is assembled from five small Babylon primitive meshes and three shared StandardMaterial variants: dark chassis, warm trim and emissive energy components. It is explicitly a fictional arcade interaction device, not a real-world weapon model.
-
-The emitter appears only while a session is active, hides when paused, and gives a brief energy flash and scale pulse when the player activates the Arc Pulse action. The HUD now has a matching capacitor status panel. No shadow maps or post-processing were added. Chromium checks that all five emitter meshes are created and the existing WebGL 1 scene remains under its runtime budgets.
+M0.9 introduced a camera-attached low-poly interaction model and small status panel. This prototype has since been reworked into a compact signal scanner with a flat display and no weapon-like handle or barrel geometry.
 
 
 ## M0.8.2 — Correct Y-up export and floor-orientation regression guards
 
 The M0.8 source generator uses Y as its vertical axis. Its glTF export now disables Blender's default axis conversion so the already-Y-up geometry is not rotated a second time. The Blender build, static glTF profiler, Babylon runtime loader and Chromium smoke test all verify that the floor spans X/Z and remains thin on Y. A sideways environment now fails validation before a preview can be accepted.
+
+
+## M0.10 — Timed signal-beacon survey
+
+The first-person interaction is now a compact four-mesh signal scanner with a flat display, status light and short sweep animation. The six floating objects are signal beacons: left-click performs a scan, a confirmed beacon awards 100 points, and a missed sweep is counted separately.
+
+Each survey lasts 90 seconds. The clock freezes while paused, the result screen records score, verified beacons, scans attempted and scan rate, and the player can immediately start a new survey. Session timing and scorekeeping are isolated in `public/js/session.js` and covered by deterministic Node tests. Chromium checks session creation, pause-safe timing, scanner visibility and results UI availability. SwiftShader remains a browser-rendering validation only; it is not a target-PC benchmark.

@@ -11,43 +11,54 @@
   <main id="game-shell">
     <canvas id="game-canvas" aria-label="ZERO HOUR 3D industrial service hall arcade game" tabindex="0"></canvas>
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">ZH</span><span>ZERO HOUR <small>INDUSTRIAL SERVICE HALL // M0.9</small></span></div>
-      <div class="readouts"><span id="fps-readout">FPS --</span><span id="resolution-readout">RENDER -- × --</span><span id="input-readout">INPUT: READY</span></div>
+      <div class="brand"><span class="brand-mark">ZH</span><span>ZERO HOUR <small>INDUSTRIAL SERVICE HALL // M0.10</small></span></div>
+      <div class="readouts"><span id="fps-readout">FPS --</span><span id="resolution-readout">RENDER -- × --</span><span id="session-time">TIME 01:30</span><span id="input-readout">INPUT: READY</span></div>
     </header>
     <section class="hud" aria-live="polite">
-      <div class="mission-label"><span class="live-dot"></span> SIMULATION / SERVICE HALL 01</div>
-      <div class="objective">Explore the industrial service hall <span id="targets-left">6 TARGETS ACTIVE</span></div>
+      <div class="mission-label"><span class="live-dot"></span> SIGNAL SURVEY / SERVICE HALL 01</div>
+      <div class="objective">Scan the signal beacons <span id="beacons-left">0 / 6 VERIFIED</span></div>
       <div class="score-panel"><span>SCORE</span><strong id="score">0000</strong></div>
     </section>
     <div id="crosshair" aria-hidden="true"><i></i><b></b><i></i><em></em></div>
     <div id="hit-marker" aria-hidden="true">+</div>
     <div id="toast" role="status" aria-live="polite"></div>
-    <section class="weapon-panel" aria-label="Arc Pulse emitter status">
-      <div class="weapon-icon" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div><b>ARC PULSE</b><small>CAPACITOR / READY</small></div>
-      <div class="charge" aria-label="Emitter charge"><i id="charge-fill"></i></div>
+    <section class="scanner-panel" aria-label="Signal scanner status">
+      <div class="scanner-icon" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div><b>SIGNAL SCANNER</b><small>SENSOR / ONLINE</small></div>
+      <div class="scan-charge" aria-label="Signal scan status"><i id="scan-status-fill"></i></div>
     </section>
     <section id="menu" class="panel">
-      <div class="panel-eyebrow">PORT SABLE // ARCADE SYSTEMS M0.9</div>
+      <div class="panel-eyebrow">PORT SABLE // BEACON SURVEY M0.10</div>
       <h1>ZERO <span>HOUR</span></h1>
-      <p class="subtitle">Blender-authored industrial architecture.</p>
-      <p class="panel-copy">M0.8 replaces the blockout shell with original Blender geometry: modular concrete bays, steel framing, overhead HVAC, lighting, access doors and wall-mounted utility systems. Selected CC0 artist assets remain integrated as industrial set dressing.</p>
-      <button id="start-button" type="button">ENTER SERVICE HALL</button>
+      <p class="subtitle">90-second signal beacon survey.</p>
+      <p class="panel-copy">Explore the Blender-authored service hall and scan six floating signal beacons. Keep moving, manage the 90-second survey clock, and review your score and scan accuracy at the end.</p>
+      <button id="start-button" type="button">START 90-SECOND SURVEY</button>
       <div class="control-grid">
         <div><kbd>W A S D</kbd><span>MOVE</span></div>
         <div><kbd>MOUSE</kbd><span>LOOK</span></div>
-        <div><kbd>LEFT CLICK</kbd><span>ARC PULSE</span></div>
+        <div><kbd>LEFT CLICK</kbd><span>SCAN BEACON</span></div>
         <div><kbd>ESC</kbd><span>PAUSE / RELEASE</span></div>
       </div>
       <p class="fallback-note">Pointer Lock is preferred. If unavailable, hold RIGHT MOUSE and move to look.</p>
     </section>
     <section id="pause-panel" class="panel hidden">
-      <div class="panel-eyebrow">SESSION PAUSED</div>
+      <div class="panel-eyebrow">SURVEY PAUSED</div>
       <h2>PAUSED</h2>
-      <p class="panel-copy">Input has been cleared. Resume when ready.</p>
-      <button id="resume-button" type="button">RESUME</button>
+      <p class="panel-copy">Survey clock stopped. Resume when ready.</p>
+      <button id="resume-button" type="button">RESUME SURVEY</button>
     </section>
-    <footer class="footer"><span>BABYLON.JS 9.38.1 / WEBGL 1 / M0.9 ARCADE</span><span>LOCAL ARCADE BUILD · ORIGINAL GEOMETRY + CC0 ASSETS</span></footer>
+    <section id="results-panel" class="panel session-results hidden">
+      <div class="panel-eyebrow">PORT SABLE // SURVEY COMPLETE</div>
+      <h2>RESULTS</h2>
+      <div class="session-stat-grid">
+        <div><span>SCORE</span><strong id="result-score">0000</strong></div>
+        <div><span>BEACONS VERIFIED</span><strong id="result-confirmed">0</strong></div>
+        <div><span>SCANS ATTEMPTED</span><strong id="result-scans">0</strong></div>
+        <div><span>SCAN RATE</span><strong id="result-rate">0%</strong></div>
+      </div>
+      <button id="restart-button" type="button">RUN NEW SURVEY</button>
+    </section>
+    <footer class="footer"><span>BABYLON.JS 9.38.1 / WEBGL 1 / M0.10 SURVEY</span><span>LOCAL ARCADE BUILD · ORIGINAL GEOMETRY + CC0 ASSETS</span></footer>
   </main>
   <script src="./vendor/babylon.js"></script>
   <script src="./vendor/babylonjs.loaders.js"></script>

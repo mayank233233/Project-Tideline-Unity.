@@ -1,5 +1,6 @@
 import { InputController } from './input.js';
 import { canOccupyXZ, collectWorldXZBounds } from './collision.js';
+import { BeaconSession } from './session.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -7,6 +8,8 @@ const menu = $('menu');
 const pausePanel = $('pause-panel');
 const startButton = $('start-button');
 const resumeButton = $('resume-button');
+const resultsPanel = $('results-panel');
+const restartButton = $('restart-button');
 const toast = $('toast');
 const BABYLON = window.BABYLON;
 
@@ -19,86 +22,55 @@ function showFatalError(title, detail) {
 }
 
 
-function createArcEmitter(camera, scene) {
-  const root = new BABYLON.TransformNode('arc-emitter-root', scene);
+function createSignalScanner(camera, scene) {
+  const root = new BABYLON.TransformNode('signal-scanner-root', scene);
   root.parent = camera;
-  root.position.set(0.47, -0.37, 1.02);
-  root.scaling.setAll(0.58);
-  root.rotation.set(-0.045, 0.035, -0.035);
-
-  const chassis = new BABYLON.StandardMaterial('arc-emitter-chassis', scene);
-  chassis.diffuseColor = new BABYLON.Color3(0.075, 0.12, 0.13);
-  chassis.specularColor = new BABYLON.Color3(0.28, 0.35, 0.33);
-  chassis.specularPower = 38;
-  chassis.freeze();
-
-  const trim = new BABYLON.StandardMaterial('arc-emitter-trim', scene);
-  trim.diffuseColor = new BABYLON.Color3(0.62, 0.39, 0.17);
-  trim.emissiveColor = new BABYLON.Color3(0.07, 0.035, 0.012);
-  trim.specularColor = new BABYLON.Color3(0.22, 0.17, 0.10);
+  root.position.set(0.46, -0.34, 0.98);
+  root.scaling.setAll(0.56);
+  root.rotation.set(-0.035, 0.025, -0.025);
+  const casing = new BABYLON.StandardMaterial('scanner-casing', scene);
+  casing.diffuseColor = new BABYLON.Color3(0.075, 0.13, 0.14);
+  casing.specularColor = new BABYLON.Color3(0.24, 0.31, 0.30);
+  casing.specularPower = 26;
+  casing.freeze();
+  const glass = new BABYLON.StandardMaterial('scanner-display', scene);
+  glass.disableLighting = true;
+  glass.diffuseColor = new BABYLON.Color3(0.035, 0.20, 0.19);
+  glass.emissiveColor = new BABYLON.Color3(0.025, 0.18, 0.16);
+  glass.specularColor = BABYLON.Color3.Black();
+  const status = new BABYLON.StandardMaterial('scanner-status', scene);
+  status.disableLighting = true;
+  status.diffuseColor = new BABYLON.Color3(0.35, 0.88, 0.75);
+  status.emissiveColor = new BABYLON.Color3(0.08, 0.42, 0.34);
+  status.specularColor = BABYLON.Color3.Black();
+  const trim = new BABYLON.StandardMaterial('scanner-trim', scene);
+  trim.diffuseColor = new BABYLON.Color3(0.58, 0.39, 0.20);
+  trim.specularColor = new BABYLON.Color3(0.2, 0.16, 0.10);
   trim.freeze();
-
-  const energy = new BABYLON.StandardMaterial('arc-emitter-energy', scene);
-  energy.disableLighting = true;
-  energy.diffuseColor = new BABYLON.Color3(0.08, 0.68, 0.59);
-  energy.emissiveColor = new BABYLON.Color3(0.035, 0.22, 0.19);
-  energy.specularColor = BABYLON.Color3.Black();
-
-  const coreMaterial = new BABYLON.StandardMaterial('arc-emitter-core', scene);
-  coreMaterial.disableLighting = true;
-  coreMaterial.diffuseColor = new BABYLON.Color3(0.35, 0.95, 0.82);
-  coreMaterial.emissiveColor = new BABYLON.Color3(0.025, 0.19, 0.16);
-  coreMaterial.specularColor = BABYLON.Color3.Black();
-
-  const body = BABYLON.MeshBuilder.CreateBox('arc-emitter-body', {
-    width: 0.23, height: 0.15, depth: 0.42
-  }, scene);
-  body.position.set(0, 0, 0.02);
-  body.material = chassis;
-
-  const grip = BABYLON.MeshBuilder.CreateBox('arc-emitter-grip', {
-    width: 0.13, height: 0.19, depth: 0.15
-  }, scene);
-  grip.position.set(0.015, -0.155, 0.10);
-  grip.rotation.z = -0.07;
-  grip.material = chassis;
-
-  const coil = BABYLON.MeshBuilder.CreateCylinder('arc-emitter-coil', {
-    diameter: 0.15, height: 0.24, tessellation: 12
-  }, scene);
-  coil.rotation.x = Math.PI / 2;
-  coil.position.set(0, 0.025, 0.285);
-  coil.material = trim;
-
-  const ring = BABYLON.MeshBuilder.CreateTorus('arc-emitter-ring', {
-    diameter: 0.205, thickness: 0.024, tessellation: 16
-  }, scene);
-  ring.position.set(0, 0.025, 0.418);
-  ring.material = energy;
-
-  const core = BABYLON.MeshBuilder.CreateSphere('arc-emitter-core', {
-    diameter: 0.075, segments: 8
-  }, scene);
-  core.position.set(0, 0.025, 0.421);
-  core.material = coreMaterial;
-
-  const meshes = [body, grip, coil, ring, core];
+  const body = BABYLON.MeshBuilder.CreateBox('scanner-body', { width: 0.34, height: 0.055, depth: 0.24 }, scene);
+  body.material = casing;
+  const display = BABYLON.MeshBuilder.CreateBox('scanner-display', { width: 0.265, height: 0.012, depth: 0.165 }, scene);
+  display.position.set(0, 0.034, 0);
+  display.material = glass;
+  const scanLine = BABYLON.MeshBuilder.CreateBox('scanner-scan-line', { width: 0.18, height: 0.009, depth: 0.012 }, scene);
+  scanLine.position.set(-0.025, 0.043, -0.035);
+  scanLine.material = status;
+  const statusLight = BABYLON.MeshBuilder.CreateSphere('scanner-status-light', { diameter: 0.035, segments: 6 }, scene);
+  statusLight.position.set(0.125, 0.045, 0.075);
+  statusLight.material = trim;
+  const meshes = [body, display, scanLine, statusLight];
   for (const mesh of meshes) {
     mesh.parent = root;
     mesh.isPickable = false;
     mesh.receiveShadows = false;
   }
-
   root.setEnabled(false);
   let visible = false;
-  let firedAt = -100000;
-
+  let sweptAt = -100000;
   return {
     meshCount: meshes.length,
-    root,
-    fire(now) {
-      firedAt = now;
-    },
+    sweep(now) { sweptAt = now; },
+    isVisible() { return visible; },
     setVisible(nextVisible) {
       if (visible === nextVisible) return;
       visible = nextVisible;
@@ -108,17 +80,14 @@ function createArcEmitter(camera, scene) {
       this.setVisible(active);
       if (!active) return;
       const seconds = now * 0.001;
-      root.position.x = 0.47 + Math.sin(seconds * 1.6) * 0.004;
-      root.position.y = -0.37 + Math.sin(seconds * 2.1) * 0.003;
-      const flash = Math.max(0, 1 - (now - firedAt) / 190);
-      core.scaling.setAll(1 + flash * 1.7);
-      coreMaterial.emissiveColor.r = 0.025 + flash * 0.08;
-      coreMaterial.emissiveColor.g = 0.19 + flash * 0.66;
-      coreMaterial.emissiveColor.b = 0.16 + flash * 0.60;
-      energy.emissiveColor.r = 0.015 + flash * 0.08;
-      energy.emissiveColor.g = 0.17 + flash * 0.52;
-      energy.emissiveColor.b = 0.15 + flash * 0.48;
-      ring.scaling.setAll(1 + flash * 0.13);
+      root.position.x = 0.46 + Math.sin(seconds * 1.5) * 0.003;
+      root.position.y = -0.34 + Math.sin(seconds * 2.0) * 0.002;
+      const flash = Math.max(0, 1 - (now - sweptAt) / 260);
+      scanLine.position.z = -0.035 + flash * 0.075;
+      scanLine.scaling.x = 1 + flash * 0.3;
+      glass.emissiveColor.g = 0.18 + flash * 0.42;
+      glass.emissiveColor.b = 0.16 + flash * 0.34;
+      statusLight.scaling.setAll(1 + flash * 0.7);
     }
   };
 }
@@ -464,7 +433,7 @@ async function startGameClient() {
   // Babylon cameras face +Z by default; aim explicitly along the game's original -Z forward axis.
   camera.setTarget(new BABYLON.Vector3(0, 1.65, 7.5));
   scene.activeCamera = camera;
-  const arcEmitter = createArcEmitter(camera, scene);
+  const signalScanner = createSignalScanner(camera, scene);
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
   ambient.intensity = 1.32;
@@ -474,7 +443,7 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, m08YUpValid: false, collisionObstacleCount: 0, collisionSystemReady: false, arcEmitterLoaded: arcEmitter.meshCount === 5, arcEmitterMeshCount: arcEmitter.meshCount, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
+  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, m08YUpValid: false, collisionObstacleCount: 0, collisionSystemReady: false, signalScannerLoaded: signalScanner.meshCount === 4, signalScannerMeshCount: signalScanner.meshCount, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
   const surfaceMaps = await loadSurfaceMaps(scene);
   let m08;
@@ -558,38 +527,39 @@ async function startGameClient() {
   window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
 
   const input = new InputController({ sensitivity: 0.0025 });
+  const session = new BeaconSession(90000, 100);
   const state = {
-    score: 0,
     playing: false,
     paused: false,
-    lastShot: -1000,
+    lastScan: -1000,
     lastFrame: performance.now(),
     fpsStart: performance.now(),
     frameCount: 0,
     frameSamples: [],
-    toastUntil: 0
+    toastUntil: 0,
+    lastSessionHud: 0
   };
-  const targetPositions = [
+  const beaconPositions = [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],
     [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
   ];
-  const targetMaterial = new BABYLON.StandardMaterial('target-amber', scene);
-  targetMaterial.diffuseColor = new BABYLON.Color3(0.92, 0.53, 0.17);
-  targetMaterial.emissiveColor = new BABYLON.Color3(0.52, 0.19, 0.035);
-  targetMaterial.specularColor = BABYLON.Color3.Black();
-  const ringMaterial = new BABYLON.StandardMaterial('target-ring', scene);
-  ringMaterial.diffuseColor = new BABYLON.Color3(0.32, 0.63, 0.56);
-  ringMaterial.emissiveColor = new BABYLON.Color3(0.08, 0.25, 0.20);
-  ringMaterial.specularColor = BABYLON.Color3.Black();
-  const targets = targetPositions.map((p, i) => {
-    const mesh = BABYLON.MeshBuilder.CreatePolyhedron('target-' + i, { type: 1, size: 0.42 }, scene);
+  const beaconMaterial = new BABYLON.StandardMaterial('beacon-amber', scene);
+  beaconMaterial.diffuseColor = new BABYLON.Color3(0.92, 0.53, 0.17);
+  beaconMaterial.emissiveColor = new BABYLON.Color3(0.52, 0.19, 0.035);
+  beaconMaterial.specularColor = BABYLON.Color3.Black();
+  const beaconHaloMaterial = new BABYLON.StandardMaterial('beacon-ring', scene);
+  beaconHaloMaterial.diffuseColor = new BABYLON.Color3(0.32, 0.63, 0.56);
+  beaconHaloMaterial.emissiveColor = new BABYLON.Color3(0.08, 0.25, 0.20);
+  beaconHaloMaterial.specularColor = BABYLON.Color3.Black();
+  const beacons = beaconPositions.map((p, i) => {
+    const mesh = BABYLON.MeshBuilder.CreatePolyhedron('beacon-' + i, { type: 1, size: 0.42 }, scene);
     mesh.position.set(p[0], p[1], p[2]);
-    mesh.material = targetMaterial;
+    mesh.material = beaconMaterial;
     mesh.isPickable = false;
-    const ring = BABYLON.MeshBuilder.CreateTorus('target-ring-' + i, { diameter: 0.92, thickness: 0.035, tessellation: 12 }, scene);
+    const ring = BABYLON.MeshBuilder.CreateTorus('beacon-ring-' + i, { diameter: 0.92, thickness: 0.035, tessellation: 12 }, scene);
     ring.rotation.x = Math.PI / 2;
     ring.position.set(p[0], 0.055, p[2]);
-    ring.material = ringMaterial;
+    ring.material = beaconHaloMaterial;
     ring.isPickable = false;
     return { x: p[0], y: p[1], z: p[2], active: true, respawn: 0, phase: i * 0.9, mesh, ring };
   });
@@ -636,6 +606,9 @@ async function startGameClient() {
     const sorted = values.slice().sort((a, b) => a - b);
     return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * percent))];
   }
+  window.__zeroHour.sessionSystemReady = true;
+  window.__zeroHour.sessionSnapshot = () => session.snapshot(performance.now());
+  window.__zeroHour.signalScannerVisible = () => signalScanner.isVisible();
   window.__zeroHour.profile = collectRuntimeSceneProfile();
 
   function updateResolution() {
@@ -660,46 +633,89 @@ async function startGameClient() {
     toast.textContent = message;
     state.toastUntil = performance.now() + (ms || 850);
   }
-  function targetCount() {
-    const n = targets.filter(t => t.active).length;
-    $('targets-left').textContent = n + ' TARGET' + (n === 1 ? '' : 'S') + ' ACTIVE';
+  function formatSessionTime(milliseconds) {
+    const secondsTotal = Math.max(0, Math.ceil(milliseconds / 1000));
+    return String(Math.floor(secondsTotal / 60)).padStart(2, '0') + ':' +
+      String(secondsTotal % 60).padStart(2, '0');
   }
-  function pulse(now) {
-    if (!state.playing || state.paused || now - state.lastShot < 260) return;
-    state.lastShot = now;
-    arcEmitter.fire(now);
+  function updateSessionHud(now) {
+    const snapshot = session.snapshot(now);
+    $('session-time').textContent = 'TIME ' + formatSessionTime(snapshot.remainingMs);
+    $('score').textContent = String(snapshot.score).padStart(4, '0');
+    $('beacons-left').textContent = snapshot.confirmed + ' / ' + beacons.length + ' VERIFIED';
+    state.lastSessionHud = now;
+    return snapshot;
+  }
+  function resetBeacons() {
+    for (const beacon of beacons) {
+      beacon.active = true;
+      beacon.respawn = 0;
+      beacon.mesh.isVisible = true;
+      beacon.ring.isVisible = true;
+    }
+    beaconCount();
+  }
+  function finishSession() {
+    state.playing = false;
+    state.paused = false;
+    input.clear();
+    signalScanner.setVisible(false);
+    pausePanel.classList.add('hidden');
+    resultsPanel.classList.remove('hidden');
+    const snapshot = session.snapshot(performance.now());
+    $('result-score').textContent = String(snapshot.score).padStart(4, '0');
+    $('result-confirmed').textContent = String(snapshot.confirmed);
+    $('result-scans').textContent = String(snapshot.scans);
+    $('result-rate').textContent = snapshot.scanRate + '%';
+    $('session-time').textContent = 'TIME 00:00';
+    window.__zeroHour.completedSession = snapshot;
+    if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
+    updateInput();
+  }
+  function beaconCount() {
+    const n = beacons.filter(t => t.active).length;
+    $('beacons-left').textContent = n + ' TARGET' + (n === 1 ? '' : 'S') + ' ACTIVE';
+  }
+  function scanBeacon(now) {
+    if (!state.playing || state.paused || now - state.lastScan < 350) return;
+    if (session.tick(now)) {
+      finishSession();
+      return;
+    }
+    state.lastScan = now;
+    signalScanner.sweep(now);
     const origin = [camera.position.x, camera.position.y, camera.position.z];
     const cp = Math.cos(input.pitch);
     const dir = [Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp];
     let hit = null;
     let best = Infinity;
-    for (const target of targets) {
-      if (!target.active) continue;
-      const to = [target.x - origin[0], target.y - origin[1], target.z - origin[2]];
+    for (const beacon of beacons) {
+      if (!beacon.active) continue;
+      const to = [beacon.x - origin[0], beacon.y - origin[1], beacon.z - origin[2]];
       const along = to[0] * dir[0] + to[1] * dir[1] + to[2] * dir[2];
       if (along <= 0 || along > 28) continue;
       const distanceSquared = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
       const perpendicularSquared = Math.max(0, distanceSquared - along * along);
       if (perpendicularSquared <= 0.56 * 0.56 && along < best) {
-        hit = target;
+        hit = beacon;
         best = along;
       }
     }
+    session.recordScan(Boolean(hit));
     if (hit) {
       hit.active = false;
       hit.respawn = now + 2100;
       hit.mesh.isVisible = false;
       hit.ring.isVisible = false;
-      state.score += 100;
-      $('score').textContent = String(state.score).padStart(4, '0');
-      say('TARGET CONFIRMED  +100', 650);
+      say('BEACON VERIFIED  +100', 650);
       $('hit-marker').classList.remove('show');
       void $('hit-marker').offsetWidth;
       $('hit-marker').classList.add('show');
     } else {
-      say('PULSE DISCHARGED', 400);
+      say('SWEEP COMPLETE · NO BEACON LOCK', 500);
     }
-    targetCount();
+    beaconCount();
+    updateSessionHud(now);
   }
   function updateInput() {
     $('input-readout').textContent = 'INPUT: ' + (input.pointerLocked ? 'POINTER LOCK' : input.rightMouseDown ? 'RMB FALLBACK' : 'RMB LOOK READY');
@@ -721,11 +737,21 @@ async function startGameClient() {
     }
   }
   function start() {
+    const now = performance.now();
+    session.start(now);
+    resetBeacons();
     state.playing = true;
     state.paused = false;
-    arcEmitter.setVisible(true);
+    state.lastScan = -1000;
+    state.lastFrame = now;
+    state.lastSessionHud = 0;
+    signalScanner.setVisible(true);
     menu.classList.add('hidden');
     pausePanel.classList.add('hidden');
+    resultsPanel.classList.add('hidden');
+    window.__zeroHour.sessionStartSnapshot = session.snapshot(now);
+    window.__zeroHour.pauseSnapshot = null;
+    updateSessionHud(now);
     canvas.focus();
     requestLock();
   }
@@ -734,19 +760,26 @@ async function startGameClient() {
       input.clear();
       return;
     }
+    const now = performance.now();
+    if (!session.pause(now)) {
+      if (session.snapshot(now).completed) finishSession();
+      return;
+    }
     state.paused = true;
     input.clear();
-    arcEmitter.setVisible(false);
+    signalScanner.setVisible(false);
     pausePanel.classList.remove('hidden');
     const copy = pausePanel.querySelector('.panel-copy');
-    if (copy) copy.textContent = message + '. Input has been cleared.';
+    if (copy) copy.textContent = message + '. Survey clock is paused.';
+    window.__zeroHour.pauseSnapshot = session.snapshot(now);
     if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
+    updateSessionHud(now);
     updateInput();
   }
   function resume() {
-    if (!state.playing) return;
+    if (!state.playing || !session.resume(performance.now())) return;
     state.paused = false;
-    arcEmitter.setVisible(true);
+    signalScanner.setVisible(true);
     pausePanel.classList.add('hidden');
     canvas.focus();
     requestLock();
@@ -754,6 +787,7 @@ async function startGameClient() {
 
   startButton.addEventListener('click', start);
   resumeButton.addEventListener('click', resume);
+  restartButton.addEventListener('click', start);
   window.addEventListener('keydown', event => {
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Escape'].includes(event.code)) event.preventDefault();
     if (event.code === 'Escape' && !event.repeat) {
@@ -781,7 +815,7 @@ async function startGameClient() {
   });
   window.addEventListener('pointerup', event => { if (input.pointerUp(event)) updateInput(); });
   canvas.addEventListener('contextmenu', event => event.preventDefault());
-  canvas.addEventListener('mousedown', event => { if (event.button === 0) pulse(performance.now()); });
+  canvas.addEventListener('mousedown', event => { if (event.button === 0) scanBeacon(performance.now()); });
   engine.onContextLostObservable.add(() => pause('GRAPHICS CONTEXT LOST'));
 
   window.addEventListener('resize', () => {
@@ -797,8 +831,11 @@ async function startGameClient() {
       state.frameSamples.push(frameElapsedMs);
       if (state.frameSamples.length > 300) state.frameSamples.shift();
     }
-    if (state.playing && !state.paused) move(dt);
-    arcEmitter.update(now, state.playing && !state.paused);
+    if (state.playing && !state.paused) {
+      if (session.tick(now)) finishSession();
+      if (state.playing) move(dt);
+    }
+    signalScanner.update(now, state.playing && !state.paused);
     const pitchCos = Math.cos(input.pitch);
     const lookDirection = new BABYLON.Vector3(
       Math.sin(input.yaw) * pitchCos,
@@ -806,16 +843,17 @@ async function startGameClient() {
       -Math.cos(input.yaw) * pitchCos
     );
     camera.setTarget(camera.position.add(lookDirection));
-    for (const target of targets) {
-      if (!target.active && now >= target.respawn) {
-        target.active = true;
-        target.mesh.isVisible = true;
-        target.ring.isVisible = true;
-        targetCount();
+    for (const beacon of beacons) {
+      if (!beacon.active && now >= beacon.respawn) {
+        beacon.active = true;
+        beacon.mesh.isVisible = true;
+        beacon.ring.isVisible = true;
+        beaconCount();
       }
-      if (target.active) target.mesh.position.y = target.y + Math.sin(now * 0.0017 + target.phase) * 0.11;
+      if (beacon.active) beacon.mesh.position.y = beacon.y + Math.sin(now * 0.0017 + beacon.phase) * 0.11;
     }
-    if (now - state.lastShot > 260) $('charge-fill')?.style && ($('charge-fill').style.transform = 'scaleX(1)');
+    if (state.playing && !state.paused && now - state.lastSessionHud >= 200) updateSessionHud(now);
+    if (now - state.lastScan > 350) $('scan-status-fill')?.style && ($('scan-status-fill').style.transform = 'scaleX(1)');
     if (now > state.toastUntil) toast.textContent = '';
     scene.render();
     window.__zeroHour.renderFrames++;
@@ -840,7 +878,8 @@ async function startGameClient() {
     }
   });
 
-  targetCount();
+  beaconCount();
+  updateSessionHud(performance.now());
   updateInput();
   updateResolution();
   window.__zeroHour.ready = true;

@@ -8,20 +8,25 @@
 <body>
   <canvas id="game-canvas" width="640" height="400" aria-label="Test canvas"></canvas>
   <div id="fps-readout">FPS --</div>
-  <div id="resolution-readout">RENDER --</div>
+  <div id="resolution-readout">RENDER --</div><div id="session-time">TIME 01:30</div>
   <div id="input-readout">INPUT --</div>
-  <div id="targets-left">6 TARGETS ACTIVE</div>
+  <div id="beacons-left">0 / 6 VERIFIED</div>
   <div id="score">0000</div>
-  <section class="weapon-panel" aria-label="Arc Pulse emitter status">
-    <div class="weapon-icon" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div><b>ARC PULSE</b><small>CAPACITOR / READY</small></div>
-    <div class="charge" aria-label="Emitter charge"><i id="charge-fill"></i></div>
+  <section class="scanner-panel" aria-label="Signal scanner status">
+    <div class="scanner-icon" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div><b>SIGNAL SCANNER</b><small>SENSOR / ONLINE</small></div>
+    <div class="scan-charge"><i id="scan-status-fill"></i></div>
   </section>
   <div id="crosshair"></div>
   <div id="hit-marker"></div>
   <div id="toast"></div>
   <section id="menu"><button id="start-button" type="button">Start test</button></section>
   <section id="pause-panel" class="hidden"><p class="panel-copy">Paused</p><button id="resume-button" type="button">Resume</button></section>
+  <section id="results-panel" class="panel hidden">
+    <strong id="result-score">0000</strong><strong id="result-confirmed">0</strong>
+    <strong id="result-scans">0</strong><strong id="result-rate">0%</strong>
+    <button id="restart-button" type="button">Restart</button>
+  </section>
   <output id="browser-smoke-result">Running browser smoke test…</output>
 
   <script>
@@ -120,7 +125,11 @@
               artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||
                 (runtime.m07AssetsLoaded === true && runtime.m07AssetCount === 7 && runtime.m07TriangleCount > 1000 && runtime.m07TriangleCount <= 65000),
               collisionSystemReady: runtime.collisionSystemReady === true && runtime.collisionObstacleCount >= 5,
-              arcEmitterLoaded: runtime.arcEmitterLoaded === true && runtime.arcEmitterMeshCount === 5,
+              signalScannerLoaded: runtime.signalScannerLoaded === true && runtime.signalScannerMeshCount === 4,
+              beaconSessionReady: runtime.sessionSystemReady === true && !!runtime.sessionStartSnapshot && runtime.sessionStartSnapshot.active === true,
+              sessionPausedOnEscape: !!runtime.pauseSnapshot && runtime.pauseSnapshot.paused === true,
+              scannerHiddenWhilePaused: typeof runtime.signalScannerVisible === 'function' && runtime.signalScannerVisible() === false,
+              resultsPanelAvailable: !!document.getElementById('results-panel') && !!document.getElementById('restart-button'),
               runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
               runtimeTrianglesWithinBudget: !!runtime.profile && runtime.profile.totalTriangles <= 160000,
               runtimeMeshesWithinBudget: !!runtime.profile && runtime.profile.meshCount <= 105,

@@ -157,16 +157,14 @@ function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   material.specularPower = finish.power;
   material.maxSimultaneousLights = 2;
   material.backFaceCulling = false;
-  // Static vertex tint gives each existing environment batch local light falloff
-  // without adding dynamic lights, material samplers, meshes, or draw calls.
-  material.useVertexColors = true;
   if (name === 'Signal') {
     material.emissiveColor = new BABYLON.Color3(0.12, 0.32, 0.25);
   }
   if (name === 'Warning') {
     material.emissiveColor = new BABYLON.Color3(0.045, 0.024, 0.006);
   }
-  material.freeze();
+  // Do not freeze until all per-mesh vertex attributes exist. Babylon's
+  // StandardMaterial selects its shader variant from the mesh attributes.
   cache.set(name, material);
   return material;
 }
@@ -282,6 +280,7 @@ function applyM08VertexLighting(mesh, materialName) {
 
   mesh.useVertexColors = true;
   mesh.hasVertexAlpha = false;
+  mesh.useVertexColors = true;
   mesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors, false, 4);
   return positions.length / 3;
 }

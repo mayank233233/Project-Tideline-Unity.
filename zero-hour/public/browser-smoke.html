@@ -123,6 +123,8 @@
                  runtime.m08TriangleCount >= 1000 && runtime.m08TriangleCount <= 40000 &&
                  runtime.m08ModuleCount >= 6),
               m08CoordinateSystemYUp: runtime.m08YUpValid === true,
+              m08StaticLightingVariation: runtime.m08VertexLightingReady === true &&
+                runtime.m08VertexColorMeshCount >= 6 && runtime.m08VertexColorVertexCount > 1000,
               artistAuthoredM06AssetsLoaded: new URLSearchParams(window.location.search).get('require-m06') !== '1' ||
                 (runtime.heroAssetsLoaded === true && runtime.heroAssetCount >= 2 && runtime.heroTriangleCount > 1000 && runtime.heroTriangleCount <= 60000),
               artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||

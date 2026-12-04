@@ -193,3 +193,10 @@ The first Chromium graphics pass measured 160,006 total scene triangles, narrowl
 ### M0.12.2 — Beacon halo and shelf composition correction
 
 The M0.12 preview exposed two placement issues. Babylon's torus defaults to a horizontal XZ plane, so the beacon halo now rotates 90 degrees around X before its animated sweep. The M07 steel-frame shelf asset measured 21.4 world units tall at its old 1.2 scale; it is now scaled to 0.18 (about 3.85 units tall) and moved beside the left wall so it no longer dominates the center-right view. Its geometry and draw-call count are unchanged.
+
+
+## M0.13 — Static industrial light variation
+
+M0.13 adds low-frequency vertex-colour lighting variation to the seven existing M0.8 material batches. The floor receives subtle pools beneath the ceiling luminaires, small amber-biased accents around beacon locations, and darker perimeter falloff. Concrete and painted wall surfaces receive a restrained vertical brightness gradient; exposed metal receives a cooler highlight bias.
+
+The variation is generated from existing mesh positions when the environment loads. It adds no geometry, no renderable meshes, no dynamic lights, no image maps, no post-processing pass and no additional draw calls. The browser smoke test verifies that all seven M0.8 batches receive vertex-colour data. The extra vertex buffer is reported separately from the texture-memory estimate. Visual output and performance are still validated only through Chromium/SwiftShader until tested on the target PC.

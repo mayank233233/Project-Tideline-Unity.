@@ -157,6 +157,9 @@ function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   material.specularPower = finish.power;
   material.maxSimultaneousLights = 2;
   material.backFaceCulling = false;
+  // Static vertex tint gives each existing environment batch local light falloff
+  // without adding dynamic lights, material samplers, meshes, or draw calls.
+  material.useVertexColors = true;
   if (name === 'Signal') {
     material.emissiveColor = new BABYLON.Color3(0.12, 0.32, 0.25);
   }
@@ -188,6 +191,101 @@ function makeLegacyMaterial(source, scene, cache) {
 }
 
 
+
+function clampUnit(value) {
+  return Math.max(0, Math.min(1, value));
+}
+
+// Apply very low-frequency, static light variation to the existing M0.8 batches.
+// It is deliberately vertex-based: no new meshes, texture maps, lights or passes.
+function applyM08VertexLighting(mesh, materialName) {
+  const positions = mesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  if (!positions || positions.length < 3 || positions.length % 3 !== 0) {
+    throw new Error('M0.8 vertex-light pass found invalid positions on ' + mesh.name);
+  }
+  const colors = new Float32Array((positions.length / 3) * 4);
+  const beaconLights = [
+    [-5.7, -8.4], [0, -11], [5.7, -8.4],
+    [-9, -1.2], [9, -1.2], [0, -2.2]
+  ];
+  const fixtures = [-7, 0, 7];
+  let colorOffset = 0;
+
+  for (let index = 0; index < positions.length; index += 3) {
+    const x = positions[index];
+    const y = positions[index + 1];
+    const z = positions[index + 2];
+    const height = clampUnit(y / 4.5);
+    const wallDepth = clampUnit((Math.abs(z) - 5.5) / 8);
+    let r = 0.90;
+    let g = 0.92;
+    let b = 0.91;
+
+    if (materialName === 'Floor') {
+      let fixturePool = 0;
+      for (const fx of fixtures) {
+        for (const fz of [-8, 0, 8]) {
+          const dx = x - fx;
+          const dz = z - fz;
+          fixturePool = Math.max(fixturePool, Math.exp(-(dx * dx + dz * dz) / 48));
+        }
+      }
+      let beaconPool = 0;
+      for (const point of beaconLights) {
+        const dx = x - point[0];
+        const dz = z - point[1];
+        beaconPool = Math.max(beaconPool, Math.exp(-(dx * dx + dz * dz) / 5.5));
+      }
+      const edgeShade = clampUnit((Math.abs(x) - 8.2) / 4.4);
+      const drainShade = Math.exp(-((z - 5.2) * (z - 5.2)) / 0.75);
+      const level = 0.79 + fixturePool * 0.075 + beaconPool * 0.055 -
+        edgeShade * 0.055 - drainShade * 0.025;
+      r = level * (1 + beaconPool * 0.035);
+      g = level * (1 + fixturePool * 0.018);
+      b = level * (1 - beaconPool * 0.035 + fixturePool * 0.012);
+    } else if (materialName === 'Concrete') {
+      const level = 0.78 + height * 0.16 - wallDepth * 0.025;
+      r = level * (1 + wallDepth * 0.012);
+      g = level * (1 + height * 0.012);
+      b = level * (1 + height * 0.038);
+    } else if (materialName === 'PaintedMetal') {
+      const lowerWear = 1 - clampUnit(y / 1.45);
+      const level = 0.80 + height * 0.125 - wallDepth * 0.018;
+      r = level + lowerWear * 0.018;
+      g = level * 0.995;
+      b = level * 0.965;
+    } else if (materialName === 'Metal') {
+      const level = 0.87 + height * 0.105;
+      r = level * 1.015;
+      g = level * 1.005;
+      b = level * 0.985;
+    } else if (materialName === 'DarkMetal') {
+      const level = 0.83 + height * 0.055;
+      r = level * 0.985;
+      g = level;
+      b = level * 1.018;
+    } else if (materialName === 'Warning') {
+      r = 0.96;
+      g = 0.94;
+      b = 0.88;
+    } else if (materialName === 'Signal') {
+      r = 0.98;
+      g = 1.0;
+      b = 1.0;
+    }
+
+    colors[colorOffset++] = Math.max(0.68, Math.min(1.0, r));
+    colors[colorOffset++] = Math.max(0.68, Math.min(1.0, g));
+    colors[colorOffset++] = Math.max(0.68, Math.min(1.0, b));
+    colors[colorOffset++] = 1.0;
+  }
+
+  mesh.useVertexColors = true;
+  mesh.hasVertexAlpha = false;
+  mesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors, false, 4);
+  return positions.length / 3;
+}
+
 async function loadM08EnvironmentAssets(scene, surfaceMaps) {
   const response = await fetch('./assets/m08/manifest.json', { cache: 'no-cache' });
   if (!response.ok) throw new Error('M0.8 environment manifest request failed: HTTP ' + response.status);
@@ -218,9 +316,14 @@ async function loadM08EnvironmentAssets(scene, surfaceMaps) {
   const materialCache = new Map();
   let meshCount = 0;
   let triangleCount = 0;
+  let vertexColorMeshCount = 0;
+  let vertexColorVertexCount = 0;
   for (const mesh of imported.meshes) {
     if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
     mesh.material = createSimpleMaterial(mesh.material, scene, materialCache, surfaceMaps);
+    const materialName = mesh.material.name.replace(/^industrial-/, '');
+    vertexColorVertexCount += applyM08VertexLighting(mesh, materialName);
+    vertexColorMeshCount++;
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = false;
     mesh.computeWorldMatrix(true);
@@ -235,7 +338,11 @@ async function loadM08EnvironmentAssets(scene, surfaceMaps) {
   if (!Number.isFinite(Number(asset.moduleCount)) || Number(asset.moduleCount) < 6) {
     throw new Error('M0.8 manifest must report at least six architectural groups.');
   }
-  return { assets: manifest.assets, meshCount, triangleCount, moduleCount: Number(asset.moduleCount), materialCount: materialCache.size, coordinateSystemYUp: true };
+  return {
+    assets: manifest.assets, meshCount, triangleCount,
+    moduleCount: Number(asset.moduleCount), materialCount: materialCache.size,
+    coordinateSystemYUp: true, vertexColorMeshCount, vertexColorVertexCount
+  };
 }
 
 async function loadM06HeroAssets(scene) {
@@ -475,6 +582,9 @@ async function startGameClient() {
   window.__zeroHour.m08ModuleCount = m08.moduleCount;
   window.__zeroHour.m08YUpValid = m08.coordinateSystemYUp;
   window.__zeroHour.m08MaterialCount = m08.materialCount;
+  window.__zeroHour.m08VertexLightingReady = m08.vertexColorMeshCount === m08.meshCount;
+  window.__zeroHour.m08VertexColorMeshCount = m08.vertexColorMeshCount;
+  window.__zeroHour.m08VertexColorVertexCount = m08.vertexColorVertexCount;
 
 
   // Load detailed machinery as separate glTF mesh instances with embedded PBR maps.
@@ -611,6 +721,10 @@ async function startGameClient() {
       materialCount: scene.materials.length,
       textureCount: scene.textures.length,
       textureMemoryBytesEstimate,
+      environmentVertexColorMeshCount: window.__zeroHour.m08VertexColorMeshCount || 0,
+      environmentVertexColorVertexCount: window.__zeroHour.m08VertexColorVertexCount || 0,
+      environmentVertexColorBytes: (window.__zeroHour.m08VertexColorVertexCount || 0) * 16,
+      environmentLightingMode: 'static vertex-colour variation',
       textureMemoryBasis: 'RGBA8 plus estimated mip-chain overhead; driver allocation may differ',
       assetLoadMs: window.__zeroHour.assetLoadMs,
       drawCallsLastFrame: 0,

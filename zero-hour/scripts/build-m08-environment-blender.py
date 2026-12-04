@@ -124,7 +124,7 @@ def floor():
 
     # A shallow grated service drain breaks up the large foreground floor plane.
     box("Recessed floor drain surround", (0, -0.004, 5.2), (4.4, 0.014, 0.32), "DarkMetal", 0.003)
-    for index in range(23):
+    for index in range(22):
         x = -2.0 + index * 0.18
         box("Floor drain grate crossbar", (x, 0.004, 5.2), (0.032, 0.012, 0.27), "Metal", 0.002)
 

@@ -183,3 +183,8 @@ The navigation helper is covered by six Node tests for nearest-beacon selection,
 M0.12 upgrades the existing WebGL 1 scene without adding post-processing pipelines or runtime material samplers. The shared 256px albedo maps now contain material-specific concrete aggregate, floor abrasion, brushed metal, painted-surface chips, rubber tread, worn caution striping, control-panel detail and graphite-steel grain. Lighting uses a stronger cool key / darker hemispheric fill balance, a shorter linear fog range and subtle CSS edge falloff.
 
 The original seven material-batched Blender environment meshes now include a shallow floor drain, cladding fasteners, HVAC side louvers and luminaire retaining rails. These details are merged into existing material batches, preserving the 6–8 environment draw-submission budget. Signal beacons use more faceted cores and vertical animated halos. Normal gameplay remains at half-resolution scaling; the 1440×900 Chromium preview is a quality capture, not a hardware FPS benchmark.
+
+
+### M0.12.1 — Preserve the full-scene triangle ceiling
+
+The first Chromium graphics pass measured 160,006 total scene triangles, narrowly exceeding the existing 160,000 guardrail. One redundant floor-drain grate bar was removed (12 triangles) without changing the core texture, lighting or beacon work. The full scene must now remain at or below 160,000 triangles.

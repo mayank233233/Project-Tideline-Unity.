@@ -166,3 +166,6 @@ Each survey lasts 90 seconds. The clock freezes while paused, the result screen 
 ### M0.10.1 — Full session lifecycle verification
 
 The regular survey duration remains 90 seconds. Chromium CI uses a bounded short duration only when the explicit `ci-smoke=1` query is present. The browser test now starts, pauses, resumes, waits for timeout, checks the results values, and restarts the session. The beacon HUD now consistently reports verified beacon count rather than temporarily switching back to active-object count.
+
+
+M0.10.2 keeps the production 90-second timer tied to the actual render loop. The headless Chromium test uses a CI-only completion hook after exercising pause/resume because virtual-time dump-dom may suspend animation frames; it verifies the real results-panel population and restart handler without changing normal gameplay timing.

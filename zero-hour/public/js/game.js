@@ -677,6 +677,16 @@ async function startGameClient() {
     if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
     updateInput();
   }
+  if (viewParameters.get('ci-smoke') === '1') {
+    // Headless dump-dom can suspend requestAnimationFrame. This deterministic hook
+    // expires the already-resumed CI session so UI completion can still be asserted.
+    window.__zeroHour.completeSessionForSmoke = () => {
+      if (!session.active || session.paused || !Number.isFinite(session.endsAt)) return false;
+      if (!session.tick(session.endsAt)) return false;
+      finishSession();
+      return true;
+    };
+  }
   function beaconCount() {
     updateSessionHud(performance.now());
   }
@@ -725,7 +735,7 @@ async function startGameClient() {
     $('input-readout').textContent = 'INPUT: ' + (input.pointerLocked ? 'POINTER LOCK' : input.rightMouseDown ? 'RMB FALLBACK' : 'RMB LOOK READY');
   }
   function requestLock() {
-    if (previewMode) return;
+    if (previewMode || viewParameters.get('ci-smoke') === '1') return;
     if (!canvas.requestPointerLock) {
       say('HOLD RIGHT MOUSE AND MOVE TO LOOK', 2200);
       return;

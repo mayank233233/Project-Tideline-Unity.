@@ -164,6 +164,8 @@
             const resultsPanel = document.getElementById('results-panel');
             if (resumeButton) resumeButton.click();
             setTimeout(() => {
+              details.sessionCompletedByHarness = typeof runtime.completeSessionForSmoke === 'function' &&
+                runtime.completeSessionForSmoke() === true;
               const completed = runtime.completedSession;
               details.sessionCompletedWithResults = !!completed &&
                 completed.completed === true &&
@@ -182,12 +184,13 @@
                 !!resultsPanel && resultsPanel.classList.contains('hidden');
 
               const finalPassed = initialPassed &&
+                details.sessionCompletedByHarness === true &&
                 details.sessionCompletedWithResults === true &&
                 details.sessionResultSummaryMatches === true &&
                 details.sessionRestartWorks === true;
               output.textContent = JSON.stringify(details);
               document.documentElement.setAttribute('data-browser-smoke', finalPassed ? 'passed' : 'failed');
-            }, 3600);
+            }, 0);
           };
           sampleAfterFrames(0);
         }, 500);

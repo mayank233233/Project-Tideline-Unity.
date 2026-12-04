@@ -3,6 +3,7 @@
   "milestone": "M0.8",
   "assetOrigin": "Original project-authored Blender geometry",
   "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+  "coordinateSystem": "Y-up",
   "assets": [
     {
       "name": "Industrial Service Hall",

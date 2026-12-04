@@ -328,6 +328,26 @@
     "materialDefinitions": 7,
     "referencedImages": 0,
     "rgba8TextureBytesEstimate": 0,
+    "coordinateSystem": {
+      "upAxis": "Y",
+      "floorSpans": [
+        25.924999237060547,
+        0.054999998304992914,
+        25.924999237060547
+      ],
+      "floorBounds": {
+        "min": [
+          -12.962499618530273,
+          -0.05249999836087227,
+          -12.962499618530273
+        ],
+        "max": [
+          12.962499618530273,
+          0.0024999999441206455,
+          12.962499618530273
+        ]
+      }
+    },
     "assets": [
       {
         "file": "assets/m08/industrial_service_hall.gltf",

@@ -188,3 +188,8 @@ The original seven material-batched Blender environment meshes now include a sha
 ### M0.12.1 — Preserve the full-scene triangle ceiling
 
 The first Chromium graphics pass measured 160,006 total scene triangles, narrowly exceeding the existing 160,000 guardrail. One redundant floor-drain grate bar was removed (12 triangles) without changing the core texture, lighting or beacon work. The full scene must now remain at or below 160,000 triangles.
+
+
+### M0.12.2 — Beacon halo and shelf composition correction
+
+The M0.12 preview exposed two placement issues. Babylon's torus defaults to a horizontal XZ plane, so the beacon halo now rotates 90 degrees around X before its animated sweep. The M07 steel-frame shelf asset measured 21.4 world units tall at its old 1.2 scale; it is now scaled to 0.18 (about 3.85 units tall) and moved beside the left wall so it no longer dominates the center-right view. Its geometry and draw-call count are unchanged.

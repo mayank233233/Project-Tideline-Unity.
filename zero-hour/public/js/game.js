@@ -576,8 +576,9 @@ async function startGameClient() {
     mesh.material = beaconMaterial;
     mesh.isPickable = false;
     const ring = BABYLON.MeshBuilder.CreateTorus('beacon-ring-' + i, { diameter: 0.96, thickness: 0.032, tessellation: 16 }, scene);
-    // Keep the halo vertical and centered on the beacon instead of flat on the floor.
+    // Rotate Babylon's default XZ torus into a vertical ring around the beacon.
     ring.position.set(p[0], p[1], p[2]);
+    ring.rotation.x = Math.PI / 2;
     ring.rotation.z = 0.14;
     ring.material = beaconHaloMaterial;
     ring.isPickable = false;

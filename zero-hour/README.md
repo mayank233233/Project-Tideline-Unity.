@@ -169,3 +169,10 @@ The regular survey duration remains 90 seconds. Chromium CI uses a bounded short
 
 
 M0.10.2 keeps the production 90-second timer tied to the actual render loop. The headless Chromium test uses a CI-only completion hook after exercising pause/resume because virtual-time dump-dom may suspend animation frames; it verifies the real results-panel population and restart handler without changing normal gameplay timing.
+
+
+## M0.11 — Relative beacon navigation
+
+A small HUD locator now points to the nearest active beacon. It calculates an eight-way bearing relative to the player's current facing direction and shows rounded world-unit distance. The label rotates correctly with player yaw and changes to CLEAR when no beacons are active. The locator uses a pure JavaScript helper rather than 3D compass geometry, so it adds no render meshes or draw calls.
+
+The navigation helper is covered by six Node tests for nearest-beacon selection, direction sectors, yaw rotation, empty/invalid targets and input validation. Chromium smoke checks the live locator output against the helper result.

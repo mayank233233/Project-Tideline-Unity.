@@ -12,6 +12,9 @@
   <div id="input-readout">INPUT --</div>
   <div id="beacons-left">0 / 6 VERIFIED</div>
   <div id="score">0000</div>
+  <div class="beacon-navigation">
+    <strong id="beacon-direction">↑ AHEAD</strong><span id="beacon-distance">-- u</span>
+  </div>
   <section class="scanner-panel" aria-label="Signal scanner status">
     <div class="scanner-icon" aria-hidden="true"><i></i><i></i><i></i></div>
     <div><b>SIGNAL SCANNER</b><small>SENSOR / ONLINE</small></div>
@@ -126,6 +129,17 @@
                 (runtime.m07AssetsLoaded === true && runtime.m07AssetCount === 7 && runtime.m07TriangleCount > 1000 && runtime.m07TriangleCount <= 65000),
               collisionSystemReady: runtime.collisionSystemReady === true && runtime.collisionObstacleCount >= 5,
               signalScannerLoaded: runtime.signalScannerLoaded === true && runtime.signalScannerMeshCount === 4,
+              beaconNavigationReady: runtime.beaconNavigationReady === true &&
+                typeof runtime.beaconNavigationSnapshot === 'function',
+              beaconLocatorHasNearestTarget: (() => {
+                const navigation = typeof runtime.beaconNavigationSnapshot === 'function'
+                  ? runtime.beaconNavigationSnapshot()
+                  : null;
+                return !!navigation && navigation.found === true &&
+                  typeof navigation.distanceLabel === 'string' &&
+                  document.getElementById('beacon-direction').textContent === navigation.arrow + ' ' + navigation.sector &&
+                  document.getElementById('beacon-distance').textContent === navigation.distanceLabel;
+              })(),
               beaconSessionReady: runtime.sessionSystemReady === true && !!runtime.sessionStartSnapshot && runtime.sessionStartSnapshot.active === true,
               sessionPausedOnEscape: !!runtime.pauseSnapshot && runtime.pauseSnapshot.paused === true,
               scannerHiddenWhilePaused: typeof runtime.signalScannerVisible === 'function' && runtime.signalScannerVisible() === false,

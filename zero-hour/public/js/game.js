@@ -1,6 +1,7 @@
 import { InputController } from './input.js';
 import { canOccupyXZ, collectWorldXZBounds } from './collision.js';
 import { BeaconSession } from './session.js';
+import { getBeaconNavigation } from './navigation.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -614,6 +615,12 @@ async function startGameClient() {
   window.__zeroHour.sessionSystemReady = true;
   window.__zeroHour.sessionSnapshot = () => session.snapshot(performance.now());
   window.__zeroHour.signalScannerVisible = () => signalScanner.isVisible();
+  window.__zeroHour.beaconNavigationReady = true;
+  window.__zeroHour.beaconNavigationSnapshot = () => getBeaconNavigation(
+    { x: camera.position.x, z: camera.position.z },
+    input.yaw,
+    beacons
+  );
   window.__zeroHour.profile = collectRuntimeSceneProfile();
 
   function updateResolution() {
@@ -645,9 +652,16 @@ async function startGameClient() {
   }
   function updateSessionHud(now) {
     const snapshot = session.snapshot(now);
+    const navigation = getBeaconNavigation(
+      { x: camera.position.x, z: camera.position.z },
+      input.yaw,
+      beacons
+    );
     $('session-time').textContent = 'TIME ' + formatSessionTime(snapshot.remainingMs);
     $('score').textContent = String(snapshot.score).padStart(4, '0');
     $('beacons-left').textContent = snapshot.confirmed + ' / ' + beacons.length + ' VERIFIED';
+    $('beacon-direction').textContent = navigation.arrow + ' ' + navigation.sector;
+    $('beacon-distance').textContent = navigation.distanceLabel;
     state.lastSessionHud = now;
     return snapshot;
   }

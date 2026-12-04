@@ -147,11 +147,47 @@
               runtimeProfile: runtime.profile || null,
               bootError: window.__zeroHourBootError || null
             };
-            const passed = Object.entries(details)
+            const initialPassed = Object.entries(details)
               .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError'].includes(key))
               .every(([, value]) => value === true);
-            document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
-            document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
+            const output = document.getElementById('browser-smoke-result');
+            if (!initialPassed) {
+              output.textContent = JSON.stringify(details);
+              document.documentElement.setAttribute('data-browser-smoke', 'failed');
+              return;
+            }
+
+            // Resume the CI-only short survey, require a real timeout/results transition,
+            // then restart and verify that all session counters are reset.
+            const resumeButton = document.getElementById('resume-button');
+            const restartButton = document.getElementById('restart-button');
+            const resultsPanel = document.getElementById('results-panel');
+            if (resumeButton) resumeButton.click();
+            setTimeout(() => {
+              const completed = runtime.completedSession;
+              details.sessionCompletedWithResults = !!completed &&
+                completed.completed === true &&
+                !!resultsPanel && !resultsPanel.classList.contains('hidden');
+              details.sessionResultSummaryMatches = !!completed &&
+                document.getElementById('result-score').textContent === String(completed.score).padStart(4, '0') &&
+                document.getElementById('result-confirmed').textContent === String(completed.confirmed) &&
+                document.getElementById('result-scans').textContent === String(completed.scans) &&
+                document.getElementById('result-rate').textContent === completed.scanRate + '%';
+
+              if (details.sessionCompletedWithResults && restartButton) restartButton.click();
+              details.sessionRestartWorks = !!runtime.sessionStartSnapshot &&
+                runtime.sessionStartSnapshot.active === true &&
+                runtime.sessionStartSnapshot.score === 0 &&
+                runtime.sessionStartSnapshot.scans === 0 &&
+                !!resultsPanel && resultsPanel.classList.contains('hidden');
+
+              const finalPassed = initialPassed &&
+                details.sessionCompletedWithResults === true &&
+                details.sessionResultSummaryMatches === true &&
+                details.sessionRestartWorks === true;
+              output.textContent = JSON.stringify(details);
+              document.documentElement.setAttribute('data-browser-smoke', finalPassed ? 'passed' : 'failed');
+            }, 3600);
           };
           sampleAfterFrames(0);
         }, 500);

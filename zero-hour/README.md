@@ -161,3 +161,8 @@ The M0.8 source generator uses Y as its vertical axis. Its glTF export now disab
 The first-person interaction is now a compact four-mesh signal scanner with a flat display, status light and short sweep animation. The six floating objects are signal beacons: left-click performs a scan, a confirmed beacon awards 100 points, and a missed sweep is counted separately.
 
 Each survey lasts 90 seconds. The clock freezes while paused, the result screen records score, verified beacons, scans attempted and scan rate, and the player can immediately start a new survey. Session timing and scorekeeping are isolated in `public/js/session.js` and covered by deterministic Node tests. Chromium checks session creation, pause-safe timing, scanner visibility and results UI availability. SwiftShader remains a browser-rendering validation only; it is not a target-PC benchmark.
+
+
+### M0.10.1 — Full session lifecycle verification
+
+The regular survey duration remains 90 seconds. Chromium CI uses a bounded short duration only when the explicit `ci-smoke=1` query is present. The browser test now starts, pauses, resumes, waits for timeout, checks the results values, and restarts the session. The beacon HUD now consistently reports verified beacon count rather than temporarily switching back to active-object count.

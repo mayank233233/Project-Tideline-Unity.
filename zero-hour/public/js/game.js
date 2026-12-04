@@ -527,7 +527,12 @@ async function startGameClient() {
   window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
 
   const input = new InputController({ sensitivity: 0.0025 });
-  const session = new BeaconSession(90000, 100);
+  const sessionQuery = new URLSearchParams(window.location.search);
+  const requestedSmokeDuration = Number(sessionQuery.get('session-ms')) || 3200;
+  const sessionDurationMs = sessionQuery.get('ci-smoke') === '1'
+    ? Math.max(1000, Math.min(8000, requestedSmokeDuration))
+    : 90000;
+  const session = new BeaconSession(sessionDurationMs, 100);
   const state = {
     playing: false,
     paused: false,
@@ -673,8 +678,7 @@ async function startGameClient() {
     updateInput();
   }
   function beaconCount() {
-    const n = beacons.filter(t => t.active).length;
-    $('beacons-left').textContent = n + ' TARGET' + (n === 1 ? '' : 'S') + ' ACTIVE';
+    updateSessionHud(performance.now());
   }
   function scanBeacon(now) {
     if (!state.playing || state.paused || now - state.lastScan < 350) return;

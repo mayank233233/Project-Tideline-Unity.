@@ -151,3 +151,8 @@ The game remains single-player and local. Multiplayer, server-authoritative sess
 The first-person view now includes an original, low-poly Arc Pulse gadget attached to the player camera. Its model is assembled from five small Babylon primitive meshes and three shared StandardMaterial variants: dark chassis, warm trim and emissive energy components. It is explicitly a fictional arcade interaction device, not a real-world weapon model.
 
 The emitter appears only while a session is active, hides when paused, and gives a brief energy flash and scale pulse when the player activates the Arc Pulse action. The HUD now has a matching capacitor status panel. No shadow maps or post-processing were added. Chromium checks that all five emitter meshes are created and the existing WebGL 1 scene remains under its runtime budgets.
+
+
+## M0.8.2 — Correct Y-up export and floor-orientation regression guards
+
+The M0.8 source generator uses Y as its vertical axis. Its glTF export now disables Blender's default axis conversion so the already-Y-up geometry is not rotated a second time. The Blender build, static glTF profiler, Babylon runtime loader and Chromium smoke test all verify that the floor spans X/Z and remains thin on Y. A sideways environment now fails validation before a preview can be accepted.

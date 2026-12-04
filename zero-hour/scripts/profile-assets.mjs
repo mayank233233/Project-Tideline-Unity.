@@ -147,6 +147,23 @@ function inspectGltf(relativePath) {
   };
 }
 
+function validateM08CoordinateSystem(relativePath) {
+  const gltf = JSON.parse(readFileSync(path.join(PUBLIC, relativePath), 'utf8'));
+  const floor = (gltf.meshes || []).find(mesh => mesh.name === 'M08_Floor_mesh');
+  const primitive = floor?.primitives?.find(item => Number.isInteger(item.attributes?.POSITION));
+  const accessor = primitive ? gltf.accessors?.[primitive.attributes.POSITION] : null;
+  const minimum = accessor?.min;
+  const maximum = accessor?.max;
+  if (!Array.isArray(minimum) || !Array.isArray(maximum) || minimum.length !== 3 || maximum.length !== 3) {
+    throw new Error('M0.8 Y-up validation failed: floor bounds are missing.');
+  }
+  const spans = maximum.map((value, index) => value - minimum[index]);
+  if (spans[0] < 24 || spans[1] > 0.5 || spans[2] < 24) {
+    throw new Error('M0.8 Y-up validation failed: floor must span X/Z and remain thin on Y; got ' + spans.join(', '));
+  }
+  return { upAxis: 'Y', floorSpans: spans, floorBounds: { min: minimum, max: maximum } };
+}
+
 function sum(records, field) {
   return records.reduce((total, record) => total + Number(record[field] || 0), 0);
 }
@@ -161,7 +178,11 @@ export function buildProfile() {
   if (m08Manifest.milestone !== 'M0.8' || !Array.isArray(m08Manifest.assets) || m08Manifest.assets.length !== 1) {
     throw new Error('M0.8 manifest must describe exactly one industrial service hall.');
   }
+  if (m08Manifest.coordinateSystem !== 'Y-up') {
+    throw new Error('M0.8 manifest must explicitly declare the Y-up runtime coordinate system.');
+  }
   const m08Records = m08Manifest.assets.map(asset => inspectGltf('assets/m08/' + asset.gltfFile));
+  const m08CoordinateSystem = validateM08CoordinateSystem('assets/m08/' + m08Manifest.assets[0].gltfFile);
 
   const surfaceMapNames = [
     'concrete-albedo.svg','floor-albedo.svg','metal-albedo.svg','painted-metal-albedo.svg',
@@ -198,7 +219,7 @@ export function buildProfile() {
     textureEstimate: 'RGBA8 base-level allocation; driver padding, mipmaps and material duplication are not included',
     baselineM06: { ...baseline, assets: baselineRecords, surfaceMaps },
     addedM07: { ...m07, assets: m07Records },
-    addedM08: { ...m08, assets: m08Records },
+    addedM08: { ...m08, coordinateSystem: m08CoordinateSystem, assets: m08Records },
     combined: {
       ...combined,
       assets: [...baselineRecords, ...m07Records, ...m08Records],

@@ -303,6 +303,8 @@ def export_batches():
     bpy.ops.export_scene.gltf(
         filepath=str(GLTF_PATH),
         export_format="GLTF_SEPARATE",
+        # The source is authored with Y as vertical; do not rotate it a second time.
+        export_yup=False,
         export_apply=True,
         export_texcoords=True,
         export_normals=True,
@@ -317,6 +319,23 @@ def export_batches():
 
     doc = json.loads(GLTF_PATH.read_text(encoding="utf-8"))
     accessors = doc.get("accessors", [])
+
+    # Floor must span X/Z and remain thin on Y. This catches a duplicate axis conversion.
+    floor_mesh = next((mesh for mesh in doc.get("meshes", []) if mesh.get("name") == "M08_Floor_mesh"), None)
+    floor_primitive = next(iter(floor_mesh.get("primitives", [])), None) if floor_mesh else None
+    floor_accessor_index = floor_primitive.get("attributes", {}).get("POSITION") if floor_primitive else None
+    floor_accessor = accessors[floor_accessor_index] if isinstance(floor_accessor_index, int) and floor_accessor_index < len(accessors) else {}
+    floor_min = floor_accessor.get("min", [])
+    floor_max = floor_accessor.get("max", [])
+    if len(floor_min) != 3 or len(floor_max) != 3:
+        raise RuntimeError("M0.8 floor POSITION accessor is missing XYZ bounds.")
+    floor_spans = [floor_max[index] - floor_min[index] for index in range(3)]
+    if floor_spans[0] < 24.0 or floor_spans[1] > 0.5 or floor_spans[2] < 24.0:
+        raise RuntimeError(
+            "M0.8 floor must be horizontal in X/Z with a thin Y extent; "
+            f"got spans {floor_spans}."
+        )
+
     triangles = 0
     submissions = 0
     for mi, mesh in enumerate(doc.get("meshes", [])):
@@ -343,6 +362,7 @@ def export_batches():
         "milestone": "M0.8",
         "assetOrigin": "Original project-authored Blender geometry",
         "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+        "coordinateSystem": "Y-up",
         "assets": [{
             "name": "Industrial Service Hall",
             "gltfFile": "industrial_service_hall.gltf",
@@ -380,7 +400,7 @@ def export_batches():
         "blend": str(BLEND_PATH), "gltf": str(GLTF_PATH),
         "meshCount": len(doc.get("meshes", [])), "primitiveDrawCalls": submissions,
         "triangles": triangles, "materialNames": material_names,
-        "moduleCount": len(module_groups)
+        "moduleCount": len(module_groups), "coordinateSystem": "Y-up"
     }, sort_keys=True))
 
 def main():

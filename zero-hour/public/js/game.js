@@ -22,7 +22,8 @@ function showFatalError(title, detail) {
 function createArcEmitter(camera, scene) {
   const root = new BABYLON.TransformNode('arc-emitter-root', scene);
   root.parent = camera;
-  root.position.set(0.34, -0.29, 0.76);
+  root.position.set(0.47, -0.37, 1.02);
+  root.scaling.setAll(0.58);
   root.rotation.set(-0.045, 0.035, -0.035);
 
   const chassis = new BABYLON.StandardMaterial('arc-emitter-chassis', scene);
@@ -107,8 +108,8 @@ function createArcEmitter(camera, scene) {
       this.setVisible(active);
       if (!active) return;
       const seconds = now * 0.001;
-      root.position.x = 0.34 + Math.sin(seconds * 1.6) * 0.006;
-      root.position.y = -0.29 + Math.sin(seconds * 2.1) * 0.004;
+      root.position.x = 0.47 + Math.sin(seconds * 1.6) * 0.004;
+      root.position.y = -0.37 + Math.sin(seconds * 2.1) * 0.003;
       const flash = Math.max(0, 1 - (now - firedAt) / 190);
       core.scaling.setAll(1 + flash * 1.7);
       coreMaterial.emissiveColor.r = 0.025 + flash * 0.08;
@@ -224,6 +225,19 @@ async function loadM08EnvironmentAssets(scene, surfaceMaps) {
   const imported = await BABYLON.SceneLoader.ImportMeshAsync(
     null, './assets/m08/', asset.gltfFile.split('/').pop(), scene
   );
+  const floorMesh = imported.meshes.find(mesh =>
+    mesh && /M08_Floor/.test(mesh.name) && mesh.getTotalVertices && mesh.getTotalVertices() > 0
+  );
+  if (!floorMesh) throw new Error('M0.8 floor mesh is missing from the imported scene.');
+  floorMesh.computeWorldMatrix(true);
+  const floorExtent = floorMesh.getBoundingInfo().boundingBox.extendSizeWorld;
+  if (floorExtent.x < 12 || floorExtent.y > 0.5 || floorExtent.z < 12) {
+    throw new Error(
+      'M0.8 Y-up floor validation failed: expected broad X/Z dimensions and thin Y; got ' +
+      [floorExtent.x, floorExtent.y, floorExtent.z].join(', ')
+    );
+  }
+
   const materialCache = new Map();
   let meshCount = 0;
   let triangleCount = 0;
@@ -244,7 +258,7 @@ async function loadM08EnvironmentAssets(scene, surfaceMaps) {
   if (!Number.isFinite(Number(asset.moduleCount)) || Number(asset.moduleCount) < 6) {
     throw new Error('M0.8 manifest must report at least six architectural groups.');
   }
-  return { assets: manifest.assets, meshCount, triangleCount, moduleCount: Number(asset.moduleCount), materialCount: materialCache.size };
+  return { assets: manifest.assets, meshCount, triangleCount, moduleCount: Number(asset.moduleCount), materialCount: materialCache.size, coordinateSystemYUp: true };
 }
 
 async function loadM06HeroAssets(scene) {
@@ -460,7 +474,7 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, collisionObstacleCount: 0, collisionSystemReady: false, arcEmitterLoaded: arcEmitter.meshCount === 5, arcEmitterMeshCount: arcEmitter.meshCount, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
+  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, m08YUpValid: false, collisionObstacleCount: 0, collisionSystemReady: false, arcEmitterLoaded: arcEmitter.meshCount === 5, arcEmitterMeshCount: arcEmitter.meshCount, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
   const surfaceMaps = await loadSurfaceMaps(scene);
   let m08;
@@ -478,6 +492,7 @@ async function startGameClient() {
   window.__zeroHour.m08MeshCount = m08.meshCount;
   window.__zeroHour.m08TriangleCount = m08.triangleCount;
   window.__zeroHour.m08ModuleCount = m08.moduleCount;
+  window.__zeroHour.m08YUpValid = m08.coordinateSystemYUp;
   window.__zeroHour.m08MaterialCount = m08.materialCount;
 
 

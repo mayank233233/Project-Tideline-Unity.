@@ -114,6 +114,7 @@
                  runtime.m08MeshCount >= 6 && runtime.m08MeshCount <= 8 &&
                  runtime.m08TriangleCount >= 1000 && runtime.m08TriangleCount <= 40000 &&
                  runtime.m08ModuleCount >= 6),
+              m08CoordinateSystemYUp: runtime.m08YUpValid === true,
               artistAuthoredM06AssetsLoaded: new URLSearchParams(window.location.search).get('require-m06') !== '1' ||
                 (runtime.heroAssetsLoaded === true && runtime.heroAssetCount >= 2 && runtime.heroTriangleCount > 1000 && runtime.heroTriangleCount <= 60000),
               artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||

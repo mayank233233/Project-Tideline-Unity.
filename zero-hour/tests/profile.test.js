@@ -28,5 +28,9 @@ test('M0.8 industrial architecture stays inside its WebGL 1 geometry and draw-ca
   assert.ok(profile.addedM08.primitiveDrawCalls >= 6);
   assert.ok(profile.addedM08.primitiveDrawCalls <= 8);
   assert.equal(profile.addedM08.referencedImages, 0);
+  assert.equal(profile.addedM08.coordinateSystem.upAxis, 'Y');
+  assert.ok(profile.addedM08.coordinateSystem.floorSpans[0] >= 24);
+  assert.ok(profile.addedM08.coordinateSystem.floorSpans[1] <= 0.5);
+  assert.ok(profile.addedM08.coordinateSystem.floorSpans[2] >= 24);
   assert.ok(profile.combined.triangleCount >= profile.addedM08.triangleCount);
 });

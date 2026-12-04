@@ -9,6 +9,6 @@ The eight existing project surface-map SVGs are shared by the renderer.
 ## Runtime profile
 - Material batches / meshes: 7
 - Primitive submissions: 7
-- Triangles: 30256
+- Triangles: 34364
 - External image files in glTF: 0
 - Authored module groups: 7

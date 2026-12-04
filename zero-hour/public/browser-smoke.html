@@ -12,7 +12,11 @@
   <div id="input-readout">INPUT --</div>
   <div id="targets-left">6 TARGETS ACTIVE</div>
   <div id="score">0000</div>
-  <div id="charge-fill"></div>
+  <section class="weapon-panel" aria-label="Arc Pulse emitter status">
+    <div class="weapon-icon" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div><b>ARC PULSE</b><small>CAPACITOR / READY</small></div>
+    <div class="charge" aria-label="Emitter charge"><i id="charge-fill"></i></div>
+  </section>
   <div id="crosshair"></div>
   <div id="hit-marker"></div>
   <div id="toast"></div>
@@ -115,6 +119,7 @@
               artistAuthoredM07AssetsLoaded: new URLSearchParams(window.location.search).get('require-m07') !== '1' ||
                 (runtime.m07AssetsLoaded === true && runtime.m07AssetCount === 7 && runtime.m07TriangleCount > 1000 && runtime.m07TriangleCount <= 65000),
               collisionSystemReady: runtime.collisionSystemReady === true && runtime.collisionObstacleCount >= 5,
+              arcEmitterLoaded: runtime.arcEmitterLoaded === true && runtime.arcEmitterMeshCount === 5,
               runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
               runtimeTrianglesWithinBudget: !!runtime.profile && runtime.profile.totalTriangles <= 160000,
               runtimeMeshesWithinBudget: !!runtime.profile && runtime.profile.meshCount <= 105,

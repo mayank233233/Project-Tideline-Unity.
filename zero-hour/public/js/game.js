@@ -18,6 +18,110 @@ function showFatalError(title, detail) {
   console.error('ZERO HOUR:', title, detail);
 }
 
+
+function createArcEmitter(camera, scene) {
+  const root = new BABYLON.TransformNode('arc-emitter-root', scene);
+  root.parent = camera;
+  root.position.set(0.34, -0.29, 0.76);
+  root.rotation.set(-0.045, 0.035, -0.035);
+
+  const chassis = new BABYLON.StandardMaterial('arc-emitter-chassis', scene);
+  chassis.diffuseColor = new BABYLON.Color3(0.075, 0.12, 0.13);
+  chassis.specularColor = new BABYLON.Color3(0.28, 0.35, 0.33);
+  chassis.specularPower = 38;
+  chassis.freeze();
+
+  const trim = new BABYLON.StandardMaterial('arc-emitter-trim', scene);
+  trim.diffuseColor = new BABYLON.Color3(0.62, 0.39, 0.17);
+  trim.emissiveColor = new BABYLON.Color3(0.07, 0.035, 0.012);
+  trim.specularColor = new BABYLON.Color3(0.22, 0.17, 0.10);
+  trim.freeze();
+
+  const energy = new BABYLON.StandardMaterial('arc-emitter-energy', scene);
+  energy.disableLighting = true;
+  energy.diffuseColor = new BABYLON.Color3(0.08, 0.68, 0.59);
+  energy.emissiveColor = new BABYLON.Color3(0.035, 0.22, 0.19);
+  energy.specularColor = BABYLON.Color3.Black();
+
+  const coreMaterial = new BABYLON.StandardMaterial('arc-emitter-core', scene);
+  coreMaterial.disableLighting = true;
+  coreMaterial.diffuseColor = new BABYLON.Color3(0.35, 0.95, 0.82);
+  coreMaterial.emissiveColor = new BABYLON.Color3(0.025, 0.19, 0.16);
+  coreMaterial.specularColor = BABYLON.Color3.Black();
+
+  const body = BABYLON.MeshBuilder.CreateBox('arc-emitter-body', {
+    width: 0.23, height: 0.15, depth: 0.42
+  }, scene);
+  body.position.set(0, 0, 0.02);
+  body.material = chassis;
+
+  const grip = BABYLON.MeshBuilder.CreateBox('arc-emitter-grip', {
+    width: 0.13, height: 0.19, depth: 0.15
+  }, scene);
+  grip.position.set(0.015, -0.155, 0.10);
+  grip.rotation.z = -0.07;
+  grip.material = chassis;
+
+  const coil = BABYLON.MeshBuilder.CreateCylinder('arc-emitter-coil', {
+    diameter: 0.15, height: 0.24, tessellation: 12
+  }, scene);
+  coil.rotation.x = Math.PI / 2;
+  coil.position.set(0, 0.025, 0.285);
+  coil.material = trim;
+
+  const ring = BABYLON.MeshBuilder.CreateTorus('arc-emitter-ring', {
+    diameter: 0.205, thickness: 0.024, tessellation: 16
+  }, scene);
+  ring.position.set(0, 0.025, 0.418);
+  ring.material = energy;
+
+  const core = BABYLON.MeshBuilder.CreateSphere('arc-emitter-core', {
+    diameter: 0.075, segments: 8
+  }, scene);
+  core.position.set(0, 0.025, 0.421);
+  core.material = coreMaterial;
+
+  const meshes = [body, grip, coil, ring, core];
+  for (const mesh of meshes) {
+    mesh.parent = root;
+    mesh.isPickable = false;
+    mesh.receiveShadows = false;
+  }
+
+  root.setEnabled(false);
+  let visible = false;
+  let firedAt = -100000;
+
+  return {
+    meshCount: meshes.length,
+    root,
+    fire(now) {
+      firedAt = now;
+    },
+    setVisible(nextVisible) {
+      if (visible === nextVisible) return;
+      visible = nextVisible;
+      root.setEnabled(visible);
+    },
+    update(now, active) {
+      this.setVisible(active);
+      if (!active) return;
+      const seconds = now * 0.001;
+      root.position.x = 0.34 + Math.sin(seconds * 1.6) * 0.006;
+      root.position.y = -0.29 + Math.sin(seconds * 2.1) * 0.004;
+      const flash = Math.max(0, 1 - (now - firedAt) / 190);
+      core.scaling.setAll(1 + flash * 1.7);
+      coreMaterial.emissiveColor.r = 0.025 + flash * 0.08;
+      coreMaterial.emissiveColor.g = 0.19 + flash * 0.66;
+      coreMaterial.emissiveColor.b = 0.16 + flash * 0.60;
+      energy.emissiveColor.r = 0.015 + flash * 0.08;
+      energy.emissiveColor.g = 0.17 + flash * 0.52;
+      energy.emissiveColor.b = 0.15 + flash * 0.48;
+      ring.scaling.setAll(1 + flash * 0.13);
+    }
+  };
+}
+
 const MATERIAL_TEXTURE_KEYS = {
   Concrete: 'concrete',
   Floor: 'floor',
@@ -346,6 +450,7 @@ async function startGameClient() {
   // Babylon cameras face +Z by default; aim explicitly along the game's original -Z forward axis.
   camera.setTarget(new BABYLON.Vector3(0, 1.65, 7.5));
   scene.activeCamera = camera;
+  const arcEmitter = createArcEmitter(camera, scene);
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
   ambient.intensity = 1.32;
@@ -355,7 +460,7 @@ async function startGameClient() {
   key.intensity = 1.02;
   key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
 
-  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, collisionObstacleCount: 0, collisionSystemReady: false, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
+  window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, collisionObstacleCount: 0, collisionSystemReady: false, arcEmitterLoaded: arcEmitter.meshCount === 5, arcEmitterMeshCount: arcEmitter.meshCount, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
   const surfaceMaps = await loadSurfaceMaps(scene);
   let m08;
@@ -547,6 +652,7 @@ async function startGameClient() {
   function pulse(now) {
     if (!state.playing || state.paused || now - state.lastShot < 260) return;
     state.lastShot = now;
+    arcEmitter.fire(now);
     const origin = [camera.position.x, camera.position.y, camera.position.z];
     const cp = Math.cos(input.pitch);
     const dir = [Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp];
@@ -602,6 +708,7 @@ async function startGameClient() {
   function start() {
     state.playing = true;
     state.paused = false;
+    arcEmitter.setVisible(true);
     menu.classList.add('hidden');
     pausePanel.classList.add('hidden');
     canvas.focus();
@@ -614,6 +721,7 @@ async function startGameClient() {
     }
     state.paused = true;
     input.clear();
+    arcEmitter.setVisible(false);
     pausePanel.classList.remove('hidden');
     const copy = pausePanel.querySelector('.panel-copy');
     if (copy) copy.textContent = message + '. Input has been cleared.';
@@ -623,6 +731,7 @@ async function startGameClient() {
   function resume() {
     if (!state.playing) return;
     state.paused = false;
+    arcEmitter.setVisible(true);
     pausePanel.classList.add('hidden');
     canvas.focus();
     requestLock();
@@ -674,6 +783,7 @@ async function startGameClient() {
       if (state.frameSamples.length > 300) state.frameSamples.shift();
     }
     if (state.playing && !state.paused) move(dt);
+    arcEmitter.update(now, state.playing && !state.paused);
     const pitchCos = Math.cos(input.pitch);
     const lookDirection = new BABYLON.Vector3(
       Math.sin(input.yaw) * pitchCos,

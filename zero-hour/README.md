@@ -144,3 +144,10 @@ These are reproducible CI/SwiftShader diagnostics, not target-PC frame-rate benc
 ### Release status and known gaps
 
 The game remains single-player and local. Multiplayer, server-authoritative sessions, production save/progression, expanded campaign content, character animation, production audio, accessibility review, browser/device compatibility matrix, and final release packaging remain future work. No test on the user's physical PC has been performed or is assumed. Do not interpret SwiftShader success as proof of Intel GMA 3100 performance.
+
+
+## M0.9 — First-person Arc Pulse emitter
+
+The first-person view now includes an original, low-poly Arc Pulse gadget attached to the player camera. Its model is assembled from five small Babylon primitive meshes and three shared StandardMaterial variants: dark chassis, warm trim and emissive energy components. It is explicitly a fictional arcade interaction device, not a real-world weapon model.
+
+The emitter appears only while a session is active, hides when paused, and gives a brief energy flash and scale pulse when the player activates the Arc Pulse action. The HUD now has a matching capacitor status panel. No shadow maps or post-processing were added. Chromium checks that all five emitter meshes are created and the existing WebGL 1 scene remains under its runtime budgets.

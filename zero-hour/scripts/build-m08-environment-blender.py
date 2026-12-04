@@ -122,6 +122,12 @@ def floor():
                     cylinder("Recessed floor cassette lock", (x + dx, 0.008, z + dz),
                              0.028, 0.016, "DarkMetal", (math.pi / 2, 0, 0), 8)
 
+    # A shallow grated service drain breaks up the large foreground floor plane.
+    box("Recessed floor drain surround", (0, -0.004, 5.2), (4.4, 0.014, 0.32), "DarkMetal", 0.003)
+    for index in range(23):
+        x = -2.0 + index * 0.18
+        box("Floor drain grate crossbar", (x, 0.004, 5.2), (0.032, 0.012, 0.27), "Metal", 0.002)
+
 def walls_columns():
     for side in (-1, 1):
         x = side * 12.84
@@ -134,6 +140,11 @@ def walls_columns():
                 box("Wall vertical panel joint", (side * 12.575, 2.20, z + off), (0.065, 3.05, 0.075), "Metal", 0.01)
             box("Wall lower service rail", (side * 12.56, 0.57, z), (0.085, 0.12, 3.23), "DarkMetal", 0.01)
             box("Wall upper reveal", (side * 12.56, 3.82, z), (0.085, 0.075, 3.23), "Metal", 0.008)
+            # Four flush fasteners make each cladding bay read as bolted sheet metal.
+            for y in (1.02, 3.35):
+                for off in (-1.23, 1.23):
+                    cylinder("Wall cladding flush fastener", (side * 12.606, y, z + off),
+                             0.026, 0.020, "Metal", (0, 0, math.pi / 2), 8)
         box("Side wall kick plate", (side * 12.57, 0.20, 0), (0.12, 0.28, 25.8), "DarkMetal", 0.015)
         box("Side wall upper channel", (side * 12.56, 4.15, 0), (0.18, 0.18, 25.8), "Metal", 0.02)
 
@@ -143,6 +154,10 @@ def walls_columns():
         box("Rear inset industrial panel", (x, 2.15, -12.625), (7.85, 2.75, 0.075), "PaintedMetal", 0.02)
         for offset in (-4.05, 4.05):
             box("Rear wall vertical joint trim", (x + offset, 2.2, -12.56), (0.07, 3.1, 0.08), "Metal", 0.01)
+        for bolt_x in (x - 3.7, x + 3.7):
+            for bolt_y in (1.0, 3.38):
+                cylinder("Rear cladding panel fastener", (bolt_x, bolt_y, -12.576),
+                         0.026, 0.020, "Metal", (math.pi / 2, 0, 0), 8)
     box("Rear shutter transom", (0, 4.0, -12.82), (6.35, 0.8, 0.36), "Concrete", 0.03)
     box("Rear shutter upper inset", (0, 4.08, -12.60), (5.2, 0.38, 0.08), "PaintedMetal", 0.015)
 
@@ -178,8 +193,18 @@ def ceiling_services():
             box("Linear luminaire diffuser", (x, 3.938, z), (1.68, 0.035, 0.37), "Signal", 0.01)
             for side in (-1, 1):
                 box("Luminaire service end cap", (x + side * 0.84, 3.94, z), (0.10, 0.04, 0.40), "Warning", 0.006)
+            for side in (-1, 1):
+                box("Luminaire diffuser retaining rail", (x + side * 0.84, 3.934, z),
+                    (0.045, 0.052, 0.42), "Metal", 0.006)
     box("HVAC rectangular main trunk", (-2.2, 3.72, 0), (0.82, 0.60, 18.8), "Metal", 0.035)
     box("HVAC service seam", (-2.2, 4.035, 0), (0.72, 0.035, 18.2), "DarkMetal", 0.005)
+    # Repeated side louvers add readable ventilation depth at very low geometry cost.
+    for side in (-1, 1):
+        for z in range(-8, 9, 2):
+            box("HVAC side louver recess", (-2.2 + side * 0.414, 3.72, z),
+                (0.018, 0.25, 0.58), "DarkMetal", 0.003)
+            box("HVAC side louver fin", (-2.2 + side * 0.430, 3.72, z),
+                (0.018, 0.17, 0.50), "Metal", 0.004)
     for z in (-7, 0, 7):
         box("HVAC lateral branch", (2.5, 3.72, z), (9.6, 0.50, 0.58), "Metal", 0.03)
         box("HVAC branch seam", (2.5, 3.985, z), (9.3, 0.028, 0.50), "DarkMetal", 0.004)

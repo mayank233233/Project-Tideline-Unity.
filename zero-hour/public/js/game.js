@@ -120,7 +120,7 @@ function loadImageTexture(url, scene) {
       texture.name = url;
       texture.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
       texture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-      texture.anisotropicFilteringLevel = 2;
+      texture.anisotropicFilteringLevel = 4;
       texture.gammaSpace = true;
     } catch (error) {
       reject(error);
@@ -143,18 +143,25 @@ function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   // Albedo is carried by the image; do not multiply it by the source glTF factor again.
   material.diffuseColor = new BABYLON.Color3(0.96, 0.98, 0.95);
   material.diffuseTexture = surfaceMaps[name] || surfaceMaps.Concrete;
-  material.specularColor = new BABYLON.Color3(0.20, 0.22, 0.20);
-  material.specularPower = ({
-    Concrete: 16, Floor: 24, Metal: 42, PaintedMetal: 30,
-    Rubber: 10, Warning: 20, Signal: 34, DarkMetal: 32
-  })[name] || 22;
+  const finish = {
+    Concrete:     { specular: [0.095, 0.11, 0.10], power: 12 },
+    Floor:        { specular: [0.16, 0.19, 0.17], power: 26 },
+    Metal:        { specular: [0.46, 0.52, 0.50], power: 68 },
+    PaintedMetal: { specular: [0.24, 0.30, 0.27], power: 38 },
+    Rubber:       { specular: [0.035, 0.045, 0.04], power: 8 },
+    Warning:      { specular: [0.22, 0.16, 0.07], power: 22 },
+    Signal:       { specular: [0.22, 0.52, 0.42], power: 54 },
+    DarkMetal:    { specular: [0.35, 0.42, 0.39], power: 48 }
+  }[name] || { specular: [0.18, 0.20, 0.18], power: 24 };
+  material.specularColor = new BABYLON.Color3(...finish.specular);
+  material.specularPower = finish.power;
   material.maxSimultaneousLights = 2;
   material.backFaceCulling = false;
   if (name === 'Signal') {
-    material.emissiveColor = new BABYLON.Color3(0.08, 0.26, 0.21);
+    material.emissiveColor = new BABYLON.Color3(0.12, 0.32, 0.25);
   }
   if (name === 'Warning') {
-    material.emissiveColor = new BABYLON.Color3(0.06, 0.035, 0.012);
+    material.emissiveColor = new BABYLON.Color3(0.045, 0.024, 0.006);
   }
   material.freeze();
   cache.set(name, material);
@@ -417,12 +424,13 @@ async function startGameClient() {
   sceneInstrumentation.captureFrameTime = true;
   sceneInstrumentation.captureRenderTime = true;
   sceneInstrumentation.captureActiveMeshesEvaluationTime = true;
-  scene.clearColor = new BABYLON.Color4(0.035, 0.052, 0.054, 1);
+  scene.clearColor = new BABYLON.Color4(0.027, 0.040, 0.044, 1);
   scene.skipPointerMovePicking = true;
+  // A short linear falloff gives the rear wall a soft industrial haze without a post-process pass.
   scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
-  scene.fogColor = new BABYLON.Color3(0.12, 0.16, 0.15);
-  scene.fogStart = 23;
-  scene.fogEnd = 62;
+  scene.fogColor = new BABYLON.Color3(0.105, 0.142, 0.148);
+  scene.fogStart = 12;
+  scene.fogEnd = 40;
 
   const camera = new BABYLON.UniversalCamera('player-camera', new BABYLON.Vector3(0, 1.65, 8.5), scene);
   camera.inputs.clear();
@@ -437,12 +445,15 @@ async function startGameClient() {
   const signalScanner = createSignalScanner(camera, scene);
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
-  ambient.intensity = 1.32;
-  ambient.groundColor = new BABYLON.Color3(0.34, 0.36, 0.32);
-  scene.ambientColor = new BABYLON.Color3(0.22, 0.24, 0.21);
-  const key = new BABYLON.DirectionalLight('broad-overhead', new BABYLON.Vector3(0.35, -1, 0.28), scene);
-  key.intensity = 1.02;
-  key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
+  ambient.intensity = 0.90;
+  ambient.diffuse = new BABYLON.Color3(0.74, 0.82, 0.86);
+  ambient.groundColor = new BABYLON.Color3(0.15, 0.19, 0.18);
+  ambient.specular = new BABYLON.Color3(0.22, 0.25, 0.27);
+  scene.ambientColor = new BABYLON.Color3(0.15, 0.17, 0.16);
+  const key = new BABYLON.DirectionalLight('broad-overhead', new BABYLON.Vector3(0.42, -1, 0.18), scene);
+  key.intensity = 1.12;
+  key.diffuse = new BABYLON.Color3(0.90, 0.95, 1.0);
+  key.specular = new BABYLON.Color3(0.55, 0.60, 0.66);
 
   window.__zeroHour = { engine, scene, camera, sceneInstrumentation, assetLoaded: false, propsLoaded: false, propTextureMapCount: 0, environmentTextureMapCount: 0, heroAssetsLoaded: false, heroAssetCount: 0, heroTriangleCount: 0, m07AssetsLoaded: false, m07AssetCount: 0, m07TriangleCount: 0, m08AssetsLoaded: false, m08AssetCount: 0, m08MeshCount: 0, m08TriangleCount: 0, m08ModuleCount: 0, m08YUpValid: false, collisionObstacleCount: 0, collisionSystemReady: false, signalScannerLoaded: signalScanner.meshCount === 4, signalScannerMeshCount: signalScanner.meshCount, renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null };
 
@@ -550,21 +561,24 @@ async function startGameClient() {
     [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
   ];
   const beaconMaterial = new BABYLON.StandardMaterial('beacon-amber', scene);
-  beaconMaterial.diffuseColor = new BABYLON.Color3(0.92, 0.53, 0.17);
-  beaconMaterial.emissiveColor = new BABYLON.Color3(0.52, 0.19, 0.035);
-  beaconMaterial.specularColor = BABYLON.Color3.Black();
+  beaconMaterial.diffuseColor = new BABYLON.Color3(0.72, 0.38, 0.12);
+  beaconMaterial.emissiveColor = new BABYLON.Color3(0.15, 0.055, 0.012);
+  beaconMaterial.specularColor = new BABYLON.Color3(0.52, 0.34, 0.14);
+  beaconMaterial.specularPower = 56;
   const beaconHaloMaterial = new BABYLON.StandardMaterial('beacon-ring', scene);
-  beaconHaloMaterial.diffuseColor = new BABYLON.Color3(0.32, 0.63, 0.56);
-  beaconHaloMaterial.emissiveColor = new BABYLON.Color3(0.08, 0.25, 0.20);
-  beaconHaloMaterial.specularColor = BABYLON.Color3.Black();
+  beaconHaloMaterial.diffuseColor = new BABYLON.Color3(0.22, 0.72, 0.60);
+  beaconHaloMaterial.emissiveColor = new BABYLON.Color3(0.10, 0.42, 0.34);
+  beaconHaloMaterial.specularColor = new BABYLON.Color3(0.20, 0.38, 0.33);
+  beaconHaloMaterial.specularPower = 44;
   const beacons = beaconPositions.map((p, i) => {
-    const mesh = BABYLON.MeshBuilder.CreatePolyhedron('beacon-' + i, { type: 1, size: 0.42 }, scene);
+    const mesh = BABYLON.MeshBuilder.CreatePolyhedron('beacon-' + i, { type: 2, size: 0.38 }, scene);
     mesh.position.set(p[0], p[1], p[2]);
     mesh.material = beaconMaterial;
     mesh.isPickable = false;
-    const ring = BABYLON.MeshBuilder.CreateTorus('beacon-ring-' + i, { diameter: 0.92, thickness: 0.035, tessellation: 12 }, scene);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(p[0], 0.055, p[2]);
+    const ring = BABYLON.MeshBuilder.CreateTorus('beacon-ring-' + i, { diameter: 0.96, thickness: 0.032, tessellation: 16 }, scene);
+    // Keep the halo vertical and centered on the beacon instead of flat on the floor.
+    ring.position.set(p[0], p[1], p[2]);
+    ring.rotation.z = 0.14;
     ring.material = beaconHaloMaterial;
     ring.isPickable = false;
     return { x: p[0], y: p[1], z: p[2], active: true, respawn: 0, phase: i * 0.9, mesh, ring };
@@ -878,7 +892,12 @@ async function startGameClient() {
         beacon.ring.isVisible = true;
         beaconCount();
       }
-      if (beacon.active) beacon.mesh.position.y = beacon.y + Math.sin(now * 0.0017 + beacon.phase) * 0.11;
+      if (beacon.active) {
+        beacon.mesh.position.y = beacon.y + Math.sin(now * 0.0017 + beacon.phase) * 0.11;
+        beacon.mesh.rotation.y += dt * 0.52;
+        beacon.mesh.rotation.x = Math.sin(now * 0.0007 + beacon.phase) * 0.10;
+        beacon.ring.rotation.y = now * 0.00042 + beacon.phase;
+      }
     }
     if (state.playing && !state.paused && now - state.lastSessionHud >= 200) updateSessionHud(now);
     if (now - state.lastScan > 350) $('scan-status-fill')?.style && ($('scan-status-fill').style.transform = 'scaleX(1)');

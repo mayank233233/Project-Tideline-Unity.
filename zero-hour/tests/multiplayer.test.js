@@ -89,6 +89,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const diagonalDistance = Math.hypot(diagonalPlayer.x - before.x, diagonalPlayer.z - before.z);
   assert.ok(diagonalDistance <= 4.2 * 0.05 + 0.002, 'diagonal movement must not exceed straight-line tick speed');
   assert.ok(Math.abs(diagonalPlayer.yaw - 2.5) < 0.001, 'yaw must support angles beyond the previous ±1 radian limit');
+  assert.ok(diagonalPlayer.x > before.x && diagonalPlayer.z < before.z, 'diagonal forward-right movement must match the Babylon camera coordinate system');
 
   const forwardPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > diagonal.sequence);
   a.send(JSON.stringify({ type: 'input', sequence: 2, forward: 1, strafe: 0, yaw: 0 }));
@@ -100,6 +101,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const stable = await waitMessage(a, m => m.type === 'snapshot' && m.sequence > stopped.sequence);
   const stoppedPlayer = stopped.players.find(p => p.id === created.playerId);
   const stablePlayer = stable.players.find(p => p.id === created.playerId);
+  assert.ok(stoppedPlayer.z < diagonalPlayer.z, 'forward movement must follow the negative-Z camera direction');
   assert.ok(Math.hypot(stablePlayer.x - stoppedPlayer.x, stablePlayer.z - stoppedPlayer.z) < 0.002,
     'movement input must expire when client updates stop');
 

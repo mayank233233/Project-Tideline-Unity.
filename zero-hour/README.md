@@ -159,3 +159,11 @@ The Node server exposes `/ws` using the pinned `ws` 8.18.3 dependency. Clients c
 Open `/multiplayer-test.html` in two independent browser tabs. Create a session in one tab, enter its code in the other, and use WASD in either tab. This is a network demonstration, not the final gameplay map. The Babylon.js range renderer is not yet wired to network player entities.
 
 Automated tests cover two-client session creation/join, server-side movement integration, normalized diagonal speed, full-turn yaw, stale-input expiry, rejection of client position mutation, health status and disconnect cleanup. CI success does not establish performance on the E5200/GMA 3100. Public matchmaking, ranked queues, teams, rounds, objectives, combat state and anti-cheat are not implemented.
+
+## M1.1 — Babylon.js networked player prototype
+
+The main Babylon.js page now exposes create/join/leave controls for private six-character sessions. Once connected, the browser sends sequenced movement intent at 20 Hz; it does not submit player positions. The server integrates movement in the same forward-negative-Z coordinate convention as the existing camera and applies the practice-range boundary/obstacle checks. The local camera follows its authoritative server position with smoothing. Other session members appear as low-cost capsule placeholders and interpolate toward 20 Hz server snapshots.
+
+The existing offline practice mode remains available when no session is connected. The separate `/multiplayer-test.html` page remains a protocol test utility. This milestone proves basic shared player presence and movement in the 3D renderer only; it does not implement production character models, animation, weapons, teams, rounds, objectives, matchmaking, lag compensation, prediction/reconciliation, or secure public hosting.
+
+To test locally, open the main game in two tabs. In the first, choose CREATE SESSION; copy the six-character code into the second tab and choose JOIN. Press ENTER TRAINING BAY in both tabs and move with WASD. The server is currently bound to localhost by default, so this is a same-machine test unless the host is deliberately configured for a trusted LAN.

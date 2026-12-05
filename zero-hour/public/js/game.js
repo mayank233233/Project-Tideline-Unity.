@@ -7,6 +7,8 @@ const pausePanel = $('pause-panel');
 const startButton = $('start-button');
 const resumeButton = $('resume-button');
 const toast = $('toast');
+const networkStatus = $('network-status');
+const sessionCodeInput = $('session-code');
 const BABYLON = window.BABYLON;
 
 function showFatalError(title, detail) {
@@ -257,6 +259,133 @@ async function startGameClient() {
     frameSamples: [],
     toastUntil: 0
   };
+  const network = {
+    socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
+    sequence: 0, lastSend: 0, localTarget: null, remotePlayers: new Map()
+  };
+  const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
+  remoteBodyMaterial.diffuseColor = new BABYLON.Color3(0.22, 0.48, 0.43);
+  remoteBodyMaterial.emissiveColor = new BABYLON.Color3(0.025, 0.055, 0.045);
+  remoteBodyMaterial.specularColor = new BABYLON.Color3(0.12, 0.14, 0.12);
+  const remoteHeadMaterial = new BABYLON.StandardMaterial('remote-player-head', scene);
+  remoteHeadMaterial.diffuseColor = new BABYLON.Color3(0.72, 0.69, 0.59);
+  remoteHeadMaterial.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
+
+  function setNetworkStatus(message) {
+    if (networkStatus) networkStatus.textContent = message;
+  }
+  function removeRemotePlayers() {
+    for (const entry of network.remotePlayers.values()) entry.root.dispose(false, false);
+    network.remotePlayers.clear();
+  }
+  function createRemotePlayer(id) {
+    const root = new BABYLON.TransformNode('remote-player-' + id, scene);
+    const body = BABYLON.MeshBuilder.CreateCapsule('remote-body-' + id, {
+      height: 1.45, radius: 0.27, tessellation: 8, subdivisions: 1
+    }, scene);
+    body.parent = root;
+    body.position.y = 0.83;
+    body.material = remoteBodyMaterial;
+    body.isPickable = false;
+    const head = BABYLON.MeshBuilder.CreateSphere('remote-head-' + id, {
+      diameter: 0.42, segments: 8
+    }, scene);
+    head.parent = root;
+    head.position.y = 1.68;
+    head.material = remoteHeadMaterial;
+    head.isPickable = false;
+    return { root, targetX: 0, targetZ: 0, targetYaw: 0 };
+  }
+  function applyNetworkSnapshot(message) {
+    const present = new Set();
+    for (const player of message.players || []) {
+      if (player.id === network.playerId) {
+        network.localTarget = player;
+        continue;
+      }
+      present.add(player.id);
+      let entry = network.remotePlayers.get(player.id);
+      if (!entry) {
+        entry = createRemotePlayer(player.id);
+        entry.root.position.set(player.x, 0, player.z);
+        entry.root.rotation.y = player.yaw;
+        network.remotePlayers.set(player.id, entry);
+      }
+      entry.targetX = player.x;
+      entry.targetZ = player.z;
+      entry.targetYaw = player.yaw;
+    }
+    for (const [id, entry] of network.remotePlayers) {
+      if (!present.has(id)) {
+        entry.root.dispose(false, false);
+        network.remotePlayers.delete(id);
+      }
+    }
+  }
+  function connectNetwork(mode, code) {
+    if (network.socket && network.socket.readyState < WebSocket.CLOSING) network.socket.close();
+    network.connected = false;
+    network.connecting = true;
+    network.playerId = null;
+    network.sessionId = null;
+    network.localTarget = null;
+    removeRemotePlayers();
+    setNetworkStatus('CONNECTING TO SESSION SERVER…');
+    const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const socket = new WebSocket(scheme + location.host + '/ws');
+    network.socket = socket;
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify(mode === 'create'
+        ? { type: 'create' }
+        : { type: 'join', sessionId: code }));
+    });
+    socket.addEventListener('message', event => {
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === 'created' || message.type === 'joined') {
+        network.connected = true;
+        network.connecting = false;
+        network.playerId = message.playerId;
+        network.sessionId = message.sessionId;
+        if (sessionCodeInput) sessionCodeInput.value = message.sessionId;
+        setNetworkStatus('CONNECTED · SHARE SESSION CODE ' + message.sessionId);
+        say('MULTIPLAYER SESSION CONNECTED', 1600);
+      } else if (message.type === 'snapshot') {
+        applyNetworkSnapshot(message);
+      } else if (message.type === 'error') {
+        setNetworkStatus('SESSION ERROR · ' + message.code);
+      }
+    });
+    socket.addEventListener('error', () => setNetworkStatus('CONNECTION FAILED · CHECK SERVER'));
+    socket.addEventListener('close', () => {
+      if (network.socket !== socket) return;
+      network.connected = false;
+      network.connecting = false;
+      network.playerId = null;
+      network.sessionId = null;
+      network.localTarget = null;
+      removeRemotePlayers();
+      setNetworkStatus('DISCONNECTED · LOCAL PRACTICE AVAILABLE');
+    });
+  }
+  function sendNetworkInput(now, force = false) {
+    const socket = network.socket;
+    if (!network.connected || !socket || socket.readyState !== WebSocket.OPEN) return;
+    if (!force && now - network.lastSend < 50) return;
+    network.lastSend = now;
+    const movement = state.playing && !state.paused ? input.getMovement() : { forward: 0, strafe: 0 };
+    const yaw = ((input.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    socket.send(JSON.stringify({
+      type: 'input', sequence: ++network.sequence,
+      forward: movement.forward, strafe: movement.strafe, yaw
+    }));
+  }
+  window.__zeroHour.network = {
+    get connected() { return network.connected; },
+    get sessionId() { return network.sessionId; },
+    get remotePlayerCount() { return network.remotePlayers.size; }
+  };
+
   const obstacles = [
     [-4.2, -3.1, 3.4, 1.6], [3.9, -4.7, 3.2, 1.6],
     [-7.4, 3.0, 1.7, 3.4], [7.4, 2.0, 1.7, 3.6],
@@ -480,6 +609,7 @@ async function startGameClient() {
     }
     state.paused = true;
     input.clear();
+    sendNetworkInput(performance.now(), true);
     pausePanel.classList.remove('hidden');
     const copy = pausePanel.querySelector('.panel-copy');
     if (copy) copy.textContent = message + '. Input has been cleared.';
@@ -494,6 +624,15 @@ async function startGameClient() {
     requestLock();
   }
 
+  $('create-session-button')?.addEventListener('click', () => connectNetwork('create'));
+  $('join-session-button')?.addEventListener('click', () => {
+    const code = (sessionCodeInput?.value || '').trim().toUpperCase();
+    if (!/^[A-F0-9]{6}$/.test(code)) { setNetworkStatus('ENTER A VALID SIX-CHARACTER SESSION CODE'); return; }
+    connectNetwork('join', code);
+  });
+  $('leave-session-button')?.addEventListener('click', () => {
+    if (network.socket) network.socket.close(1000, 'Player left session');
+  });
   startButton.addEventListener('click', start);
   resumeButton.addEventListener('click', resume);
   window.addEventListener('keydown', event => {
@@ -539,7 +678,20 @@ async function startGameClient() {
       state.frameSamples.push(frameElapsedMs);
       if (state.frameSamples.length > 300) state.frameSamples.shift();
     }
-    if (state.playing && !state.paused) move(dt);
+    if (network.connected && network.localTarget) {
+      const correction = 1 - Math.exp(-dt * 20);
+      camera.position.x += (network.localTarget.x - camera.position.x) * correction;
+      camera.position.z += (network.localTarget.z - camera.position.z) * correction;
+    } else if (state.playing && !state.paused) move(dt);
+    if (network.connected) sendNetworkInput(now);
+    for (const entry of network.remotePlayers.values()) {
+      const correction = 1 - Math.exp(-dt * 16);
+      entry.root.position.x += (entry.targetX - entry.root.position.x) * correction;
+      entry.root.position.z += (entry.targetZ - entry.root.position.z) * correction;
+      let angle = entry.targetYaw - entry.root.rotation.y;
+      angle = ((angle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      entry.root.rotation.y += angle * correction;
+    }
     const pitchCos = Math.cos(input.pitch);
     const lookDirection = new BABYLON.Vector3(
       Math.sin(input.yaw) * pitchCos,

@@ -138,6 +138,6 @@ CI captures M0.8 and M0.9 in the same browser run at 1440×900 output, device sc
 
 - Static glTF/atlas profile: CI-generated; M0.9 capped at 42,000 triangles and eight material batches.
 - WebGL 1 load/render/start/pause: CI-tested with SwiftShader.
-- Matched-condition before/after screenshots: CI-captured; human visual review remains required.
-- E5200/Intel GMA 3100 FPS, frame pacing, memory and driver compatibility: unverified.
-- Passing CI does not automatically grant visual acceptance.
+- Matched-condition before/after screenshots: reviewed from CI run [47544323614](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/47544323614); genuine visual improvement over M0.8 accepted, with remaining low-poly/plain-floor limitations documented in `docs/M0.9_ACCEPTANCE.md`.
+- Static M0.9 environment profile: 22,896 triangles, 8 mesh batches, 8 materials, one 1024×512 atlas.
+- E5200/Intel GMA 3100 FPS, frame pacing, memory and driver compatibility: unverified; CI uses SwiftShader and is not hardware performance acceptance.

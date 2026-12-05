@@ -83,16 +83,20 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const before = first.players.find(p => p.id === created.playerId);
 
   const diagonalPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > first.sequence);
-  a.send(JSON.stringify({ type: 'input', sequence: 1, forward: 1, strafe: 1, yaw: 2.5 }));
+  a.send(JSON.stringify({ type: 'input', sequence: 1, forward: 1, strafe: 1, yaw: 0 }));
   const diagonal = await diagonalPromise;
   const diagonalPlayer = diagonal.players.find(p => p.id === created.playerId);
   const diagonalDistance = Math.hypot(diagonalPlayer.x - before.x, diagonalPlayer.z - before.z);
   assert.ok(diagonalDistance <= 4.2 * 0.05 + 0.002, 'diagonal movement must not exceed straight-line tick speed');
-  assert.ok(Math.abs(diagonalPlayer.yaw - 2.5) < 0.001, 'yaw must support angles beyond the previous ±1 radian limit');
   assert.ok(diagonalPlayer.x > before.x && diagonalPlayer.z < before.z, 'diagonal forward-right movement must match the Babylon camera coordinate system');
 
-  const forwardPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > diagonal.sequence);
-  a.send(JSON.stringify({ type: 'input', sequence: 2, forward: 1, strafe: 0, yaw: 0 }));
+  const yawPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > diagonal.sequence);
+  a.send(JSON.stringify({ type: 'input', sequence: 2, forward: 0, strafe: 0, yaw: 2.5 }));
+  const yawSnapshot = await yawPromise;
+  assert.ok(Math.abs(yawSnapshot.players.find(p => p.id === created.playerId).yaw - 2.5) < 0.001, 'yaw must support angles beyond the previous ±1 radian limit');
+
+  const forwardPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > yawSnapshot.sequence);
+  a.send(JSON.stringify({ type: 'input', sequence: 3, forward: 1, strafe: 0, yaw: 0 }));
   const moving = await forwardPromise;
 
   // A client that becomes background-throttled must not keep moving indefinitely.

@@ -24,9 +24,15 @@ def main():
         actual = (max(v.x for v in coords) - min(v.x for v in coords),
                   max(v.y for v in coords) - min(v.y for v in coords),
                   max(v.z for v in coords) - min(v.z for v in coords))
-        expected = (1.75, 1.5, 1.0)
+        expected = (2.0, 1.5, 1.0)
+        top = [v for v in coords if v.z > 2.0]
+        bottom = [v for v in coords if v.z < 2.0]
+        top_width = max(v.x for v in top) - min(v.x for v in top)
+        bottom_width = max(v.x for v in bottom) - min(v.x for v in bottom)
         if any(abs(a - b) > 1e-5 for a, b in zip(actual, expected)):
-            raise RuntimeError(f"Wedge axis/taper mismatch: expected={expected}, actual={actual}.")
+            raise RuntimeError(f"Wedge axis mismatch: expected={expected}, actual={actual}.")
+        if abs(top_width - 1.5) > 1e-5 or abs(bottom_width - 2.0) > 1e-5:
+            raise RuntimeError(f"Wedge taper mismatch: top={top_width}, base={bottom_width}.")
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
         bm.normal_update()
         if any(face.normal.length < 0.99 for face in bm.faces):

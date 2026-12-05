@@ -328,7 +328,15 @@ def export_batches():
     bpy.context.view_layer.objects.active = objects[0]
     SOURCE.mkdir(parents=True, exist_ok=True)
     RUNTIME.mkdir(parents=True, exist_ok=True)
+    # Keep the generated source folder clean: Blender's default versioned
+    # saves create an unnecessary .blend1 copy on every CI rebuild.
+    backup_path = BLEND_PATH.with_suffix(".blend1")
+    if backup_path.exists():
+        backup_path.unlink()
+    bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_PATH))
+    if backup_path.exists():
+        backup_path.unlink()
     bpy.ops.export_scene.gltf(
         filepath=str(GLTF_PATH),
         export_format="GLTF_SEPARATE",

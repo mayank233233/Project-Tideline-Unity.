@@ -3,7 +3,8 @@ import { WebSocketServer, WebSocket } from 'ws';
 const TICK_MS=50,MAX_PLAYERS=4,MAX_MESSAGE_BYTES=2048,MAX_MESSAGES_PER_SECOND=30,WORLD_LIMIT=24,MOVE_SPEED=4.2;
 const sessions=new Map();
 function code(){return randomBytes(3).toString('hex').toUpperCase()}
-function finiteAxis(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-1&&v<=1}\nfunction finiteYaw(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-Math.PI&&v<=Math.PI}
+function finiteAxis(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-1&&v<=1}
+function finiteYaw(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-Math.PI&&v<=Math.PI}
 function send(ws,p){if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(p))}
 function removePlayer(p){const s=p.session;if(!s||!s.players.has(p.id))return;s.players.delete(p.id);p.session=null;if(!s.players.size)sessions.delete(s.code);else for(const peer of s.players.values())send(peer.socket,{type:'player-left',id:p.id})}
 function snapshot(s){return{type:'snapshot',sessionId:s.code,sequence:s.sequence,serverTime:Date.now(),players:Array.from(s.players.values(),p=>({id:p.id,x:p.x,z:p.z,yaw:p.yaw}))}}

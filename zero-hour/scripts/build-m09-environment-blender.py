@@ -155,11 +155,11 @@ def floor():
         for z in (-10, -6, -2, 2, 6, 10):
             for j in range(5):
                 box("Drain grate crossbar", (x, 0.055, z + (j - 2) * 0.13), (0.30, 0.025, 0.035), "Metal", 0.004)
-        box("Outer range boundary stripe", (side * 10.72, 0.047, 0), (0.085, 0.018, 23.8), "Warning", 0.002)
+        box("Outer range boundary stripe", (side * 10.72, 0.047, 0), (0.12, 0.018, 23.8), "Warning", 0.002)
         box("Boundary dark reveal", (side * 10.84, 0.045, 0), (0.035, 0.018, 23.8), "DarkMetal", 0.002)
         box("Maintenance walkway edge", (side * 8.95, 0.043, 0), (0.035, 0.014, 21.6), "Signal", 0.002)
-    for z in (-10.5, -4.5, 2.5, 9.5):
-        box("Sparse expansion joint", (0, 0.043, z), (20.4, 0.018, 0.045), "DarkMetal", 0.003)
+    for z in (-10.2, -3.8, 3.1, 9.7):
+        box("Sparse transverse expansion joint", (0, 0.043, z), (20.2, 0.018, 0.075), "DarkMetal", 0.003)
     for z in (-11.2, 10.8):
         for i in range(9):
             box("Loading bay hazard dash", (-8.0 + i * 2.0, 0.051, z), (0.92, 0.022, 0.12), "Warning", 0.003)
@@ -170,19 +170,14 @@ def floor():
             for dx in (-0.55, 0.55):
                 for dz in (-0.38, 0.38):
                     cylinder("Hatch fixing", (x + dx, 0.091, z + dz), 0.035, 0.018, "DarkMetal", segments=8)
-    # Subtle static contact-shade pads share the DarkMetal environment batch.
-    # These are geometry-based shading aids, not runtime shadow maps.
-    cover_footprints = [
-        (-4.2, -3.1, 3.4, 1.6), (3.9, -4.7, 3.2, 1.6),
-        (-7.4, 3.0, 1.7, 3.4), (7.4, 2.0, 1.7, 3.6),
-        (0.0, -1.0, 2.2, 1.25), (-9.8, -6.0, 2.4, 2.4),
-        (9.8, -6.0, 2.4, 2.4), (-7.9, -1.7, 2.6, 1.95),
-        (7.9, -1.7, 2.6, 1.95), (-3.5, 0.0, 1.95, 1.55),
-        (3.5, 0.0, 1.4, 1.35),
-    ]
-    for cx, cz, width, depth in cover_footprints:
-        box("Cover contact shade", (cx, 0.050, cz), (width + 0.24, 0.018, depth + 0.24), "DarkMetal", 0.055)
-    box("Range centre guide", (0, 0.048, -1.0), (0.045, 0.016, 18.0), "Signal", 0.002)
+    # Paired service-lane borders and sparse operational markings give the open floor scale.
+    for side in (-1, 1):
+        box("Service lane dark groove", (side * 5.7, 0.044, 0), (0.20, 0.018, 19.4), "DarkMetal", 0.003)
+        box("Service lane painted edge", (side * 5.7, 0.058, 0), (0.09, 0.018, 18.8), "Signal", 0.002)
+        for z in (-8.5, -3.7, 1.1, 5.9):
+            box("Service lane amber marker", (side * 5.7, 0.071, z), (0.12, 0.022, 0.92), "Warning", 0.002)
+    for z in (-9.0, -6.0, -3.0, 0.0, 3.0, 6.0):
+        box("Range centre guide dash", (0, 0.052, z), (0.07, 0.018, 1.15), "Signal", 0.002)
     for z in (-9.5, 8.5):
         box("Turnaround pad inset", (0, 0.048, z), (4.8, 0.018, 2.2), "DarkMetal", 0.025)
         box("Turnaround pad surface", (0, 0.061, z), (4.55, 0.020, 1.95), "Floor", 0.02)
@@ -245,12 +240,13 @@ def ceiling_services():
         box("Primary transverse roof girder", (0, 4.28, z), (25.8, 0.36, 0.42), "DarkMetal", 0.035)
         for side in (-1, 1):
             box("Girder web flange", (side * 0.24, 4.28, z), (0.055, 0.30, 0.38), "Metal", 0.008)
-    for x in (-10.0, -3.3, 3.3, 10.0):
-        box("Longitudinal roof rail", (x, 4.30, 0), (0.36, 0.34, 25.5), "DarkMetal", 0.025)
-    box("Main HVAC supply trunk", (-2.25, 3.92, 0), (1.05, 0.70, 19.2), "Metal", 0.05)
-    box("HVAC lower shadow seam", (-2.25, 3.54, 0), (0.92, 0.055, 18.6), "DarkMetal", 0.008)
+    for x in (-9.8, -4.8, 4.8, 9.8):
+        thickness = 0.24 if abs(x) > 8 else 0.16
+        box("Longitudinal roof rail", (x, 4.32, 0), (thickness, 0.20, 25.5), "DarkMetal", 0.02)
+    box("Main HVAC supply trunk", (-3.1, 3.94, 0), (0.72, 0.48, 18.6), "Metal", 0.04)
+    box("HVAC lower shadow seam", (-3.1, 3.68, 0), (0.62, 0.045, 18.0), "DarkMetal", 0.006)
     for z in (-8.0, -1.5, 5.0, 9.0):
-        box("HVAC expansion collar", (-2.25, 3.92, z), (1.16, 0.78, 0.16), "DarkMetal", 0.012)
+        box("HVAC expansion collar", (-3.1, 3.94, z), (0.80, 0.54, 0.13), "DarkMetal", 0.01)
     for side in (-1, 1):
         cylinder("Overhead extraction pipe", (side * 7.8, 4.02, 0), 0.18, 22.0, "DarkMetal", segments=12)
         cylinder("Pipe green ID band", (side * 7.8, 4.02, -6.4), 0.205, 0.10, "Signal", segments=12)
@@ -260,10 +256,10 @@ def ceiling_services():
             box("Cable tray rung", (side * 10.3, 4.0, z), (0.34, 0.065, 0.08), "DarkMetal", 0.005)
     for x in (-6.8, 6.8):
         for z in (-7.0, 6.5):
-            box("Recessed luminaire housing", (x, 4.15, z), (2.8, 0.10, 0.58), "DarkMetal", 0.025)
-            box("Diffuser luminous panel", (x, 4.088, z), (2.45, 0.025, 0.34), "Signal", 0.012)
+            box("Recessed luminaire housing", (x * 0.85, 4.15, z), (3.8, 0.12, 0.78), "DarkMetal", 0.025)
+            box("Diffuser luminous panel", (x * 0.85, 4.073, z), (3.45, 0.035, 0.60), "Signal", 0.012)
             for side in (-1, 1):
-                box("Luminaire end cap", (x + side * 1.25, 4.10, z), (0.12, 0.04, 0.42), "Warning", 0.006)
+                box("Luminaire end cap", (x * 0.85 + side * 1.72, 4.10, z), (0.13, 0.05, 0.68), "Warning", 0.006)
     box("Rear cable manifold", (0, 4.10, -11.7), (7.0, 0.12, 0.20), "Metal", 0.012)
 
 def doors():

@@ -83,7 +83,7 @@ function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   material.maxSimultaneousLights = 2;
   material.backFaceCulling = true;
   if (name === 'Signal') {
-    material.emissiveColor = new BABYLON.Color3(0.08, 0.26, 0.21);
+    material.emissiveColor = new BABYLON.Color3(0.16, 0.34, 0.27);
   }
   if (name === 'Warning') {
     material.emissiveColor = new BABYLON.Color3(0.06, 0.035, 0.012);
@@ -205,11 +205,11 @@ async function startGameClient() {
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
   // Shared, restrained directional contrast for both comparison scenes.
   // Contact shading is baked into M0.9 floor geometry/atlas; no real-time shadows.
-  ambient.intensity = 0.94;
-  ambient.groundColor = new BABYLON.Color3(0.17, 0.21, 0.19);
-  scene.ambientColor = new BABYLON.Color3(0.12, 0.15, 0.13);
+  ambient.intensity = 1.12;
+  ambient.groundColor = new BABYLON.Color3(0.23, 0.26, 0.23);
+  scene.ambientColor = new BABYLON.Color3(0.16, 0.18, 0.16);
   const key = new BABYLON.DirectionalLight('broad-overhead', new BABYLON.Vector3(0.35, -1, 0.28), scene);
-  key.intensity = 1.16;
+  key.intensity = 1.08;
   key.diffuse = new BABYLON.Color3(0.96, 0.95, 0.89);
 
   window.__zeroHour = {
@@ -269,8 +269,8 @@ async function startGameClient() {
     [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
   ];
   const targetMaterial = new BABYLON.StandardMaterial('target-machined-disc', scene);
-  targetMaterial.diffuseColor = new BABYLON.Color3(0.82, 0.43, 0.12);
-  targetMaterial.emissiveColor = new BABYLON.Color3(0.12, 0.045, 0.008);
+  targetMaterial.diffuseColor = new BABYLON.Color3(0.76, 0.39, 0.12);
+  targetMaterial.emissiveColor = new BABYLON.Color3(0.075, 0.025, 0.004);
   targetMaterial.specularColor = new BABYLON.Color3(0.22, 0.20, 0.16);
   targetMaterial.specularPower = 28;
   const ringMaterial = new BABYLON.StandardMaterial('target-machined-rim', scene);
@@ -301,13 +301,13 @@ async function startGameClient() {
       ring.position.set(p[0], 0.055, p[2]);
     } else {
       mesh = BABYLON.MeshBuilder.CreateCylinder('target-disc-' + i, {
-        height: 0.11, diameter: 0.72, tessellation: 24
+        height: 0.14, diameter: 0.96, tessellation: 32
       }, scene);
       mesh.rotation.x = Math.PI / 2;
       mesh.position.set(p[0], p[1], p[2]);
       mesh.material = targetMaterial;
       ring = BABYLON.MeshBuilder.CreateTorus('target-rim-' + i, {
-        diameter: 0.96, thickness: 0.052, tessellation: 20
+        diameter: 1.22, thickness: 0.064, tessellation: 24
       }, scene);
       ring.position.set(p[0], p[1], p[2] + 0.07);
     }

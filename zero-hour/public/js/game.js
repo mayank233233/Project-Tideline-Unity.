@@ -1,4 +1,5 @@
 import { InputController } from './input.js';
+import { SnapshotBuffer } from './snapshot-buffer.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -294,7 +295,7 @@ async function startGameClient() {
     head.position.y = 1.68;
     head.material = remoteHeadMaterial;
     head.isPickable = false;
-    return { root, targetX: 0, targetZ: 0, targetYaw: 0 };
+    return { root, snapshots: new SnapshotBuffer({ delayMs: 100, maxSamples: 8 }), sample: {} };
   }
   function applyNetworkSnapshot(message) {
     const present = new Set();
@@ -311,9 +312,7 @@ async function startGameClient() {
         entry.root.rotation.y = player.yaw;
         network.remotePlayers.set(player.id, entry);
       }
-      entry.targetX = player.x;
-      entry.targetZ = player.z;
-      entry.targetYaw = player.yaw;
+      entry.snapshots.push({ sequence: message.sequence, x: player.x, z: player.z, yaw: player.yaw }, performance.now());
     }
     for (const [id, entry] of network.remotePlayers) {
       if (!present.has(id)) {
@@ -685,12 +684,11 @@ async function startGameClient() {
     } else if (state.playing && !state.paused) move(dt);
     if (network.connected) sendNetworkInput(now);
     for (const entry of network.remotePlayers.values()) {
-      const correction = 1 - Math.exp(-dt * 16);
-      entry.root.position.x += (entry.targetX - entry.root.position.x) * correction;
-      entry.root.position.z += (entry.targetZ - entry.root.position.z) * correction;
-      let angle = entry.targetYaw - entry.root.rotation.y;
-      angle = ((angle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-      entry.root.rotation.y += angle * correction;
+      const sample = entry.snapshots.sample(now, entry.sample);
+      if (!sample) continue;
+      entry.root.position.x = sample.x;
+      entry.root.position.z = sample.z;
+      entry.root.rotation.y = sample.yaw;
     }
     const pitchCos = Math.cos(input.pitch);
     const lookDirection = new BABYLON.Vector3(

@@ -11,7 +11,7 @@
   <main id="game-shell">
     <canvas id="game-canvas" aria-label="ZERO HOUR 3D training arena" tabindex="0"></canvas>
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">ZH</span><span>ZERO HOUR <small>INDUSTRIAL RANGE // M0.8</small></span></div>
+      <div class="brand"><span class="brand-mark">ZH</span><span>ZERO HOUR <small>INDUSTRIAL RANGE // M0.9</small></span></div>
       <div class="readouts"><span id="fps-readout">FPS --</span><span id="resolution-readout">RENDER -- × --</span><span id="input-readout">INPUT: READY</span></div>
     </header>
     <section class="hud" aria-live="polite">
@@ -25,8 +25,17 @@
     <section id="menu" class="panel">
       <div class="panel-eyebrow">PORT SABLE // SYSTEMS TEST</div>
       <h1>ZERO <span>HOUR</span></h1>
-      <p class="subtitle">Blender-authored industrial training environment.</p>
-      <p class="panel-copy">M0.8 replaces the blockout with a Blender-authored industrial shell, modular architecture, detailed cover modules, integrated services and a material-batched WebGL 1 scene.</p>
+      <p class="subtitle">Art-directed industrial range with original surface atlas.</p>
+      <p class="panel-copy">M0.9 rebuilds the range around a continuous epoxy floor, layered unequal service bays, varied cover silhouettes and a shared surface atlas, while retaining the WebGL 1 renderer.</p>
+      <label class="render-setting" for="render-scale"><span>INTERNAL RENDER SCALE</span>
+        <select id="render-scale" aria-label="Internal render scale">
+          <option value="1">1.0× · FULL RESOLUTION</option>
+          <option value="1.5">1.5× · BALANCED</option>
+          <option value="2" selected>2.0× · LOW-END DEFAULT</option>
+          <option value="2.5">2.5× · PERFORMANCE</option>
+          <option value="3">3.0× · MINIMUM PIXELS</option>
+        </select>
+      </label>
       <button id="start-button" type="button">ENTER TRAINING BAY</button>
       <div class="control-grid">
         <div><kbd>W A S D</kbd><span>MOVE</span></div>
@@ -42,7 +51,7 @@
       <p class="panel-copy">Input has been cleared. Resume when ready.</p>
       <button id="resume-button" type="button">RESUME</button>
     </section>
-    <footer class="footer"><span>BABYLON.JS 9.38.1 / WEBGL 1 / ENVIRONMENT ART</span><span>LOCAL PRACTICE BUILD · ORIGINAL M0.8 BLENDER ASSETS</span></footer>
+    <footer class="footer"><span>BABYLON.JS 9.38.1 / WEBGL 1 / ENVIRONMENT ART</span><span>LOCAL PRACTICE BUILD · ORIGINAL M0.9 BLENDER ASSETS</span></footer>
   </main>
   <script src="./vendor/babylon.js"></script>
   <script src="./vendor/babylonjs.loaders.js"></script>

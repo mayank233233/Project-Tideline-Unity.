@@ -4,7 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
-const PROFILE_PATH = path.join(ROOT, 'docs', 'M0.8_SCENE_PROFILE.json');
+const PROFILE_PATH_M08 = path.join(ROOT, 'docs', 'M0.8_SCENE_PROFILE.json');
+const PROFILE_PATH_M09 = path.join(ROOT, 'docs', 'M0.9_SCENE_PROFILE.json');
 const BASE_GLTFS = [
   'assets/training-bay.gltf',
   'assets/training-bay-props.gltf'
@@ -160,6 +161,14 @@ export function buildProfile() {
   const m07Records = m07Manifest.assets.map(asset => inspectGltf('assets/m07/' + asset.gltfFile));
   const m08Manifest = JSON.parse(readFileSync(path.join(PUBLIC, 'assets/m08/manifest.json'), 'utf8'));
   const m08Records = m08Manifest.assets.map(asset => inspectGltf('assets/m08/' + asset.gltfFile));
+  const m09Manifest = JSON.parse(readFileSync(path.join(PUBLIC, 'assets/m09/manifest.json'), 'utf8'));
+  const m09Records = m09Manifest.assets.map(asset => inspectGltf('assets/m09/' + asset.gltfFile));
+  const m09AtlasDimensions = imageDimensions('./industrial_atlas.svg', path.join(PUBLIC, 'assets/m09/textures'));
+  if (!m09AtlasDimensions || m09AtlasDimensions.width !== 1024 || m09AtlasDimensions.height !== 512) {
+    throw new Error('M0.9 shared atlas must be a valid 1024x512 SVG.');
+  }
+  const m09Atlas = [{ file: 'assets/m09/textures/industrial_atlas.svg', ...m09AtlasDimensions,
+    rgba8BytesEstimate: m09AtlasDimensions.width * m09AtlasDimensions.height * 4 }];
 
   const surfaceMapNames = [
     'concrete-albedo.svg','floor-albedo.svg','metal-albedo.svg','painted-metal-albedo.svg',
@@ -199,13 +208,30 @@ export function buildProfile() {
   runtimeM08.assets = m08Records;
   runtimeM08.surfaceMaps = surfaceMaps;
 
+  const runtimeM09 = aggregate(m09Records);
+  runtimeM09.rgba8TextureBytesEstimate += sum(m09Atlas, 'rgba8BytesEstimate');
+  runtimeM09.referencedImages = 1;
+  runtimeM09.textureCount = 1;
+  runtimeM09.assets = m09Records;
+  runtimeM09.surfaceMaps = m09Atlas;
+  runtimeM09.atlasDimensions = [1024, 512];
+
   const reduction = (before, after) => before > 0 ? Number(((before - after) / before * 100).toFixed(2)) : 0;
   return {
-    schemaVersion: 2,
-    profileType: 'm0.8-static-glTF-runtime-comparison',
+    schemaVersion: 3,
+    profileType: 'm0.9-static-glTF-visual-scene-comparison',
     textureEstimate: 'RGBA8 base-level estimate; runtime browser profiling separately adds an estimated mip-chain. Actual driver allocation may differ.',
     baselineM07,
     runtimeM08,
+    runtimeM09,
+    m09VsM08: {
+      triangleChange: runtimeM09.triangleCount - runtimeM08.triangleCount,
+      meshInstanceChange: runtimeM09.meshInstances - runtimeM08.meshInstances,
+      primitiveSubmissionChange: runtimeM09.primitiveDrawCalls - runtimeM08.primitiveDrawCalls,
+      materialDefinitionChange: runtimeM09.materialDefinitions - runtimeM08.materialDefinitions,
+      rgba8TextureEstimateChange: runtimeM09.rgba8TextureBytesEstimate - runtimeM08.rgba8TextureBytesEstimate,
+      note: 'Static asset counts only; no claim of physical-GPU frame rate or visual acceptance.'
+    },
     improvement: {
       triangleReductionPercent: reduction(baselineM07.triangleCount, runtimeM08.triangleCount),
       meshInstanceReductionPercent: reduction(baselineM07.meshInstances, runtimeM08.meshInstances),
@@ -220,14 +246,24 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const profile = buildProfile();
   const output = JSON.stringify(profile, null, 2) + '\n';
   if (process.argv.includes('--write')) {
-    mkdirSync(path.dirname(PROFILE_PATH), { recursive: true });
-    writeFileSync(PROFILE_PATH, output);
+    mkdirSync(path.dirname(PROFILE_PATH_M08), { recursive: true });
+    const m08Only = {
+      schemaVersion: 2,
+      profileType: 'm0.8-static-glTF-runtime-comparison',
+      textureEstimate: profile.textureEstimate,
+      baselineM07: profile.baselineM07,
+      runtimeM08: profile.runtimeM08,
+      improvement: profile.improvement
+    };
+    writeFileSync(PROFILE_PATH_M08, JSON.stringify(m08Only, null, 2));
+    writeFileSync(PROFILE_PATH_M09, output);
   }
   process.stdout.write(output);
-  if (profile.runtimeM08.triangleCount > 40000) {
-    throw new Error('M0.8 runtime triangle budget exceeded: ' + profile.runtimeM08.triangleCount);
+  if (profile.runtimeM08.triangleCount > 40000 || profile.runtimeM08.primitiveDrawCalls > 8) {
+    throw new Error('M0.8 static geometry/material budget exceeded.');
   }
-  if (profile.runtimeM08.primitiveDrawCalls > 8) {
-    throw new Error('M0.8 material-batched primitive budget exceeded: ' + profile.runtimeM08.primitiveDrawCalls);
+  if (profile.runtimeM09.triangleCount > 42000 || profile.runtimeM09.primitiveDrawCalls > 8) {
+    throw new Error('M0.9 static geometry/material budget exceeded: ' +
+      profile.runtimeM09.triangleCount + ' triangles / ' + profile.runtimeM09.primitiveDrawCalls + ' primitive submissions.');
   }
 }

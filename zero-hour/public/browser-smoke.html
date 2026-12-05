@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>ZERO HOUR Babylon.js browser smoke test</title>
+  <title>ZERO HOUR M0.9 Babylon.js browser smoke test</title>
 </head>
 <body>
   <canvas id="game-canvas" width="640" height="400" aria-label="Test canvas"></canvas>
@@ -102,10 +102,11 @@
               lookingDownRange: !!runtime.camera && runtime.camera.getDirection(BABYLON.Vector3.Forward()).z < -0.95,
               canvasSized: canvas.width >= 320 && canvas.height >= 200,
               environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
-              m08EnvironmentLoaded: runtime.m08AssetsLoaded === true && runtime.m08AssetCount === 1 &&
-                runtime.m08ModuleCount >= 6 && runtime.m08TriangleCount > 1000 && runtime.m08TriangleCount <= 40000,
-              environmentAlbedoMapsLoaded: runtime.environmentTextureMapCount >= 8,
-              materialBatchesBounded: runtime.m08MaterialCount >= 6 && runtime.m08MaterialCount <= 8,
+              m09EnvironmentLoaded: runtime.environmentVersion === 'm09' && runtime.m09AssetsLoaded === true &&
+                runtime.m09AssetCount === 1 && runtime.m09ModuleCount >= 6 &&
+                runtime.m09TriangleCount > 1000 && runtime.m09TriangleCount <= 42000,
+              environmentAtlasLoaded: runtime.environmentTextureMapCount === 1,
+              materialBatchesBounded: runtime.environmentMaterialCount >= 6 && runtime.environmentMaterialCount <= 8,
               runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
               drawCallsMeasured: !!runtime.profile && runtime.profile.drawCallsLastFrame > 0,
               renderedScene: visibleGeometrySamples >= 4,

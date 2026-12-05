@@ -120,3 +120,24 @@ The running Babylon scene also exposes `window.__zeroHour.profile`: runtime mesh
 The machine-readable source, author, licence, placement and runtime paths are in `public/assets/m07/manifest.json`; the source-side credits are in `source-assets/polyhaven/m07/ASSET_CREDITS.md`.
 
 CI validates glTF 2.0 files and dependencies, opens each retained .blend source in Blender background mode and checks that it contains mesh geometry, enforces the M0.7 triangle budget, runs all Node tests, launches Babylon.js 9.38.1 in Chromium using WebGL 1 with SwiftShader, checks scene rendering and start/pause behaviour, and captures a 1440×900 gameplay screenshot only after the smoke tests pass. SwiftShader is not physical-GPU verification.
+
+
+## M0.9 — Art-directed range rebuild
+
+M0.9 retains M0.8 as a selectable baseline through `?scene=m08` and adds a separate original Blender scene under `public/assets/m09`. The rebuild removes the repetitive floor cassette pattern and checkerboard ceiling; it adds unequal recessed service bays, structural piers, a deeper shutter portal, ceiling extraction pipes and cable trays. Eleven cover footprints remain aligned with the existing movement-collision layout, but the visible shapes are rebuilt as tapered shields, upright barriers, an equipment plinth, staggered crates and low blast blocks.
+
+The eight surface families use one project-authored 1024×512 SVG atlas. UVs map to material-specific cells with narrow gutters. The browser shares a single atlas texture across the StandardMaterial instances. The renderer remains Babylon.js 9.38.1 / WebGL 1; no WebGL 2, PBR-only shader path, real-time shadow-map or post-processing dependency has been added.
+
+The menu exposes five internal render scales: 1.0×, 1.5×, 2.0×, 2.5× and 3.0×. The 2.0× default remains 720×450 internal at 1440×900 output; 1.0× is full resolution. The selection is stored locally where browser storage is available. CI overrides it with `scale=2`.
+
+### Matched-condition visual evidence
+
+CI captures M0.8 and M0.9 in the same browser run at 1440×900 output, device scale factor 1, 2.0× internal scale, same camera position/orientation/FOV, gameplay start state, fixed target poses and same lighting/exposure. The only intended difference is the environment version. The `zero-hour-m0.9-visual-comparison` artifact contains both actual Chromium screenshots. They are SwiftShader software renders and do not validate GMA 3100 performance.
+
+### Evidence status
+
+- Static glTF/atlas profile: CI-generated; M0.9 capped at 42,000 triangles and eight material batches.
+- WebGL 1 load/render/start/pause: CI-tested with SwiftShader.
+- Matched-condition before/after screenshots: CI-captured; human visual review remains required.
+- E5200/Intel GMA 3100 FPS, frame pacing, memory and driver compatibility: unverified.
+- Passing CI does not automatically grant visual acceptance.

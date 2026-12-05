@@ -48,12 +48,18 @@ jobs:
       - name: Build original M0.8 Blender environment and optimized glTF
         working-directory: zero-hour
         run: python scripts/build-m08-environment.py
+      - name: Build M0.9 art-directed Blender environment
+        working-directory: zero-hour
+        run: python scripts/build-m09-environment.py
+      - name: Test M0.9 tapered cover topology
+        working-directory: zero-hour
+        run: blender --background --factory-startup --python-exit-code 1 --python scripts/test-m09-blender-primitives.py
       - name: Validate every retained Blender source project
         working-directory: zero-hour
         run: python scripts/validate-blender-sources.py
       - name: Validate asset preparation script syntax
         working-directory: zero-hour
-        run: python -m py_compile scripts/fetch-polyhaven-assets.py scripts/build-m08-environment.py scripts/build-m08-environment-blender.py scripts/test-m08-blender-primitives.py scripts/validate-blender-sources.py
+        run: python -m py_compile scripts/fetch-polyhaven-assets.py scripts/build-m08-environment.py scripts/build-m08-environment-blender.py scripts/test-m08-blender-primitives.py scripts/build-m09-environment.py scripts/build-m09-environment-blender.py scripts/test-m09-blender-primitives.py scripts/validate-blender-sources.py
       - name: Install pinned Babylon.js packages
         working-directory: zero-hour
         run: npm install --no-audit --no-fund
@@ -82,23 +88,29 @@ jobs:
       - name: Run headless Chromium Babylon.js WebGL 1 smoke test
         run: |
           google-chrome --version
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&require-m08=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&scene=m09&scale=2&capture=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
           grep -q 'data-browser-smoke="passed"' "$RUNNER_TEMP/zero-hour-browser-dom.html" || {
             cat "$RUNNER_TEMP/zero-hour-browser-dom.html"
             cat "$RUNNER_TEMP/zero-hour-server.log"
             exit 1
           }
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
-      - name: Capture Babylon.js software-rendered preview
+      - name: Capture matched-condition M0.8 baseline
         if: success()
         run: |
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --run-all-compositor-stages-before-draw --virtual-time-budget=10000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.8-preview.png" "http://127.0.0.1:8080/?autostart=1&require-m08=1"
-      - name: Upload software-rendered preview
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --run-all-compositor-stages-before-draw --virtual-time-budget=10000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.8-baseline.png" "http://127.0.0.1:8080/?scene=m08&autostart=1&capture=1&scale=2"
+      - name: Capture matched-condition M0.9 scene
+        if: success()
+        run: |
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --run-all-compositor-stages-before-draw --virtual-time-budget=10000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.9-preview.png" "http://127.0.0.1:8080/?scene=m09&autostart=1&capture=1&scale=2"
+      - name: Upload matched-condition visual comparison
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: zero-hour-m0.8-gameplay-preview
-          path: ${{ runner.temp }}/zero-hour-m0.8-preview.png
+          name: zero-hour-m0.9-visual-comparison
+          path: |
+            ${{ runner.temp }}/zero-hour-m0.8-baseline.png
+            ${{ runner.temp }}/zero-hour-m0.9-preview.png
           if-no-files-found: error
           retention-days: 7
       - name: Commit downloaded artist source and runtime assets
@@ -106,11 +118,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add zero-hour/public/assets/m06 zero-hour/public/assets/m07 zero-hour/public/assets/m08 zero-hour/source-assets/polyhaven zero-hour/source-assets/m08 zero-hour/docs/M0.7_SCENE_PROFILE.json zero-hour/docs/M0.8_SCENE_PROFILE.json
+          git add zero-hour/public/assets/m06 zero-hour/public/assets/m07 zero-hour/public/assets/m08 zero-hour/public/assets/m09 zero-hour/source-assets/polyhaven zero-hour/source-assets/m08 zero-hour/source-assets/m09 zero-hour/docs/M0.7_SCENE_PROFILE.json zero-hour/docs/M0.8_SCENE_PROFILE.json zero-hour/docs/M0.9_SCENE_PROFILE.json
           if git diff --cached --quiet; then
             echo "Artist assets already committed."
           else
-            git commit -m "Persist generated ZERO HOUR M0.8 Blender environment assets"
+            git commit -m "Persist generated ZERO HOUR M0.9 Blender environment assets"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Stop local ZERO HOUR server

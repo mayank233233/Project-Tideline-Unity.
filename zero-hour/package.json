@@ -1,8 +1,8 @@
 {
   "name": "zero-hour-browser",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
-  "description": "ZERO HOUR M0.8 Blender-authored WebGL 1 industrial training environment, Babylon.js 9.38.1",
+  "description": "ZERO HOUR M0.9 art-directed WebGL 1 industrial range with a shared surface atlas, Babylon.js 9.38.1",
   "type": "module",
   "scripts": {
     "start": "node server.js",

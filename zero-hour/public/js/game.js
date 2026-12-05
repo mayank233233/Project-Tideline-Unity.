@@ -52,13 +52,21 @@ function loadImageTexture(url, scene) {
   });
 }
 
-async function loadSurfaceMaps(scene) {
+async function loadSurfaceMaps(scene, version) {
+  if (version === 'm09') {
+    const atlas = await loadImageTexture('./assets/m09/textures/industrial_atlas.svg', scene);
+    atlas.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
+    atlas.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+    atlas.anisotropicFilteringLevel = 1;
+    return Object.fromEntries(Object.keys(MATERIAL_TEXTURE_KEYS).map(name => [name, atlas]));
+  }
   const result = Object.create(null);
   await Promise.all(Object.entries(MATERIAL_TEXTURE_KEYS).map(async ([materialName, key]) => {
     result[materialName] = await loadImageTexture('./assets/textures/' + key + '-albedo.svg', scene);
   }));
   return result;
 }
+
 
 function createSimpleMaterial(source, scene, cache, surfaceMaps) {
   const name = source && source.name ? source.name : 'Concrete';
@@ -102,21 +110,19 @@ function makeLegacyMaterial(source, scene, cache) {
   return material;
 }
 
-async function loadM08EnvironmentAssets(scene, surfaceMaps) {
-  const response = await fetch('./assets/m08/manifest.json', { cache: 'no-cache' });
-  if (!response.ok) throw new Error('M0.8 environment manifest request failed: HTTP ' + response.status);
+async function loadEnvironmentAssets(scene, surfaceMaps, version) {
+  const root = './assets/' + version + '/';
+  const response = await fetch(root + 'manifest.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error(version.toUpperCase() + ' manifest request failed: HTTP ' + response.status);
   const manifest = await response.json();
   const asset = manifest.assets && manifest.assets[0];
-  if (!asset || manifest.assets.length !== 1 || !asset.gltfFile) {
-    throw new Error('M0.8 manifest must describe one material-batched industrial environment.');
+  if (!asset || manifest.assets.length !== 1 || !asset.gltfFile) throw new Error('Expected one environment asset.');
+  if (version === 'm09' && (!asset.textureAtlas || asset.textureAtlasDimensions?.[0] !== 1024 || asset.textureAtlasDimensions?.[1] !== 512)) {
+    throw new Error('M0.9 manifest must declare its shared 1024×512 atlas.');
   }
-
-  const imported = await BABYLON.SceneLoader.ImportMeshAsync(
-    null, './assets/m08/', asset.gltfFile.split('/').pop(), scene
-  );
+  const imported = await BABYLON.SceneLoader.ImportMeshAsync(null, root, asset.gltfFile.split('/').pop(), scene);
   const materialCache = new Map();
-  let meshCount = 0;
-  let triangleCount = 0;
+  let meshCount = 0, triangleCount = 0;
   for (const mesh of imported.meshes) {
     if (!mesh || !mesh.getTotalVertices || mesh.getTotalVertices() === 0) continue;
     mesh.material = createSimpleMaterial(mesh.material, scene, materialCache, surfaceMaps);
@@ -128,20 +134,14 @@ async function loadM08EnvironmentAssets(scene, surfaceMaps) {
     mesh.freezeWorldMatrix();
     meshCount++;
   }
-  if (meshCount < 6 || triangleCount < 1000) {
-    throw new Error('M0.8 environment export is incomplete: expected six material batches and renderable architecture.');
+  const budget = version === 'm09' ? 42000 : 40000;
+  if (meshCount < 6 || meshCount > 8 || triangleCount < 1000 || triangleCount > budget) {
+    throw new Error(version.toUpperCase() + ' static budget failed: ' + triangleCount + ' triangles / ' + meshCount + ' batches.');
   }
-  if (triangleCount > 40000) {
-    throw new Error('M0.8 authored environment exceeds the 40,000-triangle runtime budget: ' + triangleCount);
-  }
-  return {
-    assets: manifest.assets,
-    meshCount,
-    triangleCount,
-    moduleCount: Number(asset.moduleCount || 0),
-    materialCount: materialCache.size
-  };
+  return { assets: manifest.assets, meshCount, triangleCount,
+    moduleCount: Number(asset.moduleCount || 0), materialCount: materialCache.size };
 }
+
 
 async function startGameClient() {
   const assetLoadStartedAt = performance.now();
@@ -150,7 +150,23 @@ async function startGameClient() {
     return;
   }
 
-  const previewMode = new URLSearchParams(window.location.search).get('autostart') === '1';
+  const urlParams = new URLSearchParams(window.location.search);
+  const previewMode = urlParams.get('autostart') === '1';
+  const captureMode = previewMode || urlParams.get('capture') === '1';
+  const environmentVersion = urlParams.get('scene') === 'm08' ? 'm08' : 'm09';
+  const sceneLabel = environmentVersion.toUpperCase();
+  const brandSubtitle = document.querySelector('.brand small');
+  if (brandSubtitle) brandSubtitle.textContent = 'INDUSTRIAL RANGE // ' + sceneLabel;
+  const footerLabel = document.querySelector('.footer span:last-child');
+  if (footerLabel) footerLabel.textContent = 'LOCAL PRACTICE BUILD · ORIGINAL ' + sceneLabel + ' BLENDER ASSETS';
+  const allowedScales = [1, 1.5, 2, 2.5, 3];
+  let savedScale = 2;
+  try {
+    const stored = Number.parseFloat(localStorage.getItem('zero-hour-render-scale'));
+    if (allowedScales.includes(stored)) savedScale = stored;
+  } catch { /* Optional browser preference. */ }
+  const requestedScale = urlParams.has('scale') ? Number.parseFloat(urlParams.get('scale')) : savedScale;
+  const renderScale = allowedScales.includes(requestedScale) ? requestedScale : 2;
   const engine = new BABYLON.Engine(canvas, false, {
     alpha: false,
     antialias: false,
@@ -161,7 +177,7 @@ async function startGameClient() {
     failIfMajorPerformanceCaveat: false,
     adaptToDeviceRatio: false
   });
-  engine.setHardwareScalingLevel(2);
+  engine.setHardwareScalingLevel(renderScale);
 
   const scene = new BABYLON.Scene(engine);
   const sceneInstrumentation = new BABYLON.SceneInstrumentation(scene);
@@ -187,37 +203,46 @@ async function startGameClient() {
   scene.activeCamera = camera;
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
-  ambient.intensity = 1.32;
-  ambient.groundColor = new BABYLON.Color3(0.34, 0.36, 0.32);
-  scene.ambientColor = new BABYLON.Color3(0.22, 0.24, 0.21);
+  // Shared, restrained directional contrast for both comparison scenes.
+  // Contact shading is baked into M0.9 floor geometry/atlas; no real-time shadows.
+  ambient.intensity = 0.94;
+  ambient.groundColor = new BABYLON.Color3(0.17, 0.21, 0.19);
+  scene.ambientColor = new BABYLON.Color3(0.12, 0.15, 0.13);
   const key = new BABYLON.DirectionalLight('broad-overhead', new BABYLON.Vector3(0.35, -1, 0.28), scene);
-  key.intensity = 1.02;
-  key.diffuse = new BABYLON.Color3(0.91, 0.94, 0.88);
+  key.intensity = 1.16;
+  key.diffuse = new BABYLON.Color3(0.96, 0.95, 0.89);
 
   window.__zeroHour = {
     engine, scene, camera, sceneInstrumentation,
     assetLoaded: false, environmentMeshCount: 0, environmentTextureMapCount: 0,
+    environmentVersion, renderScale, captureMode,
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
-    renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null
+    m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
+    renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
+    captureContract: { scene: environmentVersion, cameraPosition: [0, 1.65, 8.5], cameraFov: 1.08, renderScale }
   };
 
-  const surfaceMaps = await loadSurfaceMaps(scene);
+  const surfaceMaps = await loadSurfaceMaps(scene, environmentVersion);
   let m08;
   try {
-    m08 = await loadM08EnvironmentAssets(scene, surfaceMaps);
+    m08 = await loadEnvironmentAssets(scene, surfaceMaps, environmentVersion);
   } catch (error) {
     engine.dispose();
-    throw new Error('M0.8 authored environment import failed: ' + (error && error.message ? error.message : error));
+    throw new Error(environmentVersion.toUpperCase() + ' environment import failed: ' + (error && error.message ? error.message : error));
   }
   window.__zeroHour.assetLoaded = true;
   window.__zeroHour.environmentMeshCount = m08.meshCount;
-  window.__zeroHour.environmentTextureMapCount = Object.keys(surfaceMaps).length;
-  window.__zeroHour.m08AssetsLoaded = true;
-  window.__zeroHour.m08AssetCount = m08.assets.length;
-  window.__zeroHour.m08ModuleCount = m08.moduleCount;
-  window.__zeroHour.m08TriangleCount = m08.triangleCount;
-  window.__zeroHour.m08MaterialCount = m08.materialCount;
-  window.__zeroHour.m08Assets = m08.assets;
+  window.__zeroHour.environmentTextureMapCount = new Set(Object.values(surfaceMaps)).size;
+  window.__zeroHour.m08AssetsLoaded = environmentVersion === 'm08';
+  window.__zeroHour.m08AssetCount = environmentVersion === 'm08' ? m08.assets.length : 0;
+  window.__zeroHour.m08ModuleCount = environmentVersion === 'm08' ? m08.moduleCount : 0;
+  window.__zeroHour.m08TriangleCount = environmentVersion === 'm08' ? m08.triangleCount : 0;
+  window.__zeroHour.m09AssetsLoaded = environmentVersion === 'm09';
+  window.__zeroHour.m09AssetCount = environmentVersion === 'm09' ? m08.assets.length : 0;
+  window.__zeroHour.m09ModuleCount = environmentVersion === 'm09' ? m08.moduleCount : 0;
+  window.__zeroHour.m09TriangleCount = environmentVersion === 'm09' ? m08.triangleCount : 0;
+  window.__zeroHour.environmentMaterialCount = m08.materialCount;
+  window.__zeroHour.environmentAssets = m08.assets;
   window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
 
   const input = new InputController({ sensitivity: 0.0025 });
@@ -243,22 +268,50 @@ async function startGameClient() {
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],
     [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
   ];
-  const targetMaterial = new BABYLON.StandardMaterial('target-amber', scene);
-  targetMaterial.diffuseColor = new BABYLON.Color3(0.92, 0.53, 0.17);
-  targetMaterial.emissiveColor = new BABYLON.Color3(0.52, 0.19, 0.035);
-  targetMaterial.specularColor = BABYLON.Color3.Black();
-  const ringMaterial = new BABYLON.StandardMaterial('target-ring', scene);
-  ringMaterial.diffuseColor = new BABYLON.Color3(0.32, 0.63, 0.56);
-  ringMaterial.emissiveColor = new BABYLON.Color3(0.08, 0.25, 0.20);
-  ringMaterial.specularColor = BABYLON.Color3.Black();
+  const targetMaterial = new BABYLON.StandardMaterial('target-machined-disc', scene);
+  targetMaterial.diffuseColor = new BABYLON.Color3(0.82, 0.43, 0.12);
+  targetMaterial.emissiveColor = new BABYLON.Color3(0.12, 0.045, 0.008);
+  targetMaterial.specularColor = new BABYLON.Color3(0.22, 0.20, 0.16);
+  targetMaterial.specularPower = 28;
+  const ringMaterial = new BABYLON.StandardMaterial('target-machined-rim', scene);
+  ringMaterial.diffuseColor = new BABYLON.Color3(0.42, 0.58, 0.52);
+  ringMaterial.emissiveColor = new BABYLON.Color3(0.025, 0.07, 0.05);
+  ringMaterial.specularColor = new BABYLON.Color3(0.36, 0.40, 0.36);
+  ringMaterial.specularPower = 42;
+  if (environmentVersion === 'm08') {
+    targetMaterial.diffuseColor = new BABYLON.Color3(0.92, 0.53, 0.17);
+    targetMaterial.emissiveColor = new BABYLON.Color3(0.52, 0.19, 0.035);
+    targetMaterial.specularColor = BABYLON.Color3.Black();
+    ringMaterial.diffuseColor = new BABYLON.Color3(0.32, 0.63, 0.56);
+    ringMaterial.emissiveColor = new BABYLON.Color3(0.08, 0.25, 0.20);
+    ringMaterial.specularColor = BABYLON.Color3.Black();
+  }
   const targets = targetPositions.map((p, i) => {
-    const mesh = BABYLON.MeshBuilder.CreatePolyhedron('target-' + i, { type: 1, size: 0.42 }, scene);
-    mesh.position.set(p[0], p[1], p[2]);
-    mesh.material = targetMaterial;
+    let mesh;
+    let ring;
+    if (environmentVersion === 'm08') {
+      // Preserve the original M0.8 target and floor ring in baseline captures.
+      mesh = BABYLON.MeshBuilder.CreatePolyhedron('target-' + i, { type: 1, size: 0.42 }, scene);
+      mesh.position.set(p[0], p[1], p[2]);
+      mesh.material = targetMaterial;
+      ring = BABYLON.MeshBuilder.CreateTorus('target-ring-' + i, {
+        diameter: 0.92, thickness: 0.035, tessellation: 12
+      }, scene);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(p[0], 0.055, p[2]);
+    } else {
+      mesh = BABYLON.MeshBuilder.CreateCylinder('target-disc-' + i, {
+        height: 0.11, diameter: 0.72, tessellation: 24
+      }, scene);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.set(p[0], p[1], p[2]);
+      mesh.material = targetMaterial;
+      ring = BABYLON.MeshBuilder.CreateTorus('target-rim-' + i, {
+        diameter: 0.96, thickness: 0.052, tessellation: 20
+      }, scene);
+      ring.position.set(p[0], p[1], p[2] + 0.07);
+    }
     mesh.isPickable = false;
-    const ring = BABYLON.MeshBuilder.CreateTorus('target-ring-' + i, { diameter: 0.92, thickness: 0.035, tessellation: 12 }, scene);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(p[0], 0.055, p[2]);
     ring.material = ringMaterial;
     ring.isPickable = false;
     return { x: p[0], y: p[1], z: p[2], active: true, respawn: 0, phase: i * 0.9, mesh, ring };
@@ -313,7 +366,25 @@ async function startGameClient() {
     const outWidth = Math.max(1, Math.round(rect.width || innerWidth));
     const outHeight = Math.max(1, Math.round(rect.height || innerHeight));
     $('resolution-readout').textContent = 'OUT ' + outWidth + '×' + outHeight + ' / GPU ' + engine.getRenderWidth() + '×' + engine.getRenderHeight();
+    if (window.__zeroHour.captureContract) {
+      window.__zeroHour.captureContract.outputResolution = [outWidth, outHeight];
+      window.__zeroHour.captureContract.internalResolution = [engine.getRenderWidth(), engine.getRenderHeight()];
+    }
   }
+  const scaleSelect = $('render-scale');
+  if (scaleSelect) {
+    scaleSelect.value = String(renderScale);
+    scaleSelect.addEventListener('change', () => {
+      const next = Number.parseFloat(scaleSelect.value);
+      if (!allowedScales.includes(next)) return;
+      engine.setHardwareScalingLevel(next);
+      window.__zeroHour.renderScale = next;
+      window.__zeroHour.captureContract.renderScale = next;
+      try { localStorage.setItem('zero-hour-render-scale', String(next)); } catch { /* Optional preference. */ }
+      updateResolution();
+    });
+  }
+
   function occupied(x, z) {
     if (x < -12.9 || x > 12.9 || z < -12.9 || z > 12.9) return false;
     for (const b of obstacles) {
@@ -483,7 +554,11 @@ async function startGameClient() {
         target.ring.isVisible = true;
         targetCount();
       }
-      if (target.active) target.mesh.position.y = target.y + Math.sin(now * 0.0017 + target.phase) * 0.11;
+      if (target.active) {
+        const bob = captureMode ? 0 : Math.sin(now * 0.0017 + target.phase) * 0.11;
+        target.mesh.position.y = target.y + bob;
+        if (environmentVersion === 'm09') target.ring.position.y = target.y + bob;
+      }
     }
     if (now - state.lastShot > 260) $('charge-fill')?.style && ($('charge-fill').style.transform = 'scaleX(1)');
     if (now > state.toastUntil) toast.textContent = '';
@@ -498,7 +573,9 @@ async function startGameClient() {
       profile.frameTimeMsAverage = sceneInstrumentation.frameTimeCounter.lastSecAverage || 0;
       profile.renderTimeMsAverage = sceneInstrumentation.renderTimeCounter.lastSecAverage || 0;
     }
-    if (now - state.fpsStart >= 700) {
+    if (captureMode) {
+      $('fps-readout').textContent = 'FPS --';
+    } else if (now - state.fpsStart >= 700) {
       $('fps-readout').textContent = 'FPS ' + Math.round(state.frameCount * 1000 / (now - state.fpsStart));
       if (profile) {
         profile.frameIntervalMsP50 = percentile(state.frameSamples, 0.50);

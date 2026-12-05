@@ -148,6 +148,8 @@ def local_box(label, cx, cz, yaw, local, dims, mat, bevel=0.02):
 def floor():
     box("Continuous reinforced slab", (0, -0.18, 0), (26.45, 0.34, 26.45), "Concrete", 0.05)
     box("Graphite epoxy floor", (0, 0.012, 0), (25.95, 0.055, 25.95), "Floor", 0.012)
+
+    # Recessed perimeter drainage and painted boundaries.
     for side in (-1, 1):
         x = side * 11.55
         box("Recessed drain channel", (x, 0.025, 0), (0.34, 0.045, 24.8), "DarkMetal", 0.008)
@@ -156,28 +158,40 @@ def floor():
             for j in range(5):
                 box("Drain grate crossbar", (x, 0.055, z + (j - 2) * 0.13), (0.30, 0.025, 0.035), "Metal", 0.004)
         box("Outer range boundary stripe", (side * 10.72, 0.047, 0), (0.12, 0.018, 23.8), "Warning", 0.002)
-        box("Boundary dark reveal", (side * 10.84, 0.045, 0), (0.035, 0.018, 23.8), "DarkMetal", 0.002)
-        box("Maintenance walkway edge", (side * 8.95, 0.043, 0), (0.035, 0.014, 21.6), "Signal", 0.002)
+        box("Boundary dark reveal", (side * 10.86, 0.045, 0), (0.045, 0.018, 23.8), "DarkMetal", 0.002)
+
+        # Broad, flush maintenance-lane rails remain legible at gameplay distance.
+        box("Service lane recessed channel", (side * 5.9, 0.044, 0), (0.24, 0.018, 19.4), "DarkMetal", 0.003)
+        box("Service lane inner paint", (side * 5.9, 0.058, 0), (0.13, 0.018, 18.8), "Signal", 0.002)
+        box("Service lane outer paint", (side * 6.18, 0.052, 0), (0.075, 0.018, 18.8), "Warning", 0.002)
+        for z in (-8.5, -3.7, 1.1, 5.9):
+            box("Service lane amber index", (side * 5.9, 0.071, z), (0.16, 0.022, 0.72), "Warning", 0.002)
+
+    # Expansion joints deliberately vary in spacing instead of making a tile grid.
     for z in (-10.2, -3.8, 3.1, 9.7):
-        box("Sparse transverse expansion joint", (0, 0.043, z), (20.2, 0.018, 0.075), "DarkMetal", 0.003)
+        box("Transverse expansion joint", (0, 0.043, z), (20.2, 0.018, 0.075), "DarkMetal", 0.003)
     for z in (-11.2, 10.8):
         for i in range(9):
-            box("Loading bay hazard dash", (-8.0 + i * 2.0, 0.051, z), (0.92, 0.022, 0.12), "Warning", 0.003)
-    for x in (-9.0, 9.0):
-        for z in (-8.4, 8.4):
+            box("Loading bay hazard dash", (-8.0 + i * 2.0, 0.051, z), (0.92, 0.022, 0.16), "Warning", 0.003)
+
+    # Large flush access covers break up the foreground without a repeated grid.
+    for x in (-8.8, 8.8):
+        for z in (-8.2, 8.2):
             box("Floor hatch shadow", (x, 0.046, z), (1.55, 0.025, 1.18), "DarkMetal", 0.018)
             box("Floor hatch plate", (x, 0.064, z), (1.40, 0.032, 1.03), "Metal", 0.015)
             for dx in (-0.55, 0.55):
                 for dz in (-0.38, 0.38):
                     cylinder("Hatch fixing", (x + dx, 0.091, z + dz), 0.035, 0.018, "DarkMetal", segments=8)
-    # Paired service-lane borders and sparse operational markings give the open floor scale.
-    for side in (-1, 1):
-        box("Service lane dark groove", (side * 5.7, 0.044, 0), (0.20, 0.018, 19.4), "DarkMetal", 0.003)
-        box("Service lane painted edge", (side * 5.7, 0.058, 0), (0.09, 0.018, 18.8), "Signal", 0.002)
-        for z in (-8.5, -3.7, 1.1, 5.9):
-            box("Service lane amber marker", (side * 5.7, 0.071, z), (0.12, 0.022, 0.92), "Warning", 0.002)
+            box("Hatch centre recess", (x, 0.084, z), (0.48, 0.018, 0.16), "DarkMetal", 0.006)
+            box("Hatch lifting tab", (x, 0.101, z), (0.16, 0.025, 0.06), "Metal", 0.004)
+
+    # Short centre guide dashes and a wide painted staging bar.
     for z in (-9.0, -6.0, -3.0, 0.0, 3.0, 6.0):
         box("Range centre guide dash", (0, 0.052, z), (0.07, 0.018, 1.15), "Signal", 0.002)
+    for x in (-3.4, 3.4):
+        box("Front staging edge", (x, 0.052, 7.0), (0.10, 0.018, 2.5), "Warning", 0.002)
+    box("Front staging crossbar", (0, 0.052, 8.8), (7.0, 0.018, 0.10), "Signal", 0.002)
+
     for z in (-9.5, 8.5):
         box("Turnaround pad inset", (0, 0.048, z), (4.8, 0.018, 2.2), "DarkMetal", 0.025)
         box("Turnaround pad surface", (0, 0.061, z), (4.55, 0.020, 1.95), "Floor", 0.02)
@@ -202,6 +216,8 @@ def walls_columns():
                 box("Equipment status strip", (side * 12.315, 2.32, z + 0.25), (0.025, 0.10, 0.42), "Signal", 0.004)
                 for bolt_y in (1.70, 2.40):
                     cylinder("Equipment cabinet fastener", (side * 12.30, bolt_y, z + 0.25), 0.025, 0.025, "Metal", (0, 0, math.pi / 2), 8)
+
+        # Deep piers, footplates and long utility raceways.
         for z in (-10.6, -6.2, -1.6, 3.4, 8.2, 11.0):
             box("Deep structural pier", (side * 12.47, 2.2, z), (0.58, 4.55, 0.72), "DarkMetal", 0.045)
             box("Pier front flange", (side * 12.14, 2.2, z), (0.10, 3.55, 0.18), "Metal", 0.012)
@@ -209,15 +225,35 @@ def walls_columns():
         box("Wall base shadow plinth", (side * 12.55, 0.22, 0), (0.16, 0.34, 25.9), "DarkMetal", 0.018)
         box("High wall cable raceway", (side * 12.52, 4.02, 0), (0.20, 0.20, 24.8), "Metal", 0.018)
         box("Lower wall utility conduit", (side * 12.44, 0.62, 0), (0.12, 0.12, 23.4), "DarkMetal", 0.012)
+
+    # Rear bays gain shallow layered equipment fascia and louvers rather than dark empty panels.
     for side in (-1, 1):
-        box("Rear concrete wing", (side * 8.55, 2.22, -12.84), (8.65, 4.44, 0.38), "Concrete", 0.045)
-        box("Rear recessed cladding field", (side * 8.50, 2.35, -12.585), (7.75, 2.95, 0.075), "PaintedMetal", 0.025)
-        box("Rear cladding reveal", (side * 8.5, 2.35, -12.535), (7.35, 2.65, 0.045), "DarkMetal", 0.01)
+        bay_x = side * 8.50
+        box("Rear concrete wing", (bay_x, 2.22, -12.84), (8.65, 4.44, 0.38), "Concrete", 0.045)
+        box("Rear recessed cladding field", (bay_x, 2.35, -12.585), (7.75, 2.95, 0.075), "PaintedMetal", 0.025)
+        box("Rear cladding reveal", (bay_x, 2.35, -12.535), (7.35, 2.65, 0.045), "DarkMetal", 0.01)
+
+        # A segmented equipment fascia sits in front of the inset field.
+        box("Rear equipment backing", (bay_x, 2.30, -12.475), (6.55, 2.22, 0.055), "Metal", 0.018)
+        for dx in (-2.10, 0.0, 2.10):
+            box("Rear equipment vertical divider", (bay_x + dx, 2.30, -12.425), (0.075, 2.08, 0.055), "DarkMetal", 0.008)
+            box("Rear equipment panel inset", (bay_x + dx, 2.30, -12.420), (1.74, 1.72, 0.035), "PaintedMetal", 0.012)
+            box("Rear equipment lower trim", (bay_x + dx, 1.34, -12.390), (1.68, 0.075, 0.045), "DarkMetal", 0.006)
+        # Vent grille with distinct horizontal blades on each rear wing.
+        box("Rear ventilation recess", (bay_x, 3.15, -12.395), (3.45, 0.60, 0.10), "DarkMetal", 0.012)
+        for j in range(6):
+            box("Rear vent louver", (bay_x, 2.91 + j * 0.095, -12.325), (3.24, 0.035, 0.045), "Metal", 0.004)
+        box("Rear status panel", (bay_x - side * 2.48, 1.85, -12.365), (0.46, 0.34, 0.05), "Signal", 0.006)
+        box("Rear caution label plate", (bay_x + side * 2.48, 1.85, -12.365), (0.46, 0.34, 0.05), "Warning", 0.006)
+        for dx in (-2.85, 2.85):
+            box("Rear fascia vertical rail", (bay_x + dx, 2.28, -12.36), (0.11, 2.42, 0.09), "DarkMetal", 0.01)
+
     box("Shutter header cast lintel", (0, 4.02, -12.79), (7.1, 0.80, 0.46), "Concrete", 0.04)
     box("Shutter header inset", (0, 4.0, -12.535), (5.75, 0.38, 0.08), "DarkMetal", 0.016)
     for side in (-1, 1):
         box("Shutter portal vertical column", (side * 2.75, 2.13, -12.48), (0.46, 4.25, 0.52), "DarkMetal", 0.04)
         box("Portal column face plate", (side * 2.50, 2.15, -12.18), (0.08, 3.5, 0.13), "Metal", 0.012)
+
     for side in (-1, 1):
         box("Front entrance concrete return", (side * 8.3, 2.2, 12.84), (9.0, 4.4, 0.38), "Concrete", 0.045)
         box("Front entrance return cladding", (side * 8.25, 2.25, 12.585), (8.0, 2.8, 0.08), "PaintedMetal", 0.024)
@@ -236,25 +272,40 @@ def walls_columns():
 
 def ceiling_services():
     box("Continuous roof soffit", (0, 4.55, 0), (26.2, 0.28, 26.2), "Concrete", 0.035)
+
+    # Four primary girders define the building span; thin service rails break up the soffit.
     for z in (-10.2, -3.6, 3.6, 10.2):
-        box("Primary transverse roof girder", (0, 4.28, z), (25.8, 0.36, 0.42), "DarkMetal", 0.035)
+        box("Primary transverse roof girder", (0, 4.28, z), (25.8, 0.32, 0.38), "DarkMetal", 0.035)
         for side in (-1, 1):
-            box("Girder web flange", (side * 0.24, 4.28, z), (0.055, 0.30, 0.38), "Metal", 0.008)
+            box("Girder web flange", (side * 0.24, 4.28, z), (0.045, 0.27, 0.34), "Metal", 0.008)
     for x in (-9.8, -4.8, 4.8, 9.8):
         thickness = 0.24 if abs(x) > 8 else 0.16
         box("Longitudinal roof rail", (x, 4.32, 0), (thickness, 0.20, 25.5), "DarkMetal", 0.02)
+
+    # Three long access-panel bands add roof depth without returning to a checkerboard.
+    for x in (-3.8, 0.0, 3.8):
+        box("Ceiling service panel shadow", (x, 4.385, 0), (2.4, 0.06, 21.8), "DarkMetal", 0.018)
+        box("Ceiling service panel face", (x, 4.345, 0), (2.18, 0.045, 21.4), "Metal", 0.018)
+        for z in (-8.8, -4.4, 0.0, 4.4, 8.8):
+            box("Ceiling access panel seam", (x, 4.315, z), (2.08, 0.018, 0.035), "DarkMetal", 0.003)
+        for z in (-7.8, -2.6, 2.6, 7.8):
+            box("Ceiling panel fixing rail", (x, 4.305, z), (2.12, 0.022, 0.045), "DarkMetal", 0.004)
+
     box("Main HVAC supply trunk", (-3.1, 3.94, 0), (0.72, 0.48, 18.6), "Metal", 0.04)
     box("HVAC lower shadow seam", (-3.1, 3.68, 0), (0.62, 0.045, 18.0), "DarkMetal", 0.006)
     for z in (-8.0, -1.5, 5.0, 9.0):
         box("HVAC expansion collar", (-3.1, 3.94, z), (0.80, 0.54, 0.13), "DarkMetal", 0.01)
+
     for side in (-1, 1):
         cylinder("Overhead extraction pipe", (side * 7.8, 4.02, 0), 0.18, 22.0, "DarkMetal", segments=12)
         cylinder("Pipe green ID band", (side * 7.8, 4.02, -6.4), 0.205, 0.10, "Signal", segments=12)
         cylinder("Pipe amber ID band", (side * 7.8, 4.02, 6.4), 0.205, 0.10, "Warning", segments=12)
-        box("Cable tray spine", (side * 10.3, 4.08, 0), (0.24, 0.18, 23.5), "Metal", 0.012)
+        box("Cable tray spine", (side * 10.3, 4.08, 0), (0.20, 0.15, 23.5), "Metal", 0.01)
         for z in (-9, -4, 1, 6, 10):
-            box("Cable tray rung", (side * 10.3, 4.0, z), (0.34, 0.065, 0.08), "DarkMetal", 0.005)
-    for x in (-6.8, 6.8):
+            box("Cable tray rung", (side * 10.3, 4.0, z), (0.28, 0.05, 0.07), "DarkMetal", 0.004)
+
+    # Broad diffusers and deep housings provide visible overhead structure.
+    for x in (-5.8, 5.8):
         for z in (-7.0, 6.5):
             box("Recessed luminaire housing", (x * 0.85, 4.15, z), (3.8, 0.12, 0.78), "DarkMetal", 0.025)
             box("Diffuser luminous panel", (x * 0.85, 4.073, z), (3.45, 0.035, 0.60), "Signal", 0.012)

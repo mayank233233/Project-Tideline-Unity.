@@ -79,7 +79,13 @@ def _append_box(material, location, dimensions, bevel, yaw):
     c, s = math.cos(yaw), math.sin(yaw)
     for vert in verts:
         x, y, z = vert.co.x * dx, vert.co.y * dy, vert.co.z * dz
-        vert.co = (cx + x * c + z * s, cy + y, cz - x * s + z * c)
+        game_x = cx + x * c + z * s
+        game_y = cy + y
+        game_z = cz - x * s + z * c
+        # Game coordinates are Y-up. Blender is Z-up; map game (x,y,z)
+        # to Blender (x,-z,y), so glTF's Z-up -> Y-up conversion restores
+        # the exact original game-space coordinates.
+        vert.co = (game_x, -game_z, game_y)
     for face in faces:
         face.material_index = 0
     if bevel > 0.002:
@@ -93,8 +99,11 @@ def cylinder(name, loc, radius, depth, mat="DarkMetal", rotation=(0.0, 0.0, 0.0)
         bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=depth
     )
     rot = Euler(rotation, "XYZ").to_matrix()
-    for vert in result["verts"]:
-        vert.co = rot @ vert.co + Vector(loc)
+    for vert in result.get("verts", []):
+        game_point = rot @ vert.co + Vector(loc)
+        # Keep cylinder rotations expressed in game space, then convert their
+        # completed vertices into Blender's native Z-up coordinate system.
+        vert.co = (game_point.x, -game_point.z, game_point.y)
     faces = _faces_for_vertices(bm, result.get("verts", []))
     if not faces:
         raise RuntimeError("BMesh cylinder creation produced no recoverable faces.")

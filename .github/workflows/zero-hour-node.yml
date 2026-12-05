@@ -38,8 +38,10 @@ jobs:
       - name: Install Blender for source-project validation
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
+      - name: Verify Blender Python glTF-export dependency
+        run: blender --background --factory-startup --python-expr "import sys, numpy; print('BLENDER_PYTHON', sys.version); print('NUMPY_VERSION', numpy.__version__)"
       - name: Independently test M0.8 BMesh primitive construction
         working-directory: zero-hour
         run: blender --background --factory-startup --python-exit-code 1 --python scripts/test-m08-blender-primitives.py

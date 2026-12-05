@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 2,
+  "profileType": "m0.8-static-glTF-runtime-comparison",
+  "textureEstimate": "RGBA8 base-level estimate; runtime browser profiling separately adds an estimated mip-chain. Actual driver allocation may differ.",
+  "baselineM07": {
+    "meshRecords": 43,
+    "meshInstances": 49,
+    "primitiveDrawCalls": 89,
+    "triangleCount": 128266,
+    "materialDefinitions": 26,
+    "referencedImages": 22,
+    "rgba8TextureBytesEstimate": 13680640,
+    "geometryBufferBytes": 4865032,
+    "textureCount": 22,
+    "assets": [
+      {
+        "file": "assets/training-bay.gltf",
+        "meshRecords": 8,
+        "meshInstances": 8,
+        "nodeCount": 8,
+        "primitiveDrawCalls": 8,
+        "triangleCount": 6612,
+        "materialDefinitions": 8,
+        "referencedImages": 0,
+        "rgba8TextureBytesEstimate": 0,
+        "geometryBufferBytes": 493560,
+        "images": []
+      },
+      {
+        "file": "assets/training-bay-props.gltf",
+        "meshRecords": 5,
+        "meshInstances": 11,
+        "nodeCount": 11,
+        "primitiveDrawCalls": 49,
+        "triangleCount": 13524,
+        "materialDefinitions": 5,
+        "referencedImages": 3,
+        "rgba8TextureBytesEstimate": 49152,
+        "geometryBufferBytes": 883584,
+        "images": [
+          {
+            "name": "Industrial base color",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          },
+          {
+            "name": "Metallic roughness",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          },
+          {
+            "name": "Fine tangent normal",
+            "width": 64,
+            "height": 64,
+            "format": "png",
+            "rgba8Bytes": 16384
+          }
+        ]
+      },
+      {
+        "file": "assets/m06/portable_generator/portable_generator.gltf",
+        "meshRecords": 4,
+        "meshInstances": 4,
+        "nodeCount": 4,
+        "primitiveDrawCalls": 5,
+        "triangleCount": 26419,
+        "materialDefinitions": 2,
+        "referencedImages": 2,
+        "rgba8TextureBytesEstimate": 2097152,
+        "geometryBufferBytes": 939572,
+        "images": [
+          {
+            "name": "portable_generator_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          },
+          {
+            "name": "portable_generator_diff-portable_generator_alpha",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m06/power_box_01/power_box_01.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 2,
+        "triangleCount": 21272,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 782096,
+        "images": [
+          {
+            "name": "power_box_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/concrete_road_barrier_02/concrete_road_barrier_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 23822,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 542900,
+        "images": [
+          {
+            "name": "concrete_road_barrier_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/utility_box_02/utility_box_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 6268,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 199784,
+        "images": [
+          {
+            "name": "utility_box_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/fire_alarm/fire_alarm.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 2,
+        "triangleCount": 2705,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 112072,
+        "images": [
+          {
+            "name": "fire_alarm_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/security_light/security_light.gltf",
+        "meshRecords": 2,
+        "meshInstances": 2,
+        "nodeCount": 2,
+        "primitiveDrawCalls": 3,
+        "triangleCount": 4668,
+        "materialDefinitions": 3,
+        "referencedImages": 2,
+        "rgba8TextureBytesEstimate": 2097152,
+        "geometryBufferBytes": 141352,
+        "images": [
+          {
+            "name": "security_light_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          },
+          {
+            "name": "security_light_diff-security_light_alpha",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/steel_frame_shelves_01/steel_frame_shelves_01.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 4348,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 142312,
+        "images": [
+          {
+            "name": "steel_frame_shelves_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/steel_frame_shelves_02/steel_frame_shelves_02.gltf",
+        "meshRecords": 1,
+        "meshInstances": 1,
+        "nodeCount": 1,
+        "primitiveDrawCalls": 1,
+        "triangleCount": 4348,
+        "materialDefinitions": 1,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 142344,
+        "images": [
+          {
+            "name": "steel_frame_shelves_02_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      },
+      {
+        "file": "assets/m07/modular_airduct_circular_01/modular_airduct_circular_01.gltf",
+        "meshRecords": 16,
+        "meshInstances": 16,
+        "nodeCount": 16,
+        "primitiveDrawCalls": 16,
+        "triangleCount": 14280,
+        "materialDefinitions": 2,
+        "referencedImages": 1,
+        "rgba8TextureBytesEstimate": 1048576,
+        "geometryBufferBytes": 485456,
+        "images": [
+          {
+            "name": "modular_airduct_circular_01_diff",
+            "width": 512,
+            "height": 512,
+            "format": "jpeg",
+            "rgba8Bytes": 1048576
+          }
+        ]
+      }
+    ],
+    "surfaceMaps": [
+      {
+        "file": "assets/textures/concrete-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/floor-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/painted-metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/rubber-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/warning-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/signal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/dark-metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      }
+    ]
+  },
+  "runtimeM08": {
+    "meshRecords": 7,
+    "meshInstances": 7,
+    "primitiveDrawCalls": 7,
+    "triangleCount": 35448,
+    "materialDefinitions": 7,
+    "referencedImages": 8,
+    "rgba8TextureBytesEstimate": 2097152,
+    "geometryBufferBytes": 2082000,
+    "textureCount": 8,
+    "assets": [
+      {
+        "file": "assets/m08/industrial_training_bay.gltf",
+        "meshRecords": 7,
+        "meshInstances": 7,
+        "nodeCount": 7,
+        "primitiveDrawCalls": 7,
+        "triangleCount": 35448,
+        "materialDefinitions": 7,
+        "referencedImages": 0,
+        "rgba8TextureBytesEstimate": 0,
+        "geometryBufferBytes": 2082000,
+        "images": []
+      }
+    ],
+    "surfaceMaps": [
+      {
+        "file": "assets/textures/concrete-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/floor-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/painted-metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/rubber-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/warning-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/signal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      },
+      {
+        "file": "assets/textures/dark-metal-albedo.svg",
+        "width": 256,
+        "height": 256,
+        "format": "svg",
+        "rgba8BytesEstimate": 262144
+      }
+    ]
+  },
+  "improvement": {
+    "triangleReductionPercent": 72.36,
+    "meshInstanceReductionPercent": 85.71,
+    "primitiveSubmissionReductionPercent": 92.13,
+    "materialDefinitionReductionPercent": 73.08,
+    "rgba8TextureEstimateReductionPercent": 84.67
+  }
+}

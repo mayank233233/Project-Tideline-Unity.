@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M0.8",
+  "assetOrigin": "Original project-authored Blender geometry",
+  "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+  "assets": [
+    {
+      "name": "Industrial Training Bay",
+      "gltfFile": "industrial_training_bay.gltf",
+      "blendSource": "industrial_training_bay.blend",
+      "moduleGroups": [
+        "13x13 modular floor cassettes, expansion joints and recessed fixings",
+        "concrete wall bays with inset cladding, service rails and panel joints",
+        "structural steel columns, foot shoes, cap plates and rear portal supports",
+        "framed ceiling panels, acoustic insets, I-beams and linear luminaires",
+        "rear roller shutter, guides, barrel, threshold and side personnel door",
+        "rectangular HVAC trunk, three branches, collars, hangers and cable buses",
+        "11 collision-aligned armoured cover modules with ribs, plates and warning strips"
+      ],
+      "moduleCount": 7,
+      "meshCount": 7,
+      "primitiveDrawCalls": 7,
+      "triangleCount": 35448,
+      "materialNames": [
+        "Concrete",
+        "Floor",
+        "Metal",
+        "PaintedMetal",
+        "Warning",
+        "Signal",
+        "DarkMetal"
+      ],
+      "referencedImages": 0,
+      "license": "Original project-authored geometry; no third-party models or image assets"
+    }
+  ]
+}

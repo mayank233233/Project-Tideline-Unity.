@@ -1,6 +1,8 @@
-# ZERO HOUR — Babylon.js browser build (M0.3)
+# ZERO HOUR — Competitive multiplayer FPS (project status)
 
-ZERO HOUR is a small local browser practice prototype. M0.3 replaces the hand-written raw-WebGL renderer with Babylon.js and imports an original, material-separated glTF 2.0 industrial training-bay environment.
+ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build is an early single-player renderer/environment prototype; it does **not** yet implement multiplayer, competitive matches, production maps, or the final visual standard. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md) and [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md).
+
+M0.3–M0.9 are historical renderer and environment-prototype milestones. They do not constitute acceptance of the final game.
 
 ## Requirements
 
@@ -80,9 +82,9 @@ The CI workflow installs the pinned npm packages, runs Node tests and opens the 
 
 A passing SwiftShader check is not a GMA 3100 test. Windows 8.1 browser compatibility, the installed Intel driver, actual target-PC frame rate, visual quality on the physical monitor and memory use remain unverified. Do not interpret the in-game FPS counter or CI result as a target-PC performance guarantee.
 
-## Scope
+## Current implementation boundary
 
-This remains a local practice prototype, not a complete multiplayer FPS. The targets and Arc Pulse are fictional arcade elements. The old `materials.js` and `geometry.js` modules remain only for their isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
+The checked-in browser runtime is still a local, single-player environment prototype. It has no authoritative game server, multiplayer sessions, matchmaking, team/round/objective state, competitive map, or production-ready character/network replication. These are future implementation requirements, not existing features. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
 
 
 ## M0.7 — Environment art overhaul (focused service-bay section)

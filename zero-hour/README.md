@@ -1,6 +1,6 @@
 # ZERO HOUR — Competitive multiplayer FPS (project status)
 
-ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build is an early single-player renderer/environment prototype; it does **not** yet implement multiplayer, competitive matches, production maps, or the final visual standard. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md) and [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md).
+ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build contains an early authoritative multiplayer session service and a separate network-test page alongside the Babylon.js WebGL 1 environment renderer. It is **not** yet a complete competitive shooter: the 3D renderer is not network-integrated, and matchmaking, teams, rounds, objectives, production maps, and the final visual standard are not implemented. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md) and [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md).
 
 M0.3–M0.9 are historical renderer and environment-prototype milestones. They do not constitute acceptance of the final game.
 
@@ -84,7 +84,7 @@ A passing SwiftShader check is not a GMA 3100 test. Windows 8.1 browser compatib
 
 ## Current implementation boundary
 
-The checked-in browser runtime is still a local, single-player environment prototype. It has no authoritative game server, multiplayer sessions, matchmaking, team/round/objective state, competitive map, or production-ready character/network replication. These are future implementation requirements, not existing features. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
+The browser runtime has an authoritative WebSocket session service and a separate two-client network-test page. The Babylon.js practice scene is still a local environment and is not integrated with replicated player entities. Matchmaking, teams, rounds, objectives, production maps, and production-ready character/network replication remain unimplemented. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
 
 
 ## M0.7 — Environment art overhaul (focused service-bay section)
@@ -151,3 +151,11 @@ The Node server exposes `/ws` using pinned `ws` 8.18.3. Clients can create a pri
 Open `/multiplayer-test.html` in two independent browser tabs. Create a session in one tab, enter its code in the other, and use WASD in either tab. This is a network demonstration, not the final gameplay map. The Babylon.js range renderer is not yet wired to network player entities.
 
 Automated tests cover two-client session creation/join, server-side movement integration, rejection of client position mutation, and disconnect cleanup. M1.0 acceptance remains pending CI and real-browser inspection. Public matchmaking, ranked queues, teams, rounds, objectives, combat state, and anti-cheat are not implemented.
+
+## M1.0 — Authoritative multiplayer session prototype
+
+The Node server exposes `/ws` using the pinned `ws` 8.18.3 dependency. Clients can create a private six-character session or join an existing session. The server owns player IDs, positions, yaw, movement integration, session membership and sequenced 20 Hz snapshots. Clients send movement intent rather than positions. The server normalizes diagonal input to prevent a speed advantage, accepts full-turn yaw values, expires stale movement input after 250 ms, limits sessions to four players, bounds message size and per-connection message rate, and removes disconnected players.
+
+Open `/multiplayer-test.html` in two independent browser tabs. Create a session in one tab, enter its code in the other, and use WASD in either tab. This is a network demonstration, not the final gameplay map. The Babylon.js range renderer is not yet wired to network player entities.
+
+Automated tests cover two-client session creation/join, server-side movement integration, normalized diagonal speed, full-turn yaw, stale-input expiry, rejection of client position mutation, health status and disconnect cleanup. CI success does not establish performance on the E5200/GMA 3100. Public matchmaking, ranked queues, teams, rounds, objectives, combat state and anti-cheat are not implemented.

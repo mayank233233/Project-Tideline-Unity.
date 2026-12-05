@@ -47,7 +47,7 @@ const server = http.createServer((req, res) => {
 
   if (urlPath === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, project: 'ZERO HOUR', mode: 'local-practice-prototype', renderer: 'Babylon.js WebGL 1' }));
+    return res.end(JSON.stringify({ ok: true, project: 'ZERO HOUR', mode: 'authoritative-multiplayer-test', renderer: 'Babylon.js WebGL 1' }));
   }
 
   if (urlPath === '/') urlPath = '/index.html';

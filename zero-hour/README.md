@@ -143,3 +143,11 @@ CI captures M0.8 and M0.9 in the same browser run at 1440×900 output, device sc
 - Matched-condition before/after screenshots: reviewed from CI run [47544323614](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/47544323614); genuine visual improvement over M0.8 accepted, with remaining low-poly/plain-floor limitations documented in `docs/M0.9_ACCEPTANCE.md`.
 - Static M0.9 environment profile: 22,896 triangles, 8 mesh batches, 8 materials, one 1024×512 atlas.
 - E5200/Intel GMA 3100 FPS, frame pacing, memory and driver compatibility: unverified; CI uses SwiftShader and is not hardware performance acceptance.
+
+## M1.0 — Authoritative session prototype (implementation in progress)
+
+The Node server exposes `/ws` using pinned `ws` 8.18.3. Clients can create a private six-character session or join an existing session. The server owns player IDs, positions, yaw, movement integration, session membership, and sequenced 20 Hz snapshots. Clients send bounded movement intent only; client-supplied positions and unknown message types are rejected. Sessions support up to four players, message-size limits, basic per-connection rate limiting, and disconnect cleanup.
+
+Open `/multiplayer-test.html` in two independent browser tabs. Create a session in one tab, enter its code in the other, and use WASD in either tab. This is a network demonstration, not the final gameplay map. The Babylon.js range renderer is not yet wired to network player entities.
+
+Automated tests cover two-client session creation/join, server-side movement integration, rejection of client position mutation, and disconnect cleanup. M1.0 acceptance remains pending CI and real-browser inspection. Public matchmaking, ranked queues, teams, rounds, objectives, combat state, and anti-cheat are not implemented.

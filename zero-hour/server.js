@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { attachMultiplayer } from './multiplayer.js';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,12 +76,15 @@ const server = http.createServer((req, res) => {
   }).pipe(res);
 });
 
+const multiplayer = attachMultiplayer(server);
+
 server.listen(PORT, HOST, () => {
   console.log('ZERO HOUR local build: http://' + HOST + ':' + PORT);
-  console.log('Babylon.js WebGL 1 renderer; practice prototype only, no multiplayer.');
+  console.log('Babylon.js WebGL 1 renderer; authoritative multiplayer test sessions enabled.');
 });
 
 function shutdown() {
+  multiplayer.close();
   server.close(() => process.exit(0));
 }
 process.on('SIGINT', shutdown);

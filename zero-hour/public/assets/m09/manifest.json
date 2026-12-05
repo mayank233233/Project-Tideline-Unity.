@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M0.9",
+  "assetOrigin": "Original project-authored Blender geometry",
+  "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+  "assets": [
+    {
+      "name": "Industrial Training Bay",
+      "gltfFile": "industrial_training_bay.gltf",
+      "blendSource": "industrial_training_bay.blend",
+      "moduleGroups": [
+        "continuous epoxy floor, recessed drains, inspection hatches and sparse range markings",
+        "unequal concrete service bays, deep wall recesses, equipment niches and structural pilasters",
+        "deep structural wall piers, portal columns, flanges and layered access frames",
+        "continuous roof soffit, primary girders, extraction pipes, cable trays and recessed luminaires",
+        "deep shutter portal, industrial slats, rear emergency hatch and personnel access",
+        "large HVAC supply trunk, circular extraction pipes, expansion collars and cable trays",
+        "11 collision-aligned tapered shields, upright barriers, equipment crates and low blast blocks"
+      ],
+      "moduleCount": 7,
+      "meshCount": 8,
+      "primitiveDrawCalls": 8,
+      "triangleCount": 19424,
+      "materialNames": [
+        "Concrete",
+        "Floor",
+        "Metal",
+        "PaintedMetal",
+        "Rubber",
+        "Warning",
+        "Signal",
+        "DarkMetal"
+      ],
+      "referencedImages": 0,
+      "textureAtlas": "textures/industrial_atlas.svg",
+      "textureAtlasDimensions": [
+        1024,
+        512
+      ],
+      "license": "Original project-authored geometry; no third-party models or image assets"
+    }
+  ]
+}

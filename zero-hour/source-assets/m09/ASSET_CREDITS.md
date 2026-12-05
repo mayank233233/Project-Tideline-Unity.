@@ -9,6 +9,6 @@ The single project-authored 1024x512 SVG atlas is shared by all eight runtime ma
 ## Runtime profile
 - Material batches / meshes: 8
 - Primitive submissions: 8
-- Triangles: 19208
+- Triangles: 22896
 - External image files in glTF: 0
 - Authored module groups: 7

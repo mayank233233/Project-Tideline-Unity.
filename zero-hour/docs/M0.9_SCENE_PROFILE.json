@@ -412,11 +412,11 @@
     "meshRecords": 8,
     "meshInstances": 8,
     "primitiveDrawCalls": 8,
-    "triangleCount": 19208,
+    "triangleCount": 22896,
     "materialDefinitions": 8,
     "referencedImages": 1,
     "rgba8TextureBytesEstimate": 2097152,
-    "geometryBufferBytes": 1125936,
+    "geometryBufferBytes": 1341600,
     "textureCount": 1,
     "assets": [
       {
@@ -425,11 +425,11 @@
         "meshInstances": 8,
         "nodeCount": 8,
         "primitiveDrawCalls": 8,
-        "triangleCount": 19208,
+        "triangleCount": 22896,
         "materialDefinitions": 8,
         "referencedImages": 0,
         "rgba8TextureBytesEstimate": 0,
-        "geometryBufferBytes": 1125936,
+        "geometryBufferBytes": 1341600,
         "images": []
       }
     ],
@@ -448,7 +448,7 @@
     ]
   },
   "m09VsM08": {
-    "triangleChange": -16240,
+    "triangleChange": -12552,
     "meshInstanceChange": 1,
     "primitiveSubmissionChange": 1,
     "materialDefinitionChange": 1,

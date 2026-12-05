@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
-const PROFILE_PATH = path.join(ROOT, 'docs', 'M0.7_SCENE_PROFILE.json');
+const PROFILE_PATH = path.join(ROOT, 'docs', 'M0.8_SCENE_PROFILE.json');
 const BASE_GLTFS = [
   'assets/training-bay.gltf',
   'assets/training-bay-props.gltf'
@@ -158,6 +158,8 @@ export function buildProfile() {
   const m06Records = m06Manifest.assets.map(asset => inspectGltf('assets/m06/' + asset.gltfFile));
   const m07Manifest = JSON.parse(readFileSync(path.join(PUBLIC, 'assets/m07/manifest.json'), 'utf8'));
   const m07Records = m07Manifest.assets.map(asset => inspectGltf('assets/m07/' + asset.gltfFile));
+  const m08Manifest = JSON.parse(readFileSync(path.join(PUBLIC, 'assets/m08/manifest.json'), 'utf8'));
+  const m08Records = m08Manifest.assets.map(asset => inspectGltf('assets/m08/' + asset.gltfFile));
 
   const surfaceMapNames = [
     'concrete-albedo.svg','floor-albedo.svg','metal-albedo.svg','painted-metal-albedo.svg',
@@ -169,7 +171,6 @@ export function buildProfile() {
     return { file: relative, ...dimensions, rgba8BytesEstimate: dimensions.width * dimensions.height * 4 };
   });
   const mapBytes = sum(surfaceMaps, 'rgba8BytesEstimate');
-
   const aggregate = records => ({
     meshRecords: sum(records, 'meshRecords'),
     meshInstances: sum(records, 'meshInstances'),
@@ -177,26 +178,40 @@ export function buildProfile() {
     triangleCount: sum(records, 'triangleCount'),
     materialDefinitions: sum(records, 'materialDefinitions'),
     referencedImages: sum(records, 'referencedImages'),
-    rgba8TextureBytesEstimate: sum(records, 'rgba8TextureBytesEstimate')
+    rgba8TextureBytesEstimate: sum(records, 'rgba8TextureBytesEstimate'),
+    geometryBufferBytes: sum(records, 'geometryBufferBytes')
   });
 
-  const baselineRecords = [...baseRecords, ...m06Records];
-  const baseline = aggregate(baselineRecords);
-  baseline.rgba8TextureBytesEstimate += mapBytes;
-  const m07 = aggregate(m07Records);
-  const combined = aggregate([...baselineRecords, ...m07Records]);
-  combined.rgba8TextureBytesEstimate += mapBytes;
+  // Exact M0.7 baseline: legacy environment, detailed prop pack, M0.6 heroes and seven M0.7 assets.
+  const baselineRecords = [...baseRecords, ...m06Records, ...m07Records];
+  const baselineM07 = aggregate(baselineRecords);
+  baselineM07.rgba8TextureBytesEstimate += mapBytes;
+  baselineM07.referencedImages += surfaceMaps.length;
+  baselineM07.textureCount = baselineM07.referencedImages;
+  baselineM07.assets = baselineRecords;
+  baselineM07.surfaceMaps = surfaceMaps;
 
+  // M0.8 runtime: one original Blender-authored glTF scene and the same eight shared surface maps.
+  const runtimeM08 = aggregate(m08Records);
+  runtimeM08.rgba8TextureBytesEstimate += mapBytes;
+  runtimeM08.referencedImages += surfaceMaps.length;
+  runtimeM08.textureCount = runtimeM08.referencedImages;
+  runtimeM08.assets = m08Records;
+  runtimeM08.surfaceMaps = surfaceMaps;
+
+  const reduction = (before, after) => before > 0 ? Number(((before - after) / before * 100).toFixed(2)) : 0;
   return {
-    schemaVersion: 1,
-    profileType: 'static-glTF-asset-profile',
-    textureEstimate: 'RGBA8 base-level allocation; driver padding, mipmaps and material duplication are not included',
-    baselineM06: { ...baseline, assets: baselineRecords, surfaceMaps },
-    addedM07: { ...m07, assets: m07Records },
-    combined: {
-      ...combined,
-      assets: [...baselineRecords, ...m07Records],
-      sceneMaterialsAreRuntimeDeduplicated: false
+    schemaVersion: 2,
+    profileType: 'm0.8-static-glTF-runtime-comparison',
+    textureEstimate: 'RGBA8 base-level estimate; runtime browser profiling separately adds an estimated mip-chain. Actual driver allocation may differ.',
+    baselineM07,
+    runtimeM08,
+    improvement: {
+      triangleReductionPercent: reduction(baselineM07.triangleCount, runtimeM08.triangleCount),
+      meshInstanceReductionPercent: reduction(baselineM07.meshInstances, runtimeM08.meshInstances),
+      primitiveSubmissionReductionPercent: reduction(baselineM07.primitiveDrawCalls, runtimeM08.primitiveDrawCalls),
+      materialDefinitionReductionPercent: reduction(baselineM07.materialDefinitions, runtimeM08.materialDefinitions),
+      rgba8TextureEstimateReductionPercent: reduction(baselineM07.rgba8TextureBytesEstimate, runtimeM08.rgba8TextureBytesEstimate)
     }
   };
 }
@@ -209,7 +224,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     writeFileSync(PROFILE_PATH, output);
   }
   process.stdout.write(output);
-  if (profile.addedM07.triangleCount > 65000) {
-    throw new Error('M0.7 runtime triangle budget exceeded: ' + profile.addedM07.triangleCount);
+  if (profile.runtimeM08.triangleCount > 40000) {
+    throw new Error('M0.8 runtime triangle budget exceeded: ' + profile.runtimeM08.triangleCount);
+  }
+  if (profile.runtimeM08.primitiveDrawCalls > 8) {
+    throw new Error('M0.8 material-batched primitive budget exceeded: ' + profile.runtimeM08.primitiveDrawCalls);
   }
 }

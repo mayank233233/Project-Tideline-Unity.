@@ -299,16 +299,15 @@ def build_route_network(layout):
             elif route == "drain":
                 drain_gap = edge.get("drainRailGap")
                 rail_base_y = min(segment_start[1], segment_end[1])
-                add_rail_along("Flood drain retaining curb" + segment_suffix, points_start, points_end,
-                               width / 2, rail_base_y, 2.2, "Concrete")
-                if drain_gap and drain_gap["side"] == "right":
-                    add_rail_along_with_gap("Flood drain retaining curb right" + segment_suffix,
-                                            points_start, points_end, -width / 2, rail_base_y,
-                                            2.2, "Concrete", drain_gap["startFraction"],
-                                            drain_gap["endFraction"])
-                else:
-                    add_rail_along("Flood drain retaining curb" + segment_suffix, points_start, points_end,
-                                   -width / 2, rail_base_y, 2.2, "Concrete")
+                for side, offset in (("left", width / 2), ("right", -width / 2)):
+                    rail_name = "Flood drain retaining curb" + segment_suffix
+                    if drain_gap and drain_gap["side"] == side:
+                        add_rail_along_with_gap(rail_name + " " + side, points_start, points_end,
+                                                offset, rail_base_y, 2.2, "Concrete",
+                                                drain_gap["startFraction"], drain_gap["endFraction"])
+                    else:
+                        add_rail_along(rail_name, points_start, points_end,
+                                       offset, rail_base_y, 2.2, "Concrete")
 
 
 def build_node_plazas(layout):

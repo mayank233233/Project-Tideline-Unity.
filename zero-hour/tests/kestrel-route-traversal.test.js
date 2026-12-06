@@ -123,6 +123,14 @@ test('diagnostic: audit every authored Kestrel route polyline with the shared mo
 test('authored waypoints clear switch-court supports and provide an open attacker spawn exit', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const spawnDrain = layout.edges.find(item =>
+    item.from === 'attacker_spawn' && item.to === 'south_approach');
+  assert.deepEqual(spawnDrain?.drainRailGap, {
+    side: 'right',
+    startFraction: 0.34,
+    endFraction: 0.43
+  }, 'the spawn-side drain curb must retain its authored crossing opening');
+
   const expectedWaypointCounts = new Map([
     ['attacker_spawn -> central_entry', 2],
     ['central_entry -> switch_court', 1],

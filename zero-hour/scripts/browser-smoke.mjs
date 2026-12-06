@@ -166,6 +166,7 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
       renderScale: runtime.renderScale,
       cameraPosition: [runtime.camera.position.x, runtime.camera.position.y, runtime.camera.position.z],
       cameraRotation: [runtime.camera.rotation.x, runtime.camera.rotation.y, runtime.camera.rotation.z],
+      cameraForward: runtime.camera.getDirection(BABYLON.Axis.Z).asArray(),
       meshBounds: runtime.scene.meshes
         .filter(mesh => mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0)
         .map(mesh => {
@@ -186,6 +187,11 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
   const diagnostics = await evaluate(cdp, diagnosticsExpression);
   if (!diagnostics || diagnostics.ok !== true || diagnostics.scene !== sceneName) {
     throw new Error(sceneName + ' production render failed visibility gate: ' + JSON.stringify(diagnostics));
+  }
+  if (sceneName === 'kestrel' && (
+    !Array.isArray(diagnostics.cameraForward) || diagnostics.cameraForward[0] > -0.8
+  )) {
+    throw new Error('Kestrel capture camera is not facing across the playable map: ' + JSON.stringify(diagnostics));
   }
 
   const captured = await cdp.command('Page.captureScreenshot', {

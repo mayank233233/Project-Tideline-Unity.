@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
+import { isBackpressured, MAX_BUFFERED_BYTES } from '../multiplayer.js';
 
 const port = 19000 + Math.floor(Math.random() * 1000);
 const base = 'http://127.0.0.1:' + port;
@@ -13,6 +14,14 @@ function delay(ms) {
 function closeTo(actual, expected, epsilon = 0.002) {
   assert.ok(Math.abs(actual - expected) <= epsilon, `expected ${actual} to be close to ${expected}`);
 }
+
+test('outbound WebSocket backpressure is bounded', () => {
+  assert.equal(isBackpressured(0), false);
+  assert.equal(isBackpressured(MAX_BUFFERED_BYTES), false);
+  assert.equal(isBackpressured(MAX_BUFFERED_BYTES + 1), true);
+  assert.equal(isBackpressured(Number.NaN), true);
+  assert.equal(isBackpressured(-1), true);
+});
 function waitMessage(socket, predicate, timeout = 3000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {

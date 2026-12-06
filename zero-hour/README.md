@@ -176,3 +176,8 @@ Client and server now share the same pure movement/collision implementation. The
 The server accepts strictly consecutive commands into a bounded FIFO, consumes at most one command per 20 Hz tick, and publishes `lastProcessedInputSequence` in that player's snapshots. Commands that remain queued for more than 250 ms are consumed and acknowledged without applying movement. This prevents stale bursts from moving a player after a long stall. The client reconciles to the authoritative snapshot, removes commands through the acknowledgement, then replays all still-pending commands with the same shared movement function. Stale acknowledgements are ignored; acknowledgements for unsent commands are rejected.
 
 Automated tests cover prediction, correction/replay, monotonic acknowledgement behavior, future acknowledgements, sequence gaps, bounded pending history, FIFO server processing, one-tick movement semantics, stale queued-command expiry, duplicate sequence rejection, two-client replication, and existing browser smoke checks. CI results use SwiftShader and do not demonstrate hardware frame rate or internet latency performance.
+
+
+## M1.3 — Connection health and slow-consumer bounds
+
+The WebSocket server sends ping heartbeats every 30 seconds and terminates connections that fail to answer the prior heartbeat. Server-to-client buffered output is capped at 64 KiB per connection; when a client falls behind, the server closes it with a retry-later status rather than allowing an unbounded snapshot backlog. The pure backpressure threshold is unit-tested. This is connection hygiene for the local prototype, not production authentication, internet-scale capacity or anti-cheat.

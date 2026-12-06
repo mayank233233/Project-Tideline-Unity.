@@ -121,46 +121,97 @@ async function runMobileClientSmoke(cdp) {
   await evaluate(cdp, "document.getElementById('create-session-button').click()");
   const created = await waitForValue(cdp,
     '(() => { const n = window.__zeroHour && window.__zeroHour.network; return n && n.connected ? { sessionId:n.sessionId, playerId:n.playerId || null } : null; })()',
-    value => value && /^[A-F0-9]{12}$/.test(value.sessionId || ''),
+    value => value && /^[A-F0-9]{12}$/.test(value.sessionId || '') &&
+      /^[a-f0-9]{16}$/.test(value.playerId || ''),
     'Mobile client session creation'
   );
 
-  const peerSocket = new WebSocket(baseUrl.replace(/^http/, 'ws') + '/ws');
+  const peerSockets = [];
   let latestPeerSnapshot = null;
-  const peerJoined = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Desktop protocol peer join timed out')), 10000);
-    peerSocket.once('open', () => peerSocket.send(JSON.stringify({
-      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
-    })));
-    peerSocket.on('message', raw => {
-      let message;
-      try { message = JSON.parse(raw.toString()); }
-      catch { reject(new Error('Desktop protocol peer received malformed JSON')); return; }
-      if (message.type === 'joined') {
-        clearTimeout(timer);
-        resolve(message);
-      } else if (message.type === 'error') {
-        clearTimeout(timer);
-        reject(new Error('Desktop protocol peer rejected: ' + message.code));
-      } else if (message.type === 'snapshot') {
-        latestPeerSnapshot = message;
-      }
+  let resolveFullRoster;
+  const fullRosterSnapshot = new Promise(resolve => { resolveFullRoster = resolve; });
+
+  async function joinDesktopProtocolPeer(index) {
+    const socket = new WebSocket(baseUrl.replace(/^http/, 'ws') + '/ws');
+    peerSockets.push(socket);
+    return await new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error('Desktop protocol peer ' + index + ' join timed out'));
+        }
+      }, 10000);
+      socket.once('open', () => socket.send(JSON.stringify({
+        type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+      })));
+      socket.on('message', raw => {
+        let message;
+        try { message = JSON.parse(raw.toString()); }
+        catch {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            reject(new Error('Desktop protocol peer ' + index + ' received malformed JSON'));
+          }
+          return;
+        }
+        if (index === 0 && message.type === 'snapshot') {
+          latestPeerSnapshot = message;
+          if (message.players?.length === 10) resolveFullRoster(message);
+        }
+        if (!settled && message.type === 'joined') {
+          settled = true;
+          clearTimeout(timer);
+          resolve(message);
+        } else if (!settled && message.type === 'error') {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('Desktop protocol peer ' + index + ' rejected: ' + message.code));
+        }
+      });
+      socket.once('error', error => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
     });
-    peerSocket.once('error', reject);
-  });
+  }
 
   try {
-    const joined = await peerJoined;
-    if (joined.sessionId !== created.sessionId || joined.mapId !== 'kestrel-lock') {
-      throw new Error('Desktop protocol peer joined a different map/session');
+    for (let index = 0; index < 9; index++) {
+      const joined = await joinDesktopProtocolPeer(index);
+      if (joined.sessionId !== created.sessionId || joined.mapId !== 'kestrel-lock') {
+        throw new Error('Desktop protocol peer ' + index + ' joined a different map/session');
+      }
+    }
+    const rosterSnapshot = await Promise.race([
+      fullRosterSnapshot,
+      sleep(10000).then(() => {
+        throw new Error('Ten-player Kestrel snapshot timed out: ' +
+          JSON.stringify(latestPeerSnapshot?.players?.length ?? null));
+      })
+    ]);
+    const rosterTeams = {
+      attackers: rosterSnapshot.players.filter(player => player.team === 'attackers').length,
+      defenders: rosterSnapshot.players.filter(player => player.team === 'defenders').length
+    };
+    const rosterIds = new Set(rosterSnapshot.players.map(player => player.id));
+    if (rosterSnapshot.players.length !== 10 || rosterIds.size !== 10 ||
+        rosterTeams.attackers !== 5 || rosterTeams.defenders !== 5 ||
+        !rosterIds.has(created.playerId)) {
+      throw new Error('Desktop peers did not produce an authoritative 5v5 roster: ' +
+        JSON.stringify({ count: rosterSnapshot.players.length, rosterTeams }));
     }
 
     await evaluate(cdp, "document.getElementById('start-button').click()");
     const controls = await waitForValue(cdp,
       '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition }; })()',
       value => value && value.playing && value.coarse && value.visible &&
-        value.remote === 1 && value.predicted,
-      'Mobile controls and shared-session visibility'
+        value.remote === 9 && value.predicted,
+      'Mobile controls and nine remote players in shared session'
     );
 
     const movePoint = await evaluate(cdp,
@@ -233,9 +284,11 @@ async function runMobileClientSmoke(cdp) {
       throw new Error(error.message + ' | peer snapshot=' + JSON.stringify(serverPlayer) +
         ' | browser network=' + JSON.stringify(browserState));
     }
-    process.stdout.write('Mobile cross-platform smoke passed: ' + JSON.stringify({
+    process.stdout.write('Mobile 5v5 browser smoke passed: ' + JSON.stringify({
       sessionId: created.sessionId,
       mapId: 'kestrel-lock',
+      totalPlayers: rosterSnapshot.players.length,
+      rosterTeams,
       remotePlayerCount: controls.remote,
       portraitControlsVisible: controls.visible,
       joystickPredictedPosition: moved,
@@ -244,7 +297,9 @@ async function runMobileClientSmoke(cdp) {
       landscape
     }) + '\n');
   } finally {
-    if (peerSocket.readyState < WebSocket.CLOSING) peerSocket.close(1000, 'Mobile smoke complete');
+    for (const socket of peerSockets) {
+      if (socket.readyState < WebSocket.CLOSING) socket.close(1000, 'Mobile 5v5 smoke complete');
+    }
     await cdp.command('Emulation.setTouchEmulationEnabled', { enabled: false });
     await cdp.command('Emulation.clearDeviceMetricsOverride');
   }

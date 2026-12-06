@@ -219,7 +219,7 @@ async function runMobileClientSmoke(cdp) {
       'window.__zeroHour.network.predictedPosition',
       value => latestPeerSnapshot && latestPeerSnapshot.players &&
         latestPeerSnapshot.players.some(player => player.lastProcessedInputSequence >= 1 &&
-          player.z > 60.05 && Math.hypot(player.x-beforeMove.x, player.z-beforeMove.z) > 0.05),
+          player.z > beforeMove.z + 0.05 && Math.hypot(player.x-beforeMove.x, player.z-beforeMove.z) > 0.05),
       'Server-authoritative mobile movement replication'
     );
     process.stdout.write('Mobile cross-platform smoke passed: ' + JSON.stringify({

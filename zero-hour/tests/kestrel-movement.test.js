@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildKestrelSurfaceIndex, buildKestrelBlockerIndex } from '../public/shared/kestrel-collision.js';
+import { stepKestrelMovement } from '../public/shared/kestrel-movement.js';
+
+function flatSurface(min = -5, max = 5, y = 0) {
+  return buildKestrelSurfaceIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    triangleCount: 2,
+    triangles: [
+      [[min,y,min],[max,y,min],[max,y,max]],
+      [[min,y,min],[max,y,max],[min,y,max]]
+    ]
+  });
+}
+function blockers(boxes = []) {
+  return buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: boxes.length, boxes
+  });
+}
+
+test('Kestrel movement advances on authored ground and normalizes diagonal input', () => {
+  const surface = flatSurface();
+  const block = blockers();
+  const start = { x: 0, y: 0, z: 2 };
+  const result = stepKestrelMovement(start, { forward: 1, strafe: 0 }, 0, 0.05, surface, block);
+  assert.deepEqual(result, { x: 0, y: 0, z: 1.8 });
+  const diagonal = stepKestrelMovement(start, { forward: 1, strafe: 1 }, 0, 0.05, surface, block);
+  assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.z - 2) - 0.2) < 1e-9);
+});
+
+test('Kestrel movement slides along a blocker instead of stopping both axes', () => {
+  const surface = flatSurface();
+  const block = blockers([{
+    name: 'test wall', center: [0, 0.9, 0], halfExtents: [0.2, 0.9, 1], yaw: 0
+  }]);
+  const result = stepKestrelMovement(
+    { x: -0.55, y: 0, z: 1.2 },
+    { forward: 1, strafe: 1 }, 0, 0.05, surface, block
+  );
+  assert.ok(result);
+  assert.ok(result.x < -0.3, 'wall should block X movement');
+  assert.ok(result.z < 1.2, 'unblocked Z movement should slide');
+});
+
+test('Kestrel movement rejects voids, excessive floor changes and invalid fixed steps', () => {
+  const surface = flatSurface(-1, 1);
+  const block = blockers();
+  assert.equal(stepKestrelMovement(
+    { x: 0.95, y: 0, z: 0 }, { forward: 0, strafe: 1 }, 0, 0.05, surface, block
+  ).x, 0.95);
+  assert.equal(stepKestrelMovement(
+    { x: 3, y: 0, z: 3 }, { forward: 0, strafe: 0 }, 0, 0.05, surface, block
+  ), null);
+  assert.throws(() => stepKestrelMovement(
+    { x: 0, y: 0, z: 0 }, { forward: 0, strafe: 0 }, 0, 0.1, surface, block
+  ), RangeError);
+});

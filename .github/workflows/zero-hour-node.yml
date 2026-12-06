@@ -95,7 +95,10 @@ jobs:
       - name: Run headless Chromium Babylon.js WebGL 1 smoke test
         run: |
           google-chrome --version
-          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&scene=m09&scale=2&capture=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
+          # The networking smoke needs real wall-clock time for the WebSocket
+          # handshake; a virtual-time budget expires JavaScript watchdogs before
+          # Chromium's network service gets a real scheduling window.
+          timeout --signal=TERM --kill-after=5s 25s google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --disable-background-timer-throttling --disable-renderer-backgrounding --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --timeout=18000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&scene=m09&scale=2&capture=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
           grep -q 'data-browser-smoke="passed"' "$RUNNER_TEMP/zero-hour-browser-dom.html" || {
             cat "$RUNNER_TEMP/zero-hour-browser-dom.html"
             cat "$RUNNER_TEMP/zero-hour-server.log"

@@ -1,0 +1,195 @@
+export const KESTREL_ROUND_RULES = Object.freeze({
+  requiredPlayers: 10,
+  roundDurationMs: 120000,
+  intermissionMs: 5000,
+  sideSwapAfterRound: 6,
+  firstTo: 7,
+  regulationRounds: 12
+});
+
+export function createKestrelRoundState() {
+  return {
+    number: 0,
+    phase: 'waiting',
+    endsAt: null,
+    nextRoundAt: null,
+    scoreAlpha: 0,
+    scoreBravo: 0,
+    matchWinner: null,
+    roundWinner: null,
+    resultReason: null,
+    sidesSwapped: false
+  };
+}
+
+function validRoundState(round) {
+  return round && Number.isSafeInteger(round.number) &&
+    round.number >= 0 && round.number <= KESTREL_ROUND_RULES.regulationRounds &&
+    ['waiting', 'live', 'intermission', 'finished'].includes(round.phase) &&
+    Number.isSafeInteger(round.scoreAlpha) && round.scoreAlpha >= 0 &&
+    Number.isSafeInteger(round.scoreBravo) && round.scoreBravo >= 0 &&
+    typeof round.sidesSwapped === 'boolean';
+}
+
+function aliveSquadCounts(players) {
+  const counts = { alpha: 0, bravo: 0 };
+  for (const player of players) {
+    if (player?.alive === true && (player.squad === 'alpha' || player.squad === 'bravo')) {
+      counts[player.squad]++;
+    }
+  }
+  return counts;
+}
+
+export function startKestrelRound(round, players, spawns, now, requiredPlayers = KESTREL_ROUND_RULES.requiredPlayers) {
+  if (
+    !validRoundState(round) ||
+    !['waiting', 'intermission'].includes(round.phase) ||
+    !Array.isArray(players) || players.length !== requiredPlayers ||
+    !Array.isArray(spawns) || spawns.length !== 10 ||
+    !Number.isFinite(now) || !Number.isSafeInteger(requiredPlayers) || requiredPlayers < 2
+  ) return round;
+
+  const nextNumber = round.number + 1;
+  if (nextNumber > KESTREL_ROUND_RULES.regulationRounds) return round;
+  const swapSides = nextNumber === KESTREL_ROUND_RULES.sideSwapAfterRound + 1 &&
+    !round.sidesSwapped;
+  const occupiedSlots = new Set();
+  const assignments = [];
+
+  // Validate the complete roster before mutating any player.
+  for (const player of players) {
+    if (
+      !player || !['alpha', 'bravo'].includes(player.squad) ||
+      !['attackers', 'defenders'].includes(player.team) ||
+      !Number.isSafeInteger(player.spawnSlot) ||
+      player.spawnSlot < 0 || player.spawnSlot >= spawns.length
+    ) return round;
+    const lane = player.spawnSlot % 5;
+    const team = swapSides
+      ? (player.squad === 'alpha' ? 'defenders' : 'attackers')
+      : player.team;
+    const slot = team === 'attackers' ? lane : lane + 5;
+    const spawn = spawns[slot];
+    if (!spawn || spawn.team !== team || occupiedSlots.has(slot)) return round;
+    occupiedSlots.add(slot);
+    assignments.push({ player, slot, team, spawn });
+  }
+
+  for (const { player, slot, team, spawn } of assignments) {
+    player.spawnSlot = slot;
+    player.team = team;
+    player.x = spawn.x;
+    player.y = spawn.y;
+    player.z = spawn.z;
+    player.yaw = Math.PI;
+    player.pitch = 0;
+    player.health = 100;
+    player.alive = true;
+    player.lastFireAt = Number.NEGATIVE_INFINITY;
+    player.inputQueue.length = 0;
+    player.lastProcessedInputSequence = player.lastReceivedInputSequence;
+  }
+
+  return {
+    ...round,
+    number: nextNumber,
+    phase: 'live',
+    endsAt: now + KESTREL_ROUND_RULES.roundDurationMs,
+    nextRoundAt: null,
+    roundWinner: null,
+    resultReason: null,
+    sidesSwapped: round.sidesSwapped || swapSides
+  };
+}
+
+export function finishKestrelRound(round, players, now, reason) {
+  if (!validRoundState(round) || round.phase !== 'live' ||
+      !Array.isArray(players) || !Number.isFinite(now) ||
+      !['elimination', 'time'].includes(reason)) return round;
+
+  const alive = aliveSquadCounts(players);
+  let winner = null;
+  if (alive.alpha > alive.bravo) winner = 'alpha';
+  else if (alive.bravo > alive.alpha) winner = 'bravo';
+
+  const scoreAlpha = round.scoreAlpha + (winner === 'alpha' ? 1 : 0);
+  const scoreBravo = round.scoreBravo + (winner === 'bravo' ? 1 : 0);
+  const reachedScore = scoreAlpha >= KESTREL_ROUND_RULES.firstTo ||
+    scoreBravo >= KESTREL_ROUND_RULES.firstTo;
+  const regulationComplete = round.number >= KESTREL_ROUND_RULES.regulationRounds;
+  const finished = reachedScore || regulationComplete;
+  let matchWinner = null;
+  if (scoreAlpha > scoreBravo && (reachedScore || regulationComplete)) matchWinner = 'alpha';
+  else if (scoreBravo > scoreAlpha && (reachedScore || regulationComplete)) matchWinner = 'bravo';
+
+  return {
+    ...round,
+    phase: finished ? 'finished' : 'intermission',
+    endsAt: null,
+    nextRoundAt: finished ? null : now + KESTREL_ROUND_RULES.intermissionMs,
+    scoreAlpha,
+    scoreBravo,
+    matchWinner,
+    roundWinner: winner,
+    resultReason: reason
+  };
+}
+
+export function advanceKestrelRound(round, players, spawns, now, requiredPlayers = KESTREL_ROUND_RULES.requiredPlayers) {
+  if (!validRoundState(round) || !Array.isArray(players) ||
+      !Array.isArray(spawns) || !Number.isFinite(now)) return round;
+
+  if (round.phase === 'waiting') {
+    return startKestrelRound(round, players, spawns, now, requiredPlayers);
+  }
+  if (round.phase === 'live') {
+    const alive = aliveSquadCounts(players);
+    if (alive.alpha === 0 || alive.bravo === 0) {
+      return finishKestrelRound(round, players, now, 'elimination');
+    }
+    if (Number.isFinite(round.endsAt) && now >= round.endsAt) {
+      return finishKestrelRound(round, players, now, 'time');
+    }
+    return round;
+  }
+  if (round.phase === 'intermission' && Number.isFinite(round.nextRoundAt) &&
+      now >= round.nextRoundAt) {
+    return startKestrelRound(round, players, spawns, now, requiredPlayers);
+  }
+  return round;
+}
+
+export function isValidKestrelRoundSnapshot(round) {
+  if (!round || typeof round !== 'object' || Array.isArray(round) ||
+      Object.keys(round).length !== 10 ||
+      !Number.isSafeInteger(round.number) || round.number < 0 ||
+      round.number > KESTREL_ROUND_RULES.regulationRounds ||
+      !['waiting', 'live', 'intermission', 'finished'].includes(round.phase) ||
+      !Number.isSafeInteger(round.scoreAlpha) || round.scoreAlpha < 0 ||
+      !Number.isSafeInteger(round.scoreBravo) || round.scoreBravo < 0 ||
+      ![null, 'alpha', 'bravo'].includes(round.matchWinner) ||
+      ![null, 'alpha', 'bravo'].includes(round.roundWinner) ||
+      ![null, 'elimination', 'time'].includes(round.resultReason) ||
+      typeof round.sidesSwapped !== 'boolean') return false;
+
+  if (round.endsAt !== null && !Number.isFinite(round.endsAt)) return false;
+  if (round.nextRoundAt !== null && !Number.isFinite(round.nextRoundAt)) return false;
+  if (round.phase === 'waiting') {
+    return round.number === 0 && round.endsAt === null &&
+      round.nextRoundAt === null && round.matchWinner === null &&
+      round.roundWinner === null && round.resultReason === null;
+  }
+  if (round.phase === 'live') {
+    return round.number >= 1 && round.endsAt !== null &&
+      round.nextRoundAt === null && round.matchWinner === null &&
+      round.roundWinner === null && round.resultReason === null;
+  }
+  if (round.phase === 'intermission') {
+    return round.number >= 1 && round.endsAt === null &&
+      round.nextRoundAt !== null && round.matchWinner === null &&
+      round.roundWinner !== null && round.resultReason !== null;
+  }
+  return round.number >= 1 && round.endsAt === null &&
+    round.nextRoundAt === null && round.resultReason !== null;
+}

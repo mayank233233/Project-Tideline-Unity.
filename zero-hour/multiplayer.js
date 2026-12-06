@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { WebSocketServer, WebSocket } from 'ws';
 import { stepMovement } from './public/shared/movement.js';
-import { createKestrelMovementProfile, findKestrelPlayerOverlaps } from './public/shared/kestrel-movement.js';
+import { createKestrelMovementProfile } from './public/shared/kestrel-movement.js';
+import { findKestrelContactRollbacks } from './public/shared/kestrel-player-contact.js';
 import { consumeRateLimit } from './public/shared/rate-limit.js';
 import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
 
@@ -517,25 +518,16 @@ export function attachMultiplayer(server) {
           }
 
           if (session.mapId === 'kestrel-lock') {
-            const currentPlayers = Array.from(session.players.values());
-            const rollbackIds = new Set();
-            for (const [aId, bId] of findKestrelPlayerOverlaps(currentPlayers)) {
-              const a = session.players.get(aId);
-              const b = session.players.get(bId);
-              const aBefore = previous.get(aId);
-              const bBefore = previous.get(bId);
-              const aMoved = aBefore && (a.x !== aBefore.x || a.y !== aBefore.y || a.z !== aBefore.z);
-              const bMoved = bBefore && (b.x !== bBefore.x || b.y !== bBefore.y || b.z !== bBefore.z);
-              if (aMoved) rollbackIds.add(aId);
-              if (bMoved) rollbackIds.add(bId);
-            }
-            for (const id of rollbackIds) {
-              const player = session.players.get(id);
-              const start = previous.get(id);
-              if (!player || !start) continue;
-              player.x = start.x;
-              player.y = start.y;
-              player.z = start.z;
+            const rollbacks = findKestrelContactRollbacks(
+              Array.from(session.players.values()),
+              previous
+            );
+            for (const rollback of rollbacks) {
+              const player = session.players.get(rollback.id);
+              if (!player) continue;
+              player.x = rollback.x;
+              player.y = rollback.y;
+              player.z = rollback.z;
             }
           }
         }

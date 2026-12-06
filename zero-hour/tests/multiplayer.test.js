@@ -477,6 +477,8 @@ test('Kestrel sessions enforce map identity, two-player capacity and 3D authorit
   const remote = initial.players.find(player => player.id !== created.playerId);
   assert.deepEqual([local.x, local.y, local.z], [12, 0, 60]);
   assert.deepEqual([remote.x, remote.y, remote.z], [151, 0, 60]);
+  assert.equal(local.yaw, Math.PI, 'attacker spawn must face its south-facing exit');
+  assert.equal(remote.yaw, Math.PI, 'defender spawn must face its south-facing exit');
 
   const prediction = new ClientPrediction({
     position: { x: local.x, y: local.y, z: local.z },

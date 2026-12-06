@@ -630,6 +630,7 @@ async function startGameClient() {
     for (let tick = 0; tick < ticks; tick++) sendNetworkInput(now, true);
     const predicted = network.prediction.predictedPosition;
     camera.position.x = predicted.x;
+    if (isKestrel) camera.position.y = predicted.y + 1.65;
     camera.position.z = predicted.z;
     return ticks;
   }

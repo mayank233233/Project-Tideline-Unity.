@@ -235,18 +235,35 @@ def build_route_network(layout):
         end = (end_node["x"], end_node["elevationM"], end_node["z"])
         route = edge["route"]
         width = widths[route]
-        add_ramp("Route_" + route + "_" + edge["from"] + "_" + edge["to"],
-                 start, end, width, materials[route])
-        points_start = (start[0], start[2])
-        points_end = (end[0], end[2])
-        if route == "ridge":
-            add_rail_along("Ridge gantry guardrail", points_start, points_end,
-                           width / 2, min(start[1], end[1]), 1.0, "Metal")
-        elif route == "drain":
-            add_rail_along("Flood drain retaining curb", points_start, points_end,
-                           width / 2, min(start[1], end[1]), 2.2, "Concrete")
-            add_rail_along("Flood drain retaining curb", points_start, points_end,
-                           -width / 2, min(start[1], end[1]), 2.2, "Concrete")
+        waypoints = edge.get("waypoints", [])
+        if not isinstance(waypoints, list):
+            raise ValueError("Route waypoints must be an ordered list: " + edge["from"] + " -> " + edge["to"])
+        path = [start]
+        for index, waypoint in enumerate(waypoints):
+            if not isinstance(waypoint, list) or len(waypoint) != 3 or not all(
+                isinstance(value, (int, float)) and math.isfinite(value) for value in waypoint
+            ):
+                raise ValueError("Route waypoint must be a finite [x, y, z] triple at index " + str(index))
+            path.append(tuple(float(value) for value in waypoint))
+        path.append(end)
+
+        for segment_index, (segment_start, segment_end) in enumerate(zip(path, path[1:]), start=1):
+            segment_name = (
+                "Route_" + route + "_" + edge["from"] + "_" + edge["to"] +
+                "_segment_" + str(segment_index)
+            )
+            add_ramp(segment_name, segment_start, segment_end, width, materials[route])
+            points_start = (segment_start[0], segment_start[2])
+            points_end = (segment_end[0], segment_end[2])
+            segment_suffix = "_" + str(segment_index)
+            if route == "ridge":
+                add_rail_along("Ridge gantry guardrail" + segment_suffix, points_start, points_end,
+                               width / 2, min(segment_start[1], segment_end[1]), 1.0, "Metal")
+            elif route == "drain":
+                add_rail_along("Flood drain retaining curb" + segment_suffix, points_start, points_end,
+                               width / 2, min(segment_start[1], segment_end[1]), 2.2, "Concrete")
+                add_rail_along("Flood drain retaining curb" + segment_suffix, points_start, points_end,
+                               -width / 2, min(segment_start[1], segment_end[1]), 2.2, "Concrete")
 
 
 def build_node_plazas(layout):
@@ -648,16 +665,3 @@ def main():
     build_boundary(layout)
     build_node_plazas(layout)
     build_route_network(layout)
-    build_site_a(layout)
-    build_site_b(layout)
-    build_central_court()
-    build_spawn_pockets(layout)
-    build_landmarks()
-    export_walkable_surfaces()
-    export_blocker_boxes()
-    batches = join_material_batches()
-    export_scene(layout, batches)
-
-
-if __name__ == "__main__":
-    main()

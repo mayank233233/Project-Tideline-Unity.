@@ -18,44 +18,65 @@ function auditEdge(profile, nodes, edge) {
     return { edge: edge.from + ' -> ' + edge.to, status: 'invalid_layout' };
   }
 
-  let position = { x: start.x, y: start.elevationM, z: start.z };
-  const dx = destination.x - start.x;
-  const dz = destination.z - start.z;
-  const distance = Math.hypot(dx, dz);
-  const yaw = Math.atan2(dx, -dz);
-  const maxTicks = Math.ceil(distance / (4 * 0.05)) + 60;
-  let stalledTicks = 0;
-  let status = 'timeout';
+  const waypoints = edge.waypoints ?? [];
+  if (!Array.isArray(waypoints) || waypoints.some(point =>
+    !Array.isArray(point) || point.length !== 3 || point.some(value => !Number.isFinite(value))
+  )) {
+    return { edge: edge.from + ' -> ' + edge.to, status: 'invalid_waypoints' };
+  }
 
-  for (let tick = 0; tick < maxTicks; tick++) {
-    const previous = position;
-    const next = profile.step(
-      previous,
-      { forward: 1, strafe: 0, yaw },
-      0.05
-    );
-    if (next === null) {
-      status = tick === 0 ? 'invalid_start' : 'invalid_state';
-      break;
+  const path = [
+    { x: start.x, y: start.elevationM, z: start.z },
+    ...waypoints.map(([x, y, z]) => ({ x, y, z })),
+    { x: destination.x, y: destination.elevationM, z: destination.z }
+  ];
+  let position = path[0];
+  let status = 'reached';
+  let failedSegment = null;
+
+  for (let segment = 1; segment < path.length; segment++) {
+    const target = path[segment];
+    const dx = target.x - position.x;
+    const dz = target.z - position.z;
+    const distance = Math.hypot(dx, dz);
+    const yaw = Math.atan2(dx, -dz);
+    const maxTicks = Math.ceil(distance / (4 * 0.05)) + 60;
+    let stalledTicks = 0;
+    let segmentStatus = 'timeout';
+
+    for (let tick = 0; tick < maxTicks; tick++) {
+      const previous = position;
+      const next = profile.step(
+        previous,
+        { forward: 1, strafe: 0, yaw },
+        0.05
+      );
+      if (next === null) {
+        segmentStatus = tick === 0 ? 'invalid_start' : 'invalid_state';
+        break;
+      }
+
+      position = next;
+      const remaining = Math.hypot(target.x - position.x, target.z - position.z);
+      if (remaining <= 0.45) {
+        segmentStatus = 'reached';
+        break;
+      }
+
+      const moved = Math.hypot(
+        position.x - previous.x,
+        position.z - previous.z
+      );
+      stalledTicks = moved < 1e-8 ? stalledTicks + 1 : 0;
+      if (stalledTicks >= 10) {
+        segmentStatus = 'stalled';
+        break;
+      }
     }
 
-    position = next;
-    const remaining = Math.hypot(
-      destination.x - position.x,
-      destination.z - position.z
-    );
-    if (remaining <= 0.45) {
-      status = 'reached';
-      break;
-    }
-
-    const moved = Math.hypot(
-      position.x - previous.x,
-      position.z - previous.z
-    );
-    stalledTicks = moved < 1e-8 ? stalledTicks + 1 : 0;
-    if (stalledTicks >= 10) {
-      status = 'stalled';
+    if (segmentStatus !== 'reached') {
+      status = segmentStatus;
+      failedSegment = segment;
       break;
     }
   }
@@ -63,7 +84,9 @@ function auditEdge(profile, nodes, edge) {
   return {
     edge: edge.from + ' -> ' + edge.to,
     route: edge.route,
+    waypointCount: waypoints.length,
     status,
+    failedSegment,
     remainingM: Number(Math.hypot(
       destination.x - position.x,
       destination.z - position.z
@@ -76,20 +99,40 @@ function auditEdge(profile, nodes, edge) {
   };
 }
 
-test('diagnostic: audit direct traversal of every authored Kestrel graph edge with the shared movement solver', t => {
+test('diagnostic: audit every authored Kestrel route polyline with the shared movement solver', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
   const results = layout.edges.map(edge => auditEdge(profile, nodes, edge));
+  const statuses = [
+    'reached', 'stalled', 'invalid_start', 'invalid_state',
+    'timeout', 'invalid_layout', 'invalid_waypoints'
+  ];
   const counts = Object.fromEntries(
-    ['reached', 'stalled', 'invalid_start', 'invalid_state', 'timeout', 'invalid_layout']
-      .map(status => [status, results.filter(result => result.status === status).length])
+    statuses.map(status => [status, results.filter(result => result.status === status).length])
   );
 
-  t.diagnostic('Kestrel direct-edge traversal audit (diagnostic, not a route-quality pass gate):');
+  t.diagnostic('Kestrel route-polyline traversal audit (diagnostic, not a route-quality pass gate):');
   t.diagnostic(JSON.stringify({ edgeCount: results.length, counts, results }, null, 2));
 
   assert.equal(results.length, layout.edges.length,
     'the audit must report one result for every authored logical edge');
   assert.ok(results.every(result => Object.hasOwn(counts, result.status)),
     'every edge must receive a recognized audit status');
+});
+
+test('central route waypoints bypass the two switch-court gantry supports', t => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  for (const edgeId of [
+    'central_entry -> switch_court',
+    'switch_court -> east_switchyard'
+  ]) {
+    const edge = layout.edges.find(item => item.from + ' -> ' + item.to === edgeId);
+    assert.ok(edge, edgeId + ' must exist');
+    assert.equal(edge.waypoints?.length, 1, edgeId + ' must define its bypass waypoint');
+    const result = auditEdge(profile, nodes, edge);
+    assert.equal(result.status, 'reached',
+      edgeId + ' must be traversable through its authored waypoint; got ' +
+      JSON.stringify(result));
+  }
 });

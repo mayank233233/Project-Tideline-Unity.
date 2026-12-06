@@ -299,7 +299,8 @@
       "from": "central_entry",
       "to": "switch_court",
       "route": "central",
-      "seconds": 11
+      "seconds": 11,
+      "waypoints": [[64, 0, 62]]
     },
     {
       "from": "switch_court",
@@ -311,7 +312,8 @@
       "from": "switch_court",
       "to": "east_switchyard",
       "route": "central",
-      "seconds": 9
+      "seconds": 9,
+      "waypoints": [[88, 0, 62]]
     },
     {
       "from": "east_switchyard",

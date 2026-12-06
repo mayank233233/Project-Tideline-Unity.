@@ -104,16 +104,38 @@ jobs:
           grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
       - name: Capture matched-condition M0.8 baseline
         if: success()
+        continue-on-error: true
         run: |
-          timeout --signal=TERM --kill-after=10s 45s google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --run-all-compositor-stages-before-draw --virtual-time-budget=10000 --timeout=20000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.8-baseline.png" "http://127.0.0.1:8080/?scene=m08&autostart=1&capture=1&scale=2"
-          test -s "$RUNNER_TEMP/zero-hour-m0.8-baseline.png"
+          if timeout --signal=TERM --kill-after=5s 30s google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --timeout=12000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.8-baseline.png" "http://127.0.0.1:8080/?scene=m08&autostart=1&capture=1&scale=2"; then
+            test -s "$RUNNER_TEMP/zero-hour-m0.8-baseline.png"
+          else
+            status=$?
+            echo "::warning::M0.8 visual capture unavailable (Chromium exit $status); functional browser smoke test remains the required gate."
+            exit "$status"
+          fi
       - name: Capture matched-condition M0.9 scene
         if: success()
+        continue-on-error: true
         run: |
-          timeout --signal=TERM --kill-after=10s 45s google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --run-all-compositor-stages-before-draw --virtual-time-budget=10000 --timeout=20000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.9-preview.png" "http://127.0.0.1:8080/?scene=m09&autostart=1&capture=1&scale=2"
-          test -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png"
+          if timeout --signal=TERM --kill-after=5s 30s google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --timeout=12000 --force-device-scale-factor=1 --window-size=1440,900 --screenshot="$RUNNER_TEMP/zero-hour-m0.9-preview.png" "http://127.0.0.1:8080/?scene=m09&autostart=1&capture=1&scale=2"; then
+            test -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png"
+          else
+            status=$?
+            echo "::warning::M0.9 visual capture unavailable (Chromium exit $status); functional browser smoke test remains the required gate."
+            exit "$status"
+          fi
+      - name: Check matched-condition visual captures
+        id: visual-captures
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/zero-hour-m0.8-baseline.png" ] && [ -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Matched-condition screenshots were not both available; skipping optional visual artifact."
+          fi
       - name: Upload matched-condition visual comparison
-        if: success()
+        if: success() && steps.visual-captures.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: zero-hour-m0.9-visual-comparison

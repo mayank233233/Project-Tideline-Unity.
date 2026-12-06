@@ -1,9 +1,12 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { ClientPrediction } from '../public/js/client-prediction.js';
 import { stepMovement } from '../public/shared/movement.js';
 import { buildKestrelSurfaceIndex, buildKestrelBlockerIndex } from '../public/shared/kestrel-collision.js';
-import { stepKestrelMovement } from '../public/shared/kestrel-movement.js';
+import { stepKestrelMovement, createKestrelMovementProfile } from '../public/shared/kestrel-movement.js';
+import { stepKestrelAuthority } from '../multiplayer.js';
 
 const closeTo = (actual, expected, epsilon = 1e-10) =>
   assert.ok(Math.abs(actual - expected) <= epsilon, `expected ${actual} to be close to ${expected}`);
@@ -125,4 +128,39 @@ test('Kestrel prediction and authoritative replay share the same deterministic m
   assert.equal(client.reconcile(acknowledged, 2), true);
   assert.deepEqual(client.predictedPosition, authoritative);
   assert.deepEqual(client.pendingInputs.map(input => input.sequence), [3, 4]);
+});
+
+
+test('server authority and client prediction match on generated Kestrel spawn geometry', () => {
+  const readJson = relative => JSON.parse(readFileSync(
+    fileURLToPath(new URL(relative, import.meta.url)), 'utf8'
+  ));
+  const surfaceData = readJson('../public/assets/kestrel/kestrel_lock_collision.json');
+  const blockerData = readJson('../public/assets/kestrel/kestrel_lock_blockers.json');
+  const layout = readJson('../maps/kestrel-lock/layout.json');
+  const profile = createKestrelMovementProfile(surfaceData, blockerData);
+
+  for (const spawn of layout.nodes.filter(node => node.kind === 'spawn')) {
+    const yaw = spawn.team === 'attackers' ? Math.PI / 2 : -Math.PI / 2;
+    const initial = { x: spawn.x, y: spawn.elevationM, z: spawn.z };
+    const client = new ClientPrediction({
+      position: initial,
+      movementStep: profile.step
+    });
+    let serverPosition = { ...initial };
+    const commands = Array.from({ length: 8 }, (_, index) => ({
+      sequence: index + 1, forward: 1, strafe: 0, yaw
+    }));
+
+    for (const command of commands) {
+      serverPosition = stepKestrelAuthority(serverPosition, command);
+      client.predict(command);
+      assert.deepEqual(client.predictedPosition, serverPosition,
+        spawn.id + ' server/client position must match at input ' + command.sequence);
+    }
+
+    assert.equal(client.reconcile({ ...serverPosition }, 8), true);
+    assert.deepEqual(client.predictedPosition, serverPosition);
+    assert.equal(client.pendingCount, 0);
+  }
 });

@@ -104,7 +104,7 @@ export function validateKestrelBlockerData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
       data.schemaVersion !== 1 || data.mapId !== 'kestrel-lock' ||
       data.coordinateSystem !== 'Y-up; metres; x east, z south' ||
-      !Array.isArray(data.boxes) || data.boxes.length === 0 ||
+      !Array.isArray(data.boxes) ||
       data.boxCount !== data.boxes.length) {
     throw new TypeError('invalid Kestrel blocker data header');
   }

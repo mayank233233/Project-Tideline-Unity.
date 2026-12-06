@@ -92,19 +92,16 @@ jobs:
           done
           cat "$RUNNER_TEMP/zero-hour-server.log"
           exit 1
-      - name: Run headless Chromium Babylon.js WebGL 1 smoke test
+      - name: Run headless Chromium Babylon.js WebGL 1 and network smoke test
         run: |
           google-chrome --version
-          # The networking smoke needs real wall-clock time for the WebSocket
-          # handshake; a virtual-time budget expires JavaScript watchdogs before
-          # Chromium's network service gets a real scheduling window.
-          timeout --signal=TERM --kill-after=5s 25s google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --disable-background-timer-throttling --disable-renderer-backgrounding --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --timeout=18000 --dump-dom "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&scene=m09&scale=2&capture=1" > "$RUNNER_TEMP/zero-hour-browser-dom.html"
-          grep -q 'data-browser-smoke="passed"' "$RUNNER_TEMP/zero-hour-browser-dom.html" || {
-            cat "$RUNNER_TEMP/zero-hour-browser-dom.html"
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --disable-background-timer-throttling --disable-renderer-backgrounding --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --remote-debugging-port=9222 --remote-allow-origins='*' --user-data-dir="$RUNNER_TEMP/zero-hour-chrome" "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&scene=m09&scale=2&capture=1" > "$RUNNER_TEMP/zero-hour-chrome.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/zero-hour-chrome.pid"
+          node scripts/browser-smoke.mjs || {
             cat "$RUNNER_TEMP/zero-hour-server.log"
+            cat "$RUNNER_TEMP/zero-hour-chrome.log"
             exit 1
           }
-          grep 'browser-smoke-result' "$RUNNER_TEMP/zero-hour-browser-dom.html"
       - name: Capture matched-condition M0.8 baseline
         if: success()
         continue-on-error: true
@@ -202,6 +199,9 @@ jobs:
       - name: Stop local ZERO HOUR server
         if: always()
         run: |
+          if [ -f "$RUNNER_TEMP/zero-hour-chrome.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/zero-hour-chrome.pid")" 2>/dev/null || true
+          fi
           if [ -f "$RUNNER_TEMP/zero-hour-server.pid" ]; then
             kill "$(cat "$RUNNER_TEMP/zero-hour-server.pid")" 2>/dev/null || true
           fi

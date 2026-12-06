@@ -203,7 +203,10 @@ async function startGameClient() {
   scene.fogStart = 23;
   scene.fogEnd = 62;
 
-  const camera = new BABYLON.UniversalCamera('player-camera', isKestrel ? new BABYLON.Vector3(12, 1.65, 60) : new BABYLON.Vector3(0, 1.65, 8.5), scene);
+  const camera = new BABYLON.UniversalCamera('player-camera',
+    isKestrel
+      ? (captureMode ? new BABYLON.Vector3(37, 1.65, 60) : new BABYLON.Vector3(12, 1.65, 60))
+      : new BABYLON.Vector3(0, 1.65, 8.5), scene);
   camera.inputs.clear();
   camera.fov = 1.08;
   camera.minZ = 0.08;
@@ -231,7 +234,7 @@ async function startGameClient() {
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
     renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
-    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? [12, 1.65, 60] : [0, 1.65, 8.5], cameraFov: 1.08, renderScale }
+    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (captureMode ? [37, 1.65, 60] : [12, 1.65, 60]) : [0, 1.65, 8.5], cameraFov: 1.08, renderScale }
   };
 
   const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'm09' : environmentVersion);
@@ -289,7 +292,7 @@ async function startGameClient() {
 
   const input = new InputController({ sensitivity: 0.0025 });
   // Kestrel spawn compounds open south; face the usable exit before the first input.
-  if (isKestrel) input.yaw = Math.PI;
+  if (isKestrel) input.yaw = captureMode ? Math.PI / 2 : Math.PI;
   const state = {
     score: 0,
     playing: false,

@@ -1,6 +1,6 @@
 # ZERO HOUR — Competitive multiplayer FPS (project status)
 
-ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build connects the Babylon.js WebGL 1 renderer to an early authoritative WebSocket session service, with server-owned movement, remote snapshot interpolation, client prediction and input-acknowledged reconciliation. The current slice is still a prototype: production character models, animation, matchmaking, teams, rounds, objectives, competitive maps, combat replication and public-server security are not implemented. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md), [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md), and [M1.2 prediction/reconciliation design](docs/M1.2_PREDICTION_RECONCILIATION.md). The first competitive map concept is documented in [M1.4 Kestrel Lock layout](docs/M1.4_COMPETITIVE_MAP_LAYOUT.md); it is a route-graph proposal, not yet a playable greybox.
+ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build connects the Babylon.js WebGL 1 renderer to an early authoritative WebSocket session service, with server-owned movement, remote snapshot interpolation, client prediction and input-acknowledged reconciliation. The current slice is still a prototype: production character models, animation, matchmaking, teams, rounds, objectives, competitive maps, combat replication and public-server security are not implemented. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md), [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md), and [M1.2 prediction/reconciliation design](docs/M1.2_PREDICTION_RECONCILIATION.md). The first competitive map, Kestrel Lock, now has original Blender greybox geometry and a two-player server-authoritative 3D movement test. It is not yet a complete competitive match.
 
 M0.3–M0.9 are historical renderer and environment-prototype milestones. They do not constitute acceptance of the final game.
 
@@ -22,7 +22,7 @@ npm run check
 npm start
 ```
 
-Open `http://127.0.0.1:8080`. Babylon.js and its glTF loader are installed locally by npm and served from `node_modules`; the running game does not fetch the engine from a third-party CDN. The server exposes only the two required engine bundle paths and the public game assets.
+Open `http://127.0.0.1:8080` for the industrial practice range, or `http://127.0.0.1:8080/?map=kestrel-lock` for the Kestrel Lock 1v1 movement test. Both players must use the same map URL when creating/joining a session. Babylon.js and its glTF loader are installed locally by npm and served from `node_modules`; the running game does not fetch the engine from a third-party CDN. The server exposes only the two required engine bundle paths and the public game assets.
 
 ## Controls
 
@@ -84,7 +84,7 @@ A passing SwiftShader check is not a GMA 3100 test. Windows 8.1 browser compatib
 
 ## Current implementation boundary
 
-The main Babylon.js practice scene is connected to the authoritative WebSocket session service. It predicts the local player's fixed-step movement, replays unacknowledged inputs after server snapshots, and interpolates remote-player snapshots. The separate two-client network-test page remains a protocol utility. Matchmaking, teams, rounds, objectives, production maps, combat replication, lag compensation, production-ready character/animation replication, and public-server security remain unimplemented. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
+The main Babylon.js practice scene is connected to the authoritative WebSocket session service. It predicts the local player's fixed-step movement, replays unacknowledged inputs after server snapshots, and interpolates remote-player snapshots. The separate two-client network-test page remains a protocol utility. Matchmaking, teams, rounds, objectives, complete competitive maps and match flow, combat replication, lag compensation, production-ready character/animation replication, and public-server security remain unimplemented. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
 
 
 ## M0.7 — Environment art overhaul (focused service-bay section)
@@ -166,3 +166,12 @@ Automated tests cover prediction, correction/replay, monotonic acknowledgement b
 ## M1.3 — Connection health and slow-consumer bounds
 
 The WebSocket server sends ping heartbeats every 30 seconds and terminates connections that fail to answer the prior heartbeat. Server-to-client buffered output is capped at 64 KiB per connection; a slow consumer is closed with a retry-later status instead of accumulating an unbounded snapshot backlog. Deterministic tests cover the heartbeat decision and backpressure threshold. See [M1.3 connection-health design](docs/M1.3_CONNECTION_HEALTH.md). This remains prototype connection hygiene, not production authentication, internet-scale capacity or anti-cheat.
+
+
+## M1.6 — Kestrel Lock 1v1 movement test
+
+Open `/?map=kestrel-lock` after `npm install`. This loads the original 160 × 120 m Blender greybox, the generated 102-triangle walkable-surface payload, and 77 explicitly tagged blocker boxes. Create a session and share its 12-character code with one other player who is also using the Kestrel URL. Kestrel sessions are capped at two players because only the two authored spawn positions have been validated.
+
+The server owns each player's XYZ position and applies the shared 20 Hz Kestrel movement profile. The browser predicts locally and reconciles acknowledged inputs; remote players interpolate X/Y/Z and yaw. Joining with a different map ID is rejected. The original training-range protocol and movement profile remain available at the default URL.
+
+This is not yet a competitive match. Player-player collision, teams, objective interactions, rounds, weapons, damage, hit validation and lag compensation remain unimplemented. Some map obstacles are not yet represented in the blocker export, and collision uses bounded horizontal substeps rather than a continuous capsule sweep. CI checks generated spawn clearance, server/client movement parity, a live two-client Kestrel WebSocket session, and a Chromium Kestrel render. CI does not test the E5200/GMA 3100.

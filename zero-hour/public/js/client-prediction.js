@@ -19,15 +19,27 @@ function copyPosition(position) {
  * Each command represents exactly one 20 Hz simulation tick.
  */
 export class ClientPrediction {
-  constructor({ position, stepSeconds = DEFAULT_STEP_SECONDS, maxPending = DEFAULT_MAX_PENDING } = {}) {
+  constructor({
+    position,
+    stepSeconds = DEFAULT_STEP_SECONDS,
+    maxPending = DEFAULT_MAX_PENDING,
+    movementStep = null
+  } = {}) {
     if (!Number.isFinite(stepSeconds) || stepSeconds <= 0) {
       throw new RangeError('stepSeconds must be positive and finite');
     }
     if (!Number.isSafeInteger(maxPending) || maxPending < 1) {
       throw new RangeError('maxPending must be a positive safe integer');
     }
+    if (movementStep !== null && typeof movementStep !== 'function') {
+      throw new TypeError('movementStep must be a function when supplied');
+    }
     this.stepSeconds = stepSeconds;
     this.maxPending = maxPending;
+    // The default remains the original training-range profile. A map-specific
+    // deterministic step can be injected with its immutable collision indexes.
+    this.movementStep = movementStep || ((position, input, seconds) =>
+      stepMovement(position, input, input.yaw, seconds));
     this.authoritativePosition = copyPosition(position);
     this.predictedPosition = copyPosition(position);
     this.pendingInputs = [];
@@ -62,11 +74,8 @@ export class ClientPrediction {
       strafe: command.strafe,
       yaw: command.yaw
     };
-    this.predictedPosition = stepMovement(
-      this.predictedPosition,
-      input,
-      input.yaw,
-      this.stepSeconds
+    this.predictedPosition = this.movementStep(
+      this.predictedPosition, input, this.stepSeconds
     );
     this.pendingInputs.push(input);
     this.lastSequence = input.sequence;
@@ -94,7 +103,7 @@ export class ClientPrediction {
 
     let replayed = { ...authoritative };
     for (const input of this.pendingInputs) {
-      replayed = stepMovement(replayed, input, input.yaw, this.stepSeconds);
+      replayed = this.movementStep(replayed, input, this.stepSeconds);
     }
     this.predictedPosition = replayed;
     return true;

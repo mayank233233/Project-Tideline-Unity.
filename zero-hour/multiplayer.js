@@ -379,7 +379,8 @@ export function attachMultiplayer(server) {
           player.session ||
           typeof message.sessionId !== 'string' ||
           !/^[A-F0-9]{12}$/.test(message.sessionId) ||
-          Object.keys(message).length !== 2
+          !['training-range', 'kestrel-lock'].includes(message.mapId) ||
+          Object.keys(message).length !== 3
         ) {
           send(socket, { type: 'error', code: 'INVALID_JOIN' });
           return;
@@ -387,6 +388,10 @@ export function attachMultiplayer(server) {
         const session = sessions.get(message.sessionId);
         if (!session) {
           send(socket, { type: 'error', code: 'SESSION_NOT_FOUND' });
+          return;
+        }
+        if (message.mapId !== session.mapId) {
+          send(socket, { type: 'error', code: 'SESSION_MAP_MISMATCH' });
           return;
         }
         if (session.players.size >= session.maxPlayers) {

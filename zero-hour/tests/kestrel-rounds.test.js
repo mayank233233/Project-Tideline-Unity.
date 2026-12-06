@@ -190,3 +190,26 @@ test('round snapshots reject inconsistent phase clocks and invalid scores', () =
   assert.equal(isValidKestrelRoundSnapshot(live), true);
   assert.equal(isValidKestrelRoundSnapshot({ ...live, nextRoundAt: 600 }), false);
 });
+
+test('round start rejects an imbalanced squad roster without moving any player', () => {
+  const players = makePlayers();
+  players[9].squad = 'alpha';
+  const before = players.map(player => [player.x, player.y, player.z, player.spawnSlot]);
+  const state = startKestrelRound(createKestrelRoundState(), players, spawns, 100);
+  assert.equal(state.phase, 'waiting');
+  assert.deepEqual(players.map(player => [player.x, player.y, player.z, player.spawnSlot]), before);
+});
+
+test('drawn intermission snapshots and forfeit results pass the shared validator', () => {
+  const players = makePlayers();
+  let state = startKestrelRound(createKestrelRoundState(), players, spawns, 100);
+  players[0].alive = false;
+  players[0].health = 0;
+  players[5].alive = false;
+  players[5].health = 0;
+  state = finishKestrelRound(state, players, 200, 'forfeit');
+  assert.equal(state.phase, 'intermission');
+  assert.equal(state.roundWinner, null);
+  assert.equal(state.resultReason, 'forfeit');
+  assert.equal(isValidKestrelRoundSnapshot(state), true);
+});

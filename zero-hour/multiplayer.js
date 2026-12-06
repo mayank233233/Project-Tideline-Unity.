@@ -5,6 +5,11 @@ import { stepMovement } from './public/shared/movement.js';
 import { createKestrelMovementProfile } from './public/shared/kestrel-movement.js';
 import { findKestrelContactRollbacks } from './public/shared/kestrel-player-contact.js';
 import { KESTREL_WEAPON, resolveKestrelShot } from './public/shared/kestrel-combat.js';
+import {
+  createKestrelRoundState,
+  advanceKestrelRound,
+  finishKestrelRound
+} from './public/shared/kestrel-rounds.js';
 import { consumeRateLimit } from './public/shared/rate-limit.js';
 import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
 
@@ -225,6 +230,7 @@ function snapshot(session) {
     sequence: session.sequence,
     serverTime: Math.floor(performance.now()),
     mapId: session.mapId,
+    ...(session.mapId === 'kestrel-lock' ? { round: session.round } : {}),
     players: Array.from(session.players.values(), player => ({
       id: player.id,
       x: player.x,
@@ -236,6 +242,10 @@ function snapshot(session) {
   };
 }
 
+function isCompetitiveKestrelSession(session) {
+  return Boolean(session && session.mapId === 'kestrel-lock' && session.maxPlayers === 10);
+}
+
 function removePlayer(player) {
   const session = player.session;
   if (!session || !session.players.has(player.id)) return;
@@ -243,10 +253,20 @@ function removePlayer(player) {
   if (Number.isSafeInteger(player.spawnSlot)) session.spawnSlots.delete(player.spawnSlot);
   player.spawnSlot = null;
   player.team = null;
+  player.squad = null;
   player.session = null;
   if (session.players.size === 0) {
     sessions.delete(session.code);
     return;
+  }
+  if (isCompetitiveKestrelSession(session) && session.round.phase === 'live' &&
+      session.players.size < session.maxPlayers) {
+    session.round = finishKestrelRound(
+      session.round,
+      Array.from(session.players.values()),
+      performance.now(),
+      'forfeit'
+    );
   }
   for (const peer of session.players.values()) {
     send(peer.socket, { type: 'player-left', id: player.id });
@@ -325,7 +345,9 @@ export function attachMultiplayer(server) {
       player.lastFireSequence = 0;
       player.lastFireAt = Number.NEGATIVE_INFINITY;
       const spawn = KESTREL_SPAWNS[slot];
+      const alphaTeam = session.round?.sidesSwapped ? 'defenders' : 'attackers';
       player.team = spawn.team;
+      player.squad = spawn.team === alphaTeam ? 'alpha' : 'bravo';
       player.x = spawn.x;
       player.y = spawn.y;
       player.z = spawn.z;
@@ -333,6 +355,7 @@ export function attachMultiplayer(server) {
       player.yaw = Math.PI;
     } else {
       player.team = null;
+      player.squad = null;
       player.x = SPAWN_X_POSITIONS[slot];
       player.y = undefined;
       player.z = 4;
@@ -432,7 +455,8 @@ export function attachMultiplayer(server) {
         const maxPlayers = mapId === 'kestrel-lock' ? KESTREL_MAX_PLAYERS : MAX_PLAYERS;
         const session = {
           code: sessionCode, mapId, maxPlayers,
-          players: new Map(), spawnSlots: new Set(), sequence: 0
+          players: new Map(), spawnSlots: new Set(), sequence: 0,
+          round: mapId === 'kestrel-lock' ? createKestrelRoundState() : null
         };
         sessions.set(sessionCode, session);
         join(player, session);
@@ -491,6 +515,11 @@ export function attachMultiplayer(server) {
           return;
         }
         player.lastFireSequence = message.sequence;
+        if (isCompetitiveKestrelSession(player.session) &&
+            player.session.round.phase !== 'live') {
+          send(socket, { type: 'error', code: 'ROUND_NOT_LIVE' });
+          return;
+        }
         if (!player.alive) {
           send(socket, { type: 'error', code: 'PLAYER_ELIMINATED' });
           return;
@@ -628,6 +657,7 @@ export function attachMultiplayer(server) {
             player.lastProcessedInputSequence = command.sequence;
             if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
             if (!player.alive) continue;
+            if (isCompetitiveKestrelSession(session) && session.round.phase !== 'live') continue;
             player.yaw = command.yaw;
             if (session.mapId === 'kestrel-lock') player.pitch = command.pitch;
 
@@ -661,6 +691,15 @@ export function attachMultiplayer(server) {
               player.z = rollback.z;
             }
           }
+        }
+
+        if (isCompetitiveKestrelSession(session)) {
+          session.round = advanceKestrelRound(
+            session.round,
+            Array.from(session.players.values()),
+            KESTREL_SPAWNS,
+            now
+          );
         }
 
         // Count every elapsed deadline, including skipped work after a long stall.

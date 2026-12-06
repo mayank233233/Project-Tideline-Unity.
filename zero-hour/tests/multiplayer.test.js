@@ -744,6 +744,92 @@ test('Kestrel pulse fire resolves aim, cover, damage and elimination on the serv
   await deniedFire;
 });
 
+
+test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respawns on the next round', async t => {
+  const roundPort = port + 7000;
+  const roundBase = 'http://127.0.0.1:' + roundPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(roundPort) },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(roundBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel round authority server did not start');
+
+  const clients = await Promise.all(Array.from({ length: 11 }, () =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket('ws://127.0.0.1:' + roundPort + '/ws');
+      socket.once('open', () => resolve(socket));
+      socket.once('error', reject);
+    })
+  ));
+  t.after(() => { for (const socket of clients) socket.close(); });
+
+  const createdPromise = waitMessage(clients[0], message => message.type === 'created');
+  clients[0].send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  for (let index = 1; index < 10; index++) {
+    const joinedPromise = waitMessage(clients[index], message => message.type === 'joined');
+    clients[index].send(JSON.stringify({
+      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+    }));
+    await joinedPromise;
+  }
+
+  const firstRound = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 && message.round?.phase === 'live'
+  );
+  assert.equal(firstRound.round.number, 1);
+  assert.equal(firstRound.round.scoreAlpha, 0);
+  assert.equal(firstRound.round.scoreBravo, 0);
+  assert.equal(firstRound.players.filter(player => player.team === 'attackers').length, 5);
+  assert.equal(firstRound.players.filter(player => player.team === 'defenders').length, 5);
+
+  clients[0].close();
+  const forfeited = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 9 && message.round?.phase === 'intermission'
+  );
+  assert.equal(forfeited.round.roundWinner, 'bravo');
+  assert.equal(forfeited.round.resultReason, 'forfeit');
+  assert.equal(forfeited.round.scoreAlpha, 0);
+  assert.equal(forfeited.round.scoreBravo, 1);
+
+  const rejoinedPromise = waitMessage(clients[10], message => message.type === 'joined');
+  clients[10].send(JSON.stringify({
+    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+  }));
+  await rejoinedPromise;
+  const fullIntermission = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 && message.round?.phase === 'intermission'
+  );
+  assert.equal(fullIntermission.players.filter(player => player.team === 'attackers').length, 5);
+  assert.equal(fullIntermission.players.filter(player => player.team === 'defenders').length, 5);
+
+  const secondRound = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.round?.number === 2 && message.round.phase === 'live'
+  );
+  assert.equal(secondRound.round.scoreAlpha, 0);
+  assert.equal(secondRound.round.scoreBravo, 1);
+  assert.ok(secondRound.players.every(player => player.alive && player.health === 100));
+  const layout = JSON.parse(readFileSync(
+    new URL('../maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
+  ));
+  for (const player of secondRound.players) {
+    assert.ok(layout.teamSpawns[player.team].some(([x, y, z]) =>
+      x === player.x && y === player.y && z === player.z
+    ), 'respawns must use authored team spawn points');
+  }
+});
+
 test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
   const contactPort = port + 2000;
   const contactBase = 'http://127.0.0.1:' + contactPort;

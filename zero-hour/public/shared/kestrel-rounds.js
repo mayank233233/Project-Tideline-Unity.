@@ -47,24 +47,51 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
     !['waiting', 'intermission'].includes(round.phase) ||
     !Array.isArray(players) || players.length !== requiredPlayers ||
     !Array.isArray(spawns) || spawns.length !== 10 ||
-    !Number.isFinite(now) || !Number.isSafeInteger(requiredPlayers) || requiredPlayers < 2
+    !Number.isFinite(now) || !Number.isSafeInteger(requiredPlayers) ||
+    requiredPlayers !== 10
   ) return round;
+
+  const spawnCounts = { attackers: 0, defenders: 0 };
+  for (const spawn of spawns) {
+    if (!spawn || !['attackers', 'defenders'].includes(spawn.team) ||
+        ![spawn.x, spawn.y, spawn.z].every(Number.isFinite)) return round;
+    spawnCounts[spawn.team]++;
+  }
+  if (spawnCounts.attackers !== 5 || spawnCounts.defenders !== 5) return round;
 
   const nextNumber = round.number + 1;
   if (nextNumber > KESTREL_ROUND_RULES.regulationRounds) return round;
   const swapSides = nextNumber === KESTREL_ROUND_RULES.sideSwapAfterRound + 1 &&
     !round.sidesSwapped;
   const occupiedSlots = new Set();
+  const playerIds = new Set();
+  const squadCounts = { alpha: 0, bravo: 0 };
   const assignments = [];
 
   // Validate the complete roster before mutating any player.
   for (const player of players) {
     if (
-      !player || !['alpha', 'bravo'].includes(player.squad) ||
+      !player || typeof player.id !== 'string' || playerIds.has(player.id) ||
+      !['alpha', 'bravo'].includes(player.squad) ||
       !['attackers', 'defenders'].includes(player.team) ||
       !Number.isSafeInteger(player.spawnSlot) ||
-      player.spawnSlot < 0 || player.spawnSlot >= spawns.length
+      player.spawnSlot < 0 || player.spawnSlot >= spawns.length ||
+      !Array.isArray(player.inputQueue) ||
+      !Number.isSafeInteger(player.lastReceivedInputSequence) ||
+      !Number.isSafeInteger(player.lastProcessedInputSequence)
     ) return round;
+    playerIds.add(player.id);
+    squadCounts[player.squad]++;
+
+    const expectedCurrentTeam = round.sidesSwapped
+      ? (player.squad === 'alpha' ? 'defenders' : 'attackers')
+      : (player.squad === 'alpha' ? 'attackers' : 'defenders');
+    if (player.team !== expectedCurrentTeam) return round;
+    const currentSlot = player.team === 'attackers'
+      ? player.spawnSlot % 5
+      : (player.spawnSlot % 5) + 5;
+    if (currentSlot !== player.spawnSlot) return round;
+
     const lane = player.spawnSlot % 5;
     const team = swapSides
       ? (player.squad === 'alpha' ? 'defenders' : 'attackers')
@@ -75,6 +102,7 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
     occupiedSlots.add(slot);
     assignments.push({ player, slot, team, spawn });
   }
+  if (squadCounts.alpha !== 5 || squadCounts.bravo !== 5 || occupiedSlots.size !== 10) return round;
 
   for (const { player, slot, team, spawn } of assignments) {
     player.spawnSlot = slot;
@@ -106,7 +134,7 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
 export function finishKestrelRound(round, players, now, reason) {
   if (!validRoundState(round) || round.phase !== 'live' ||
       !Array.isArray(players) || !Number.isFinite(now) ||
-      !['elimination', 'time'].includes(reason)) return round;
+      !['elimination', 'time', 'forfeit'].includes(reason)) return round;
 
   const alive = aliveSquadCounts(players);
   let winner = null;
@@ -144,6 +172,9 @@ export function advanceKestrelRound(round, players, spawns, now, requiredPlayers
     return startKestrelRound(round, players, spawns, now, requiredPlayers);
   }
   if (round.phase === 'live') {
+    if (players.length < requiredPlayers) {
+      return finishKestrelRound(round, players, now, 'forfeit');
+    }
     const alive = aliveSquadCounts(players);
     if (alive.alpha === 0 || alive.bravo === 0) {
       return finishKestrelRound(round, players, now, 'elimination');
@@ -170,7 +201,7 @@ export function isValidKestrelRoundSnapshot(round) {
       !Number.isSafeInteger(round.scoreBravo) || round.scoreBravo < 0 ||
       ![null, 'alpha', 'bravo'].includes(round.matchWinner) ||
       ![null, 'alpha', 'bravo'].includes(round.roundWinner) ||
-      ![null, 'elimination', 'time'].includes(round.resultReason) ||
+      ![null, 'elimination', 'time', 'forfeit'].includes(round.resultReason) ||
       typeof round.sidesSwapped !== 'boolean') return false;
 
   if (round.endsAt !== null && !Number.isFinite(round.endsAt)) return false;
@@ -188,7 +219,8 @@ export function isValidKestrelRoundSnapshot(round) {
   if (round.phase === 'intermission') {
     return round.number >= 1 && round.endsAt === null &&
       round.nextRoundAt !== null && round.matchWinner === null &&
-      round.roundWinner !== null && round.resultReason !== null;
+      round.resultReason !== null &&
+      [null, 'alpha', 'bravo'].includes(round.roundWinner);
   }
   return round.number >= 1 && round.endsAt === null &&
     round.nextRoundAt === null && round.resultReason !== null;

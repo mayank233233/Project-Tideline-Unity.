@@ -119,9 +119,18 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
 export function createKestrelMovementProfile(surfaceData, blockerData, config = {}) {
   const surfaceIndex = buildKestrelSurfaceIndex(surfaceData);
   const blockerIndex = buildKestrelBlockerIndex(blockerData);
-  const step = (position, command, deltaSeconds) => stepKestrelMovement(
-    position, command, command.yaw, deltaSeconds,
-    surfaceIndex, blockerIndex, config
-  );
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new TypeError('Kestrel movement profile config must be an object');
+  }
+  const fixedConfig = Object.freeze({ ...config });
+  const step = (position, command, deltaSeconds) => {
+    if (!command || typeof command !== 'object') {
+      throw new TypeError('Kestrel movement command must be an object');
+    }
+    return stepKestrelMovement(
+      position, command, command.yaw, deltaSeconds,
+      surfaceIndex, blockerIndex, fixedConfig
+    );
+  };
   return Object.freeze({ mapId: 'kestrel-lock', step });
 }

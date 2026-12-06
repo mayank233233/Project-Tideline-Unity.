@@ -353,7 +353,14 @@
       "from": "switch_court",
       "to": "turbine_approach",
       "route": "central",
-      "seconds": 11
+      "seconds": 11,
+      "waypoints": [
+        [
+          96,
+          0,
+          26
+        ]
+      ]
     },
     {
       "from": "switch_court",

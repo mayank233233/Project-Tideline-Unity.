@@ -130,6 +130,10 @@ test('ridge gantry plaza does not mask descending route ramps', t => {
     item.from === 'ridge_gantry' && item.to === 'switch_court');
   assert.deepEqual(serviceExit?.waypoints, [[75, 0, 54]],
     'the service exit must pass east of the switch-court angled cover');
+  const turbineAccess = layout.edges.find(item =>
+    item.from === 'switch_court' && item.to === 'turbine_approach');
+  assert.deepEqual(turbineAccess?.waypoints, [[96, 0, 26]],
+    'turbine access must pass east of the ridge guardrail end and west of the turbine wall');
 
   for (const edgeId of [
     'ridge_gantry -> turbine_approach',

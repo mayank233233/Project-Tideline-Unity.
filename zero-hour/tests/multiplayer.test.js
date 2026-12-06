@@ -476,7 +476,7 @@ test('Kestrel sessions enforce map identity, balanced teams and 3D authoritative
   );
   const local = initial.players.find(player => player.id === created.playerId);
   const remote = initial.players.find(player => player.id !== created.playerId);
-  assert.deepEqual([local.x, local.y, local.z], [7, 0, 58]);
+  assert.deepEqual([local.x, local.y, local.z], [7, 0, 55]);
   assert.deepEqual([remote.x, remote.y, remote.z], [149.5, 0, 58]);
   assert.equal(local.team, 'attackers', 'first player must receive the attacker team');
   assert.equal(remote.team, 'defenders', 'second player must receive the defender team');

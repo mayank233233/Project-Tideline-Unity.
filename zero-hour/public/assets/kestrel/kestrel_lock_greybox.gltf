@@ -455,7 +455,7 @@
 		{
 			"bufferView":20,
 			"componentType":5126,
-			"count":864,
+			"count":888,
 			"max":[
 				161,
 				14.100000381469727,
@@ -471,19 +471,19 @@
 		{
 			"bufferView":21,
 			"componentType":5126,
-			"count":864,
+			"count":888,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":22,
 			"componentType":5126,
-			"count":864,
+			"count":888,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":23,
 			"componentType":5123,
-			"count":1404,
+			"count":1440,
 			"type":"SCALAR"
 		},
 		{
@@ -678,80 +678,80 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":10368,
+			"byteLength":10656,
 			"byteOffset":161844,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10368,
-			"byteOffset":172212,
+			"byteLength":10656,
+			"byteOffset":172500,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":6912,
-			"byteOffset":182580,
+			"byteLength":7104,
+			"byteOffset":183156,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2808,
-			"byteOffset":189492,
+			"byteLength":2880,
+			"byteOffset":190260,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":14400,
-			"byteOffset":192300,
+			"byteOffset":193140,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":14400,
-			"byteOffset":206700,
+			"byteOffset":207540,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":9600,
-			"byteOffset":221100,
+			"byteOffset":221940,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":3648,
-			"byteOffset":230700,
+			"byteOffset":231540,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":8064,
-			"byteOffset":234348,
+			"byteOffset":235188,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":8064,
-			"byteOffset":242412,
+			"byteOffset":243252,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":5376,
-			"byteOffset":250476,
+			"byteOffset":251316,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2376,
-			"byteOffset":255852,
+			"byteOffset":256692,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":258228,
+			"byteLength":259068,
 			"uri":"kestrel_lock_greybox.bin"
 		}
 	]

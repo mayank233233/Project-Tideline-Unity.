@@ -3,12 +3,18 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   buildKestrelSurfaceIndex,
+  isKestrelPlayerOverlappingBlocker,
   sampleKestrelWalkableHeight,
+  validateKestrelBlockerData,
   validateKestrelCollisionData
 } from '../public/shared/kestrel-collision.js';
 
 const collisionData = JSON.parse(await readFile(
   new URL('../public/assets/kestrel/kestrel_lock_collision.json', import.meta.url),
+  'utf8'
+));
+const blockerData = JSON.parse(await readFile(
+  new URL('../public/assets/kestrel/kestrel_lock_blockers.json', import.meta.url),
   'utf8'
 ));
 
@@ -53,4 +59,48 @@ test('collision export rejects malformed and degenerate data', () => {
     triangles: [[[0, 0, 0], [1, 0, 1], [2, 0, 2]]]
   };
   assert.throws(() => buildKestrelSurfaceIndex(degenerate), /degenerate/);
+});
+
+test('Kestrel structural and cover blockers are exported as explicit oriented boxes', () => {
+  assert.equal(validateKestrelBlockerData(blockerData), blockerData);
+  assert.ok(blockerData.boxCount >= 20);
+  assert.equal(blockerData.boxCount, blockerData.boxes.length);
+  assert.ok(blockerData.boxes.some(box => Math.abs(box.yaw) > 0.01),
+    'rotated cover must retain its authored yaw');
+});
+
+test('player capsule overlap respects blocker height and horizontal radius', () => {
+  const data = {
+    schemaVersion: 1,
+    mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'test wall', center: [0, 1, 0], halfExtents: [2, 1, 0.2], yaw: 0 }]
+  };
+  assert.equal(isKestrelPlayerOverlappingBlocker(data, 0, 0, 0, 0.3, 1.8), true);
+  assert.equal(isKestrelPlayerOverlappingBlocker(data, 0, 2.1, 0, 0.3, 1.8), false);
+  assert.equal(isKestrelPlayerOverlappingBlocker(data, 0, 0, 0.6, 0.3, 1.8), false);
+  assert.equal(isKestrelPlayerOverlappingBlocker(data, 2.25, 0, 0, 0.3, 1.8), true);
+});
+
+test('rotated blocker boxes transform player positions into authored local space', () => {
+  const data = {
+    schemaVersion: 1,
+    mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'rotated wall', center: [10, 1, 10], halfExtents: [2, 1, 0.2], yaw: Math.PI / 2 }]
+  };
+  assert.equal(isKestrelPlayerOverlappingBlocker(data, 10, 0, 11.9, 0.3, 1.8), true);
+  assert.equal(isKestrelPlayerOverlappingBlocker(data, 11.9, 0, 10, 0.3, 1.8), false);
+});
+
+test('blocker validation rejects non-finite and non-positive extents', () => {
+  assert.throws(() => validateKestrelBlockerData({}), TypeError);
+  const invalid = {
+    ...blockerData,
+    boxes: [{ name: 'bad', center: [0, 0, 0], halfExtents: [1, 0, 1], yaw: 0 }],
+    boxCount: 1
+  };
+  assert.throws(() => validateKestrelBlockerData(invalid), TypeError);
 });

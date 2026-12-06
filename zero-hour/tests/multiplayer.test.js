@@ -394,7 +394,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   c.close();
   await threePlayersPromise;
   const eRejoinedPromise = waitMessage(e, m => m.type === 'joined');
-  e.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  e.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'training-range' }));
   await eRejoinedPromise;
   const rejoinedSnapshot = await waitMessage(a, m => m.type === 'snapshot' && m.players.length === 4);
   const rejoinedXs = rejoinedSnapshot.players.map(player => player.x).sort((x, y) => x - y);

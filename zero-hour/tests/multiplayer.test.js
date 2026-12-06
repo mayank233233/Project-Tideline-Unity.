@@ -479,6 +479,21 @@ test('Kestrel sessions enforce map identity, two-player capacity and 3D authorit
   assert.deepEqual([remote.x, remote.y, remote.z], [151, 0, 60]);
   assert.equal(local.yaw, Math.PI, 'attacker spawn must face its south-facing exit');
   assert.equal(remote.yaw, Math.PI, 'defender spawn must face its south-facing exit');
+  // Both authored spawn points must be valid grounded states, not merely coordinates
+  // that happen to appear in the initial snapshot. Verify each protected exit is walkable.
+  assert.deepEqual(stepKestrelAuthority(
+    { x: local.x, y: local.y, z: local.z },
+    { forward: 0, strafe: 0, yaw: local.yaw }
+  ), { x: local.x, y: local.y, z: local.z }, 'attacker spawn must be grounded and blocker-free');
+  assert.deepEqual(stepKestrelAuthority(
+    { x: remote.x, y: remote.y, z: remote.z },
+    { forward: 0, strafe: 0, yaw: remote.yaw }
+  ), { x: remote.x, y: remote.y, z: remote.z }, 'defender spawn must be grounded and blocker-free');
+  const defenderExit = stepKestrelAuthority(
+    { x: remote.x, y: remote.y, z: remote.z },
+    { forward: 1, strafe: 0, yaw: remote.yaw }
+  );
+  assert.ok(defenderExit.z > remote.z, 'defender spawn must have a clear south-facing exit');
 
   const prediction = new ClientPrediction({
     position: { x: local.x, y: local.y, z: local.z },

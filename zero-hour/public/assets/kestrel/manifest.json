@@ -32,7 +32,7 @@
       "blendSource": "kestrel_lock_greybox.blend",
       "meshCount": 8,
       "primitiveDrawCalls": 8,
-      "triangleCount": 3794,
+      "triangleCount": 3806,
       "materialNames": [
         "Concrete",
         "Floor",

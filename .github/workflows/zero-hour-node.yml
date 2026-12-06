@@ -161,14 +161,14 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("available=" + ("true" if valid else "false") + "\n")
           if not valid:
-              print("::error::Matched-condition production screenshots were not both visually valid.")
+              print("::error::One or more production screenshots failed visual validation.")
               raise SystemExit(1)
           PY
-      - name: Upload matched-condition visual comparison
+      - name: Upload production visual evidence
         if: success() && steps.visual-captures.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: zero-hour-m0.9-visual-comparison
+          name: zero-hour-production-visual-evidence
           path: |
             ${{ runner.temp }}/zero-hour-m0.8-baseline.png
             ${{ runner.temp }}/zero-hour-m0.9-preview.png

@@ -293,10 +293,7 @@
           30
         ]
       ],
-      "guardrailSegments": [
-        3,
-        4
-      ]
+      "guardrailSegments": []
     },
     {
       "from": "north_approach",

@@ -52,7 +52,7 @@ def create_materials():
         MATERIALS[name] = material
 
 
-def add_mesh(name, vertices, faces, material, walkable=False):
+def add_mesh(name, vertices, faces, material, walkable=False, walkable_face_index=None):
     mesh = bpy.data.meshes.new(name + "_mesh")
     mesh.from_pydata([game_to_blender(v) for v in vertices], [], faces)
     mesh.materials.append(MATERIALS[material])
@@ -61,6 +61,7 @@ def add_mesh(name, vertices, faces, material, walkable=False):
     bpy.context.collection.objects.link(obj)
     if walkable:
         obj["zero_hour_walkable"] = True
+        obj["zero_hour_walkable_face_index"] = int(walkable_face_index)
     OBJECTS.append(obj)
     return obj
 
@@ -82,7 +83,8 @@ def add_box(name, center, dimensions, material="Concrete", yaw=0.0, walkable=Fal
         (0, 4, 5, 1), (1, 5, 7, 3),
         (3, 7, 6, 2), (2, 6, 4, 0),
     ]
-    return add_mesh(name, vertices, faces, material, walkable=walkable)
+    return add_mesh(name, vertices, faces, material, walkable=walkable,
+                     walkable_face_index=1 if walkable else None)
 
 
 def add_cylinder(name, center, radius, height, material="Metal", segments=12):
@@ -126,7 +128,7 @@ def add_ramp(name, start, end, width, material, thickness=0.9):
         (0, 4, 5, 1), (1, 5, 6, 2),
         (2, 6, 7, 3), (3, 7, 4, 0),
     ]
-    return add_mesh(name, vertices, faces, material, walkable=True)
+    return add_mesh(name, vertices, faces, material, walkable=True, walkable_face_index=0)
 
 
 def add_polygon_floor(name, boundary, y, material):
@@ -366,9 +368,11 @@ def export_walkable_surfaces():
             continue
         mesh = obj.data
         mesh.update()
+        top_face_index = obj.get("zero_hour_walkable_face_index")
         for polygon in mesh.polygons:
-            # The authored walkable tops face upward in Blender's Z-up space.
-            if polygon.normal.z < 0.70:
+            # The builder explicitly identifies the top face: face 1 for boxes,
+            # face 0 for sloped route decks. Never infer it from material/normals.
+            if polygon.index != top_face_index:
                 continue
             indices = list(polygon.vertices)
             if len(indices) < 3:

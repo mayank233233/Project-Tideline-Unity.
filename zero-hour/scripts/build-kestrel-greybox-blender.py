@@ -392,7 +392,7 @@ def export_walkable_surfaces():
     }
     path = RUNTIME_DIR / "kestrel_lock_collision.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(output, separators=(",", ":")) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(output, separators=(",", ":")) + "\n", encoding="utf-8")
     print("ZERO_HOUR_KESTREL_COLLISION " + json.dumps({
         "file": str(path), "triangleCount": len(triangles),
         "walkableObjects": sum(1 for obj in bpy.data.objects if obj.type == "MESH" and obj.get("zero_hour_walkable")),

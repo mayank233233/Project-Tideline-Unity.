@@ -148,6 +148,39 @@ test('ridge gantry plaza does not mask descending route ramps', t => {
   }
 });
 
+test('defender routes use the authored service portal through the dam face', t => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const expectedBlockers = [
+    'Kestrel dam face',
+    'Kestrel dam face south',
+    'Kestrel dam service header',
+    'Defender dam service gate_pillar',
+    'Defender dam service gate_lintel'
+  ];
+  for (const name of expectedBlockers) {
+    assert.ok(blockers.boxes.some(box => box.name === name),
+      'the dam portal must retain its structural component: ' + name);
+  }
+
+  for (const [from, to, seconds] of [
+    ['defender_spawn', 'defender_north', 16],
+    ['defender_spawn', 'defender_south', 10],
+    ['defender_mid', 'east_switchyard', 14]
+  ]) {
+    const edge = layout.edges.find(item => item.from === from && item.to === to);
+    assert.ok(edge, from + ' -> ' + to + ' must exist');
+    assert.deepEqual(edge.waypoints, [
+      [151, 0, 72], [144, 0, 72], [140, 0, 72]
+    ], from + ' -> ' + to + ' must use the shared dam service portal');
+    assert.equal(edge.seconds, seconds);
+    const result = auditEdge(profile, nodes, edge);
+    assert.equal(result.status, 'reached',
+      from + ' -> ' + to + ' must clear the dam portal and surrounding buttresses; got ' +
+      JSON.stringify(result));
+  }
+});
+
 test('authored waypoints clear switch-court supports and provide an open attacker spawn exit', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));

@@ -463,9 +463,12 @@ def build_spawn_pockets(layout):
 
 
 def build_landmarks():
-    # The dam is the map's dominant silhouette. Its service details are visual-only:
-    # none of these thin panels are exported as walkable surfaces or blockers.
-    add_box("Kestrel dam face", (147, 9, 62), (3.0, 19.0, 48.0), "Concrete", blocker=True)
+    # The dam stays visually continuous, but a controlled service portal
+    # connects the defender apron to the west side without deleting the wall.
+    add_box("Kestrel dam face", (147, 9, 53), (3.0, 19.0, 30.0), "Concrete", blocker=True)
+    add_box("Kestrel dam face south", (147, 9, 81), (3.0, 19.0, 10.0), "Concrete", blocker=True)
+    add_box("Kestrel dam service header", (147, 12.0, 72), (3.0, 13.0, 8.0), "Concrete", blocker=True)
+    add_gate("Defender dam service gate", (147, 72), 0, "z", 8.0, 5.5)
     for z in (43, 54, 66, 78):
         add_box("Dam buttress", (144.6, 5.5, z), (4.0, 11.0, 2.4), "DarkMetal", blocker=True)
     # West-facing flood-level gauge: a readable landmark from the lower deck.

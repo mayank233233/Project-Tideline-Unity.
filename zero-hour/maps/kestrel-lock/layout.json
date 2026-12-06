@@ -441,7 +441,24 @@
       "from": "defender_spawn",
       "to": "defender_north",
       "route": "defender",
-      "seconds": 10
+      "seconds": 16,
+      "waypoints": [
+        [
+          151,
+          0,
+          72
+        ],
+        [
+          144,
+          0,
+          72
+        ],
+        [
+          140,
+          0,
+          72
+        ]
+      ]
     },
     {
       "from": "defender_spawn",
@@ -453,13 +470,47 @@
       "from": "defender_mid",
       "to": "east_switchyard",
       "route": "defender",
-      "seconds": 8
+      "seconds": 14,
+      "waypoints": [
+        [
+          151,
+          0,
+          72
+        ],
+        [
+          144,
+          0,
+          72
+        ],
+        [
+          140,
+          0,
+          72
+        ]
+      ]
     },
     {
       "from": "defender_spawn",
       "to": "defender_south",
       "route": "defender",
-      "seconds": 10
+      "seconds": 10,
+      "waypoints": [
+        [
+          151,
+          0,
+          72
+        ],
+        [
+          144,
+          0,
+          72
+        ],
+        [
+          140,
+          0,
+          72
+        ]
+      ]
     },
     {
       "from": "turbine_approach",

@@ -44,8 +44,8 @@
 <!-- route ribbons -->
 <path class="lane ridge" d="M12 60L33 32 61 16 94 22 119 23"/>
 <path class="lane central" d="M12 60L37 60 76 60 103 60 94 22"/>
-<path class="lane central" d="M76 60L103 60 94 98 119 98"/>
-<path class="lane drain" d="M12 60L34 89 64 104 94 98 119 98"/>
+<path class="lane central" d="M76 60L103 60 94 98 123 98"/>
+<path class="lane drain" d="M12 60L34 89 64 104 94 98 123 98"/>
 <path class="lane defender" d="M151 60L139 35 94 22"/>
 <path class="lane defender" d="M151 60L148 60 103 60"/>
 <path class="lane defender" d="M151 60L139 87 94 98"/>

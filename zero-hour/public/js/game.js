@@ -288,6 +288,8 @@ async function startGameClient() {
   window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
 
   const input = new InputController({ sensitivity: 0.0025 });
+  // Kestrel spawn compounds open south; face the usable exit before the first input.
+  if (isKestrel) input.yaw = Math.PI;
   const state = {
     score: 0,
     playing: false,

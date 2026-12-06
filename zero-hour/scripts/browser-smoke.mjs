@@ -157,6 +157,7 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
     return {
       ok: runtime.assetLoaded === true &&
         runtime.environmentMeshCount >= 6 &&
+        (runtime.environmentVersion !== 'kestrel' || runtime.environmentTextureMapCount === 8) &&
         drawCalls > 0 &&
         activeMeshes > 0 &&
         visibleGeometrySamples >= 8 &&
@@ -164,6 +165,7 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
       scene: runtime.environmentVersion,
       canvas: [canvas.width, canvas.height],
       renderScale: runtime.renderScale,
+      textureMapCount: runtime.environmentTextureMapCount,
       cameraPosition: [runtime.camera.position.x, runtime.camera.position.y, runtime.camera.position.z],
       cameraRotation: [runtime.camera.rotation.x, runtime.camera.rotation.y, runtime.camera.rotation.z],
       cameraForward: runtime.camera.getDirection(BABYLON.Axis.Z).asArray(),

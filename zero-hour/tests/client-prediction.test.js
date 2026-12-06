@@ -72,6 +72,22 @@ test('rejects future acknowledgements, sequence gaps and malformed commands', ()
   assert.throws(() => prediction.reconcile({ x: 0, z: 8.5 }, 2), RangeError);
 });
 
+test('a rejected map movement step preserves the last valid predicted position', () => {
+  const spawn = { x: 2, y: 1, z: 3 };
+  const prediction = new ClientPrediction({
+    position: spawn,
+    movementStep: () => null
+  });
+  assert.deepEqual(
+    prediction.predict({ sequence: 1, forward: 1, strafe: 0, yaw: 0 }),
+    spawn
+  );
+  assert.deepEqual(prediction.predictedPosition, spawn);
+  assert.equal(prediction.reconcile(spawn, 0), true);
+  assert.deepEqual(prediction.predictedPosition, spawn,
+    'replay of an unacknowledged rejected command must retain the authoritative state');
+});
+
 test('bounds pending prediction history', () => {
   const prediction = new ClientPrediction({ position: { x: 0, z: 8.5 }, maxPending: 2 });
   prediction.predict({ sequence: 1, forward: 0, strafe: 0, yaw: 0 });

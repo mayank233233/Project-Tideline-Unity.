@@ -16,7 +16,14 @@
   <div id="crosshair"></div>
   <div id="hit-marker"></div>
   <div id="toast"></div>
-  <section id="menu"><button id="start-button" type="button">Start test</button></section>
+  <section id="menu">
+    <button id="start-button" type="button">Start test</button>
+    <input id="session-code" aria-label="Session code">
+    <button id="create-session-button" type="button">Create session</button>
+    <button id="join-session-button" type="button">Join session</button>
+    <button id="leave-session-button" type="button">Leave session</button>
+    <output id="network-status">DISCONNECTED</output>
+  </section>
   <section id="pause-panel" class="hidden"><p class="panel-copy">Paused</p><button id="resume-button" type="button">Resume</button></section>
   <output id="browser-smoke-result">Running browser smoke test…</output>
 
@@ -39,14 +46,87 @@
         const menu = document.getElementById('menu');
         const pausePanel = document.getElementById('pause-panel');
         const startButton = document.getElementById('start-button');
+        const createSessionButton = document.getElementById('create-session-button');
         const runtime = window.__zeroHour || {};
+        const networkSmoke = {
+          sessionCreated: false,
+          inputTicks: 0,
+          inputAcknowledged: false,
+          predictionReconciled: false,
+          pendingInputsCleared: false,
+          movementDistance: 0,
+          error: null
+        };
+        const waitFor = (predicate, attempt, onTimeout, onReady) => {
+          if (predicate()) { onReady(); return; }
+          if (attempt >= 80) { onTimeout(); return; }
+          setTimeout(() => waitFor(predicate, attempt + 1, onTimeout, onReady), 50);
+        };
         if (startButton) startButton.click();
+        if (createSessionButton) createSessionButton.click();
 
-        setTimeout(() => {
+        const runNetworkSmoke = () => {
+          const network = runtime.network;
+          if (!network || !network.connected || !network.predictedPosition || !network.advanceSimulationForTest) {
+            networkSmoke.error = 'network session or deterministic smoke hook unavailable';
+            sampleAfterFrames(0);
+            return;
+          }
+          networkSmoke.sessionCreated = /^[A-F0-9]{6}$/.test(network.sessionId || '');
+          const start = network.authoritativePosition || network.predictedPosition;
+          const firstSequence = network.lastSentInputSequence;
           window.dispatchEvent(new KeyboardEvent('keydown', {
-            code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
+            code: 'KeyW', key: 'w', bubbles: true, cancelable: true
           }));
-          const sampleAfterFrames = attempt => {
+          networkSmoke.inputTicks = network.advanceSimulationForTest(0.15);
+          window.dispatchEvent(new KeyboardEvent('keyup', {
+            code: 'KeyW', key: 'w', bubbles: true, cancelable: true
+          }));
+          const expectedAck = firstSequence + networkSmoke.inputTicks;
+          waitFor(
+            () => network.lastAcknowledgedInputSequence >= expectedAck && network.pendingInputCount === 0,
+            0,
+            () => {
+              networkSmoke.error = 'server did not acknowledge the browser prediction queue';
+              sampleAfterFrames(0);
+            },
+            () => {
+              const predicted = network.predictedPosition;
+              const authoritative = network.authoritativePosition;
+              networkSmoke.inputAcknowledged = network.lastAcknowledgedInputSequence >= expectedAck;
+              networkSmoke.pendingInputsCleared = network.pendingInputCount === 0;
+              networkSmoke.predictionReconciled = !!predicted && !!authoritative &&
+                Math.abs(predicted.x - authoritative.x) < 0.002 &&
+                Math.abs(predicted.z - authoritative.z) < 0.002;
+              networkSmoke.movementDistance = Math.hypot(authoritative.x - start.x, authoritative.z - start.z);
+              if (networkSmoke.movementDistance < 0.1) {
+                networkSmoke.error = 'authoritative server position did not reflect the browser W input';
+              }
+              window.dispatchEvent(new KeyboardEvent('keydown', {
+                code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
+              }));
+              const pauseAck = network.lastSentInputSequence;
+              waitFor(
+                () => network.lastAcknowledgedInputSequence >= pauseAck && network.pendingInputCount === 0,
+                0,
+                () => { networkSmoke.error = networkSmoke.error || 'pause input was not acknowledged'; sampleAfterFrames(0); },
+                () => sampleAfterFrames(0)
+              );
+            }
+          );
+        };
+
+        waitFor(
+          () => !!runtime.ready && !!runtime.network && runtime.network.connected && !!runtime.network.predictedPosition,
+          0,
+          () => {
+            networkSmoke.error = 'browser WebSocket session did not reach prediction-ready state';
+            sampleAfterFrames(0);
+          },
+          runNetworkSmoke
+        );
+
+        const sampleAfterFrames = attempt => {
             if (!runtime.ready && attempt < 40) {
               setTimeout(() => sampleAfterFrames(attempt + 1), 50);
               return;
@@ -115,13 +195,20 @@
               noWebGLError: !!gl && glError === gl.NO_ERROR,
               gameStarted: !!menu && menu.classList.contains('hidden'),
               pauseWorks: !!pausePanel && !pausePanel.classList.contains('hidden'),
+              networkSessionCreated: networkSmoke.sessionCreated,
+              browserMovementTicks: networkSmoke.inputTicks === 3,
+              browserInputAcknowledged: networkSmoke.inputAcknowledged,
+              browserPredictionReconciled: networkSmoke.predictionReconciled,
+              browserPendingInputsCleared: networkSmoke.pendingInputsCleared,
+              browserMovementDistance: networkSmoke.movementDistance,
+              browserNetworkError: networkSmoke.error,
               noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
               browserErrors: window.__zeroHourSmokeErrors,
               runtimeProfile: runtime.profile || null,
               bootError: window.__zeroHourBootError || null
             };
             const passed = Object.entries(details)
-              .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError'].includes(key))
+              .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError'].includes(key))
               .every(([, value]) => value === true);
             document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
             document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');

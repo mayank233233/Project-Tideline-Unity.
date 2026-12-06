@@ -159,6 +159,7 @@ async function startGameClient() {
   const urlParams = new URLSearchParams(window.location.search);
   const previewMode = urlParams.get('autostart') === '1';
   const captureMode = previewMode || urlParams.get('capture') === '1';
+  const ciSmokeMode = urlParams.get('ci-smoke') === '1';
   const environmentVersion = urlParams.get('scene') === 'm08' ? 'm08' : 'm09';
   const sceneLabel = environmentVersion.toUpperCase();
   const brandSubtitle = document.querySelector('.brand small');
@@ -425,13 +426,30 @@ async function startGameClient() {
       console.error('ZERO HOUR input:', error);
     }
   }
-  window.__zeroHour.network = {
+  const networkApi = {
     get connected() { return network.connected; },
     get sessionId() { return network.sessionId; },
     get remotePlayerCount() { return network.remotePlayers.size; },
     get pendingInputCount() { return network.prediction ? network.prediction.pendingInputs.length : 0; },
-    get lastAcknowledgedInputSequence() { return network.prediction ? network.prediction.lastAcknowledgedSequence : 0; }
+    get lastAcknowledgedInputSequence() { return network.prediction ? network.prediction.lastAcknowledgedSequence : 0; },
+    get lastSentInputSequence() { return network.sequence; },
+    get predictedPosition() { return network.prediction ? { ...network.prediction.predictedPosition } : null; },
+    get authoritativePosition() { return network.prediction ? { ...network.prediction.authoritativePosition } : null; }
   };
+  if (ciSmokeMode) {
+    networkApi.advanceSimulationForTest = seconds => advanceNetworkSimulation(seconds, performance.now());
+  }
+  window.__zeroHour.network = networkApi;
+
+  function advanceNetworkSimulation(elapsedSeconds, now = performance.now()) {
+    if (!network.connected || !network.prediction) return 0;
+    const ticks = network.tickClock.advance(elapsedSeconds);
+    for (let tick = 0; tick < ticks; tick++) sendNetworkInput(now, true);
+    const predicted = network.prediction.predictedPosition;
+    camera.position.x = predicted.x;
+    camera.position.z = predicted.z;
+    return ticks;
+  }
 
   const targetPositions = [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],
@@ -717,10 +735,7 @@ async function startGameClient() {
       if (network.prediction) {
         // The fixed-step clock decouples 20 Hz movement from render cadence.
         // Bounded catch-up prevents a suspended tab from producing an input burst.
-        const simulatedTicks = network.tickClock.advance(frameElapsedMs / 1000);
-        for (let tick = 0; tick < simulatedTicks; tick++) {
-          sendNetworkInput(now, true);
-        }
+        if (!ciSmokeMode) advanceNetworkSimulation(frameElapsedMs / 1000, now);
         const predicted = network.prediction.predictedPosition;
         camera.position.x = predicted.x;
         camera.position.z = predicted.z;

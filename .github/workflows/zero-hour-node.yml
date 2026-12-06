@@ -154,6 +154,7 @@ jobs:
               output.write("available=" + ("true" if valid else "false") + "\n")
           if not valid:
               print("::error::Matched-condition production screenshots were not both visually valid.")
+              raise SystemExit(1)
           PY
       - name: Upload matched-condition visual comparison
         if: success() && steps.visual-captures.outputs.available == 'true'

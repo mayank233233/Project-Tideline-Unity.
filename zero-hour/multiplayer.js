@@ -22,7 +22,7 @@ function removePlayer(p){const s=p.session;if(!s||!s.players.has(p.id))return;s.
 function snapshot(s){return{type:'snapshot',sessionId:s.code,sequence:s.sequence,serverTime:Date.now(),players:Array.from(s.players.values(),p=>({id:p.id,x:p.x,z:p.z,yaw:p.yaw,lastProcessedInputSequence:p.lastProcessedInputSequence}))}}
 export function attachMultiplayer(server){
  const wss=new WebSocketServer({noServer:true,maxPayload:MAX_MESSAGE_BYTES,perMessageDeflate:false});
- server.on('upgrade',(req,socket,head)=>{let pathname;try{pathname=new URL(req.url,'http://localhost').pathname}catch{socket.destroy();return}if(pathname!=='/ws'){socket.destroy();return}if(!isAllowedWebSocketOrigin(req.headers.origin,req.headers.host)){socket.write('HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n');socket.destroy();return}wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req))});
+ server.on('upgrade',(req,socket,head)=>{let pathname;try{pathname=new URL(req.url,'http://localhost').pathname}catch{socket.destroy();return}if(pathname!=='/ws'){socket.destroy();return}if(!isAllowedWebSocketOrigin(req.headers.origin,req.headers.host)){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return}wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req))});
  wss.on('connection',socket=>{
   socket.isAlive=true;
   socket.on('pong',()=>{socket.isAlive=true});

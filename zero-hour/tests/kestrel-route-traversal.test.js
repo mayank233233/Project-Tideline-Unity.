@@ -170,7 +170,7 @@ test('Site B lower and court approaches clear the west barrier and spillway kios
 
   for (const [from, waypoints] of [
     ['site_b_drain_entry', [[121, 2, 102]]],
-    ['site_b_court_entry', [[121, 2, 94]]
+    ['site_b_court_entry', [[121, 2, 94]]]
   ]) {
     const edge = layout.edges.find(item => item.from === from && item.to === 'site_b');
     assert.ok(edge, from + ' -> site_b must exist');

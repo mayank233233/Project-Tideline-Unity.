@@ -36,7 +36,7 @@ test('attacker must actively hold the selected relay for four seconds before it 
   state = advanceFor(state, [], site, 3950, 100);
   assert.equal(state.phase, 'active');
   assert.equal(state.siteId, 'site_a');
-  assert.equal(state.deadlineAt, 3950 + 100 + KESTREL_OBJECTIVE_RULES.stabilizationMs);
+  assert.equal(state.deadlineAt, 4000 + KESTREL_OBJECTIVE_RULES.stabilizationMs);
 });
 
 test('defender presence blocks attacker arming even when an attacker is interacting', () => {
@@ -59,7 +59,7 @@ test('defender can disarm only by holding interaction while attackers do not con
     result: null,
     lastUpdatedAt: 1000
   };
-  state = advanceFor(state, [], site, 1000, KESTREL_OBJECTIVE_RULES.disarmHoldMs);
+  state = advanceFor(state, [], site, 1000, KESTREL_OBJECTIVE_RULES.disarmHoldMs, 'defenders');
   assert.equal(state.phase, 'complete');
   assert.equal(state.result, 'defenders');
 });

@@ -120,6 +120,26 @@ test('diagnostic: audit every authored Kestrel route polyline with the shared mo
     'every edge must receive a recognized audit status');
 });
 
+test('ridge gantry plaza does not mask descending route ramps', t => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const ridgeGantry = nodes.get('ridge_gantry');
+  assert.deepEqual(ridgeGantry?.plazaFootprint, { width: 8, depth: 8 },
+    'the ridge gantry pad must end before either descending ramp exceeds the floor-step limit');
+
+  for (const edgeId of [
+    'ridge_gantry -> turbine_approach',
+    'ridge_gantry -> switch_court'
+  ]) {
+    const edge = layout.edges.find(item => item.from + ' -> ' + item.to === edgeId);
+    assert.ok(edge, edgeId + ' must exist');
+    const result = auditEdge(profile, nodes, edge);
+    assert.equal(result.status, 'reached',
+      edgeId + ' must leave the reduced gantry plaza without a floor discontinuity; got ' +
+      JSON.stringify(result));
+  }
+});
+
 test('authored waypoints clear switch-court supports and provide an open attacker spawn exit', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));

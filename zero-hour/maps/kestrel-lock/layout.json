@@ -113,7 +113,11 @@
       "kind": "junction",
       "x": 61,
       "z": 16,
-      "elevationM": 6
+      "elevationM": 6,
+      "plazaFootprint": {
+        "width": 8,
+        "depth": 8
+      }
     },
     {
       "id": "turbine_approach",

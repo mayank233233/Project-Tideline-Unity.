@@ -336,6 +336,19 @@ def build_node_plazas(layout):
             width, depth, material = 10, 9, "Metal"
         else:
             width, depth, material = 13, 12, "Concrete"
+        plaza_footprint = node.get("plazaFootprint")
+        if plaza_footprint is not None:
+            if (not isinstance(plaza_footprint, dict) or
+                    isinstance(plaza_footprint.get("width"), bool) or
+                    isinstance(plaza_footprint.get("depth"), bool) or
+                    not isinstance(plaza_footprint.get("width"), (int, float)) or
+                    not isinstance(plaza_footprint.get("depth"), (int, float)) or
+                    not math.isfinite(plaza_footprint["width"]) or
+                    not math.isfinite(plaza_footprint["depth"]) or
+                    plaza_footprint["width"] <= 0 or plaza_footprint["depth"] <= 0):
+                raise ValueError("Node plazaFootprint requires positive finite width and depth.")
+            width = float(plaza_footprint["width"])
+            depth = float(plaza_footprint["depth"])
         add_box("Node plaza " + node["id"],
                 (x, elevation - 0.55, z), (width, 1.1, depth), material, walkable=True)
         add_box("Node marker " + node["id"],
@@ -727,7 +740,3 @@ def main():
     export_blocker_boxes()
     batches = join_material_batches()
     export_scene(layout, batches)
-
-
-if __name__ == "__main__":
-    main()

@@ -489,14 +489,14 @@
 		{
 			"bufferView":24,
 			"componentType":5126,
-			"count":1104,
+			"count":1152,
 			"max":[
 				140,
 				19.75,
 				112.5
 			],
 			"min":[
-				8.399999618530273,
+				8.351943016052246,
 				-0.8999999761581421,
 				7.5
 			],
@@ -505,19 +505,19 @@
 		{
 			"bufferView":25,
 			"componentType":5126,
-			"count":1104,
+			"count":1152,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":26,
 			"componentType":5126,
-			"count":1104,
+			"count":1152,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":27,
 			"componentType":5123,
-			"count":1680,
+			"count":1752,
 			"type":"SCALAR"
 		},
 		{
@@ -702,56 +702,56 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":13248,
+			"byteLength":13824,
 			"byteOffset":191460,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":13248,
-			"byteOffset":204708,
+			"byteLength":13824,
+			"byteOffset":205284,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":8832,
-			"byteOffset":217956,
+			"byteLength":9216,
+			"byteOffset":219108,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3360,
-			"byteOffset":226788,
+			"byteLength":3504,
+			"byteOffset":228324,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":8064,
-			"byteOffset":230148,
+			"byteOffset":231828,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":8064,
-			"byteOffset":238212,
+			"byteOffset":239892,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":5376,
-			"byteOffset":246276,
+			"byteOffset":247956,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2376,
-			"byteOffset":251652,
+			"byteOffset":253332,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":254028,
+			"byteLength":255708,
 			"uri":"kestrel_lock_greybox.bin"
 		}
 	]

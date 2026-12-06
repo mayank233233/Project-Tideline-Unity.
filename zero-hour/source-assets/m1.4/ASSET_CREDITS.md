@@ -13,4 +13,4 @@ Route graph nodes: 22
 Route graph edges: 29
 Objective entries: 6
 Material batches: 8
-Triangle count: 3746
+Triangle count: 3770

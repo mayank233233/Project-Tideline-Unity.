@@ -296,14 +296,14 @@
       "seconds": 12,
       "waypoints": [
         [
-          12,
+          18.5,
           0,
-          71
+          69
         ],
         [
-          37,
+          23.5,
           0,
-          71
+          69
         ]
       ]
     },
@@ -349,7 +349,12 @@
       "from": "attacker_spawn",
       "to": "south_approach",
       "route": "drain",
-      "seconds": 13
+      "seconds": 13,
+      "drainRailGap": {
+        "side": "right",
+        "startFraction": 0.34,
+        "endFraction": 0.43
+      }
     },
     {
       "from": "south_approach",

@@ -94,3 +94,55 @@ export function sampleKestrelWalkableHeight(index, x, z, referenceY = 0, maxVert
   }
   return bestY;
 }
+
+/**
+ * Validate explicitly authored oriented-box blockers. These are structural
+ * and cover volumes, not a substitute for walkable surfaces or a full physics
+ * engine.
+ */
+export function validateKestrelBlockerData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      data.schemaVersion !== 1 || data.mapId !== 'kestrel-lock' ||
+      data.coordinateSystem !== 'Y-up; metres; x east, z south' ||
+      !Array.isArray(data.boxes) || data.boxes.length === 0 ||
+      data.boxCount !== data.boxes.length) {
+    throw new TypeError('invalid Kestrel blocker data header');
+  }
+  for (const box of data.boxes) {
+    if (!box || typeof box !== 'object' ||
+        !Array.isArray(box.center) || box.center.length !== 3 ||
+        !Array.isArray(box.halfExtents) || box.halfExtents.length !== 3 ||
+        [...box.center, ...box.halfExtents, box.yaw].some(value =>
+          typeof value !== 'number' || !Number.isFinite(value)) ||
+        box.halfExtents.some(value => value <= 0)) {
+      throw new TypeError('blocker boxes require finite centers, positive half-extents and yaw');
+    }
+  }
+  return data;
+}
+
+export function isKestrelPlayerOverlappingBlocker(data, x, feetY, z, radius = 0.3, height = 1.8) {
+  validateKestrelBlockerData(data);
+  if ([x, feetY, z, radius, height].some(value => typeof value !== 'number' || !Number.isFinite(value)) ||
+      radius < 0 || height <= 0) {
+    throw new RangeError('invalid player capsule dimensions or position');
+  }
+  for (const box of data.boxes) {
+    const [cx, cy, cz] = box.center;
+    const [hx, hy, hz] = box.halfExtents;
+    if (feetY + height <= cy - hy || feetY >= cy + hy) continue;
+    const dx = x - cx;
+    const dz = z - cz;
+    const cosine = Math.cos(box.yaw);
+    const sine = Math.sin(box.yaw);
+    // Inverse of add_box's local-to-world X/Z rotation.
+    const localX = dx * cosine - dz * sine;
+    const localZ = dx * sine + dz * cosine;
+    const nearestX = Math.max(-hx, Math.min(localX, hx));
+    const nearestZ = Math.max(-hz, Math.min(localZ, hz));
+    const offsetX = localX - nearestX;
+    const offsetZ = localZ - nearestZ;
+    if (offsetX * offsetX + offsetZ * offsetZ < radius * radius) return true;
+  }
+  return false;
+}

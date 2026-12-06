@@ -183,7 +183,7 @@
       "id": "site_b",
       "label": "SITE B · SPILLWAY CONTROL",
       "kind": "objective",
-      "x": 119,
+      "x": 123,
       "z": 98,
       "elevationM": 2
     },
@@ -199,7 +199,7 @@
       "id": "defender_mid",
       "label": "EAST ACCESS ROAD",
       "kind": "junction",
-      "x": 148,
+      "x": 150,
       "z": 60,
       "elevationM": 0
     },

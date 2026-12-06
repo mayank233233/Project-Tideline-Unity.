@@ -93,36 +93,48 @@ function requestUpgrade(origin) {
   return new Promise((resolve, reject) => {
     const socket = connect(port, '127.0.0.1');
     let response = '';
+    let settled = false;
     const timer = setTimeout(() => {
+      settled = true;
       socket.destroy();
-      reject(new Error('Timed out waiting for WebSocket upgrade response'));
+      reject(new Error('Timed out waiting for WebSocket upgrade response; received: ' + response.slice(0, 160)));
     }, 2000);
-    socket.once('connect', () => {
-      const originHeader = origin ? 'Origin: ' + origin + '\r\n' : '';
-      socket.write(
-        'GET /ws HTTP/1.1\r\n' +
-        'Host: 127.0.0.1:' + port + '\r\n' +
-        'Upgrade: websocket\r\n' +
-        'Connection: Upgrade\r\n' +
-        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
-        'Sec-WebSocket-Version: 13\r\n' +
-        originHeader +
-        '\r\n'
-      );
-    });
-    socket.on('data', chunk => {
-      response += chunk.toString();
-      if (response.includes('\r\n\r\n')) {
-        clearTimeout(timer);
-        const statusLine = response.split('\r\n', 1)[0];
-        socket.destroy();
-        resolve(statusLine);
-      }
-    });
-    socket.once('error', error => {
+
+    function fail(error) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       reject(error);
+    }
+
+    socket.once('connect', () => {
+      const headers = [
+        'GET /ws HTTP/1.1',
+        'Host: 127.0.0.1:' + port,
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        'Sec-WebSocket-Version: 13'
+      ];
+      if (origin) headers.push('Origin: ' + origin);
+      socket.write(headers.join('\\r\\n') + '\\r\\n\\r\\n');
     });
+
+    socket.on('data', chunk => {
+      response += chunk.toString();
+      const headerEnd = response.indexOf('\\r\\n\\r\\n');
+      if (headerEnd === -1 || settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const statusLine = response.slice(0, headerEnd).split('\\r\\n', 1)[0];
+      socket.destroy();
+      resolve(statusLine);
+    });
+
+    socket.once('close', () => {
+      if (!settled) fail(new Error('Socket closed before HTTP upgrade response; received: ' + response.slice(0, 160)));
+    });
+    socket.once('error', fail);
   });
 }
 

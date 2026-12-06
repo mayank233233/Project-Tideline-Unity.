@@ -528,7 +528,13 @@ test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movemen
   const contactBase = 'http://127.0.0.1:' + contactPort;
   const child = spawn(process.execPath, ['server.js'], {
     cwd: new URL('..', import.meta.url),
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(contactPort) },
+    env: {
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: String(contactPort),
+      NODE_ENV: 'test',
+      ZERO_HOUR_TEST_CONTACT: '1'
+    },
     stdio: 'ignore'
   });
   t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
@@ -567,8 +573,8 @@ test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movemen
   const idB = state.players.find(player => player.id !== idA).id;
   const initialA = state.players.find(player => player.id === idA);
   const initialB = state.players.find(player => player.id === idB);
-  assert.deepEqual([initialA.x, initialA.z], [12, 60]);
-  assert.deepEqual([initialB.x, initialB.z], [151, 60]);
+  assert.deepEqual([initialA.x, initialA.z], [79, 60]);
+  assert.deepEqual([initialB.x, initialB.z], [81, 60]);
 
   let sequenceA = 0;
   let sequenceB = 0;

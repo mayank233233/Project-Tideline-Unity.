@@ -33,10 +33,17 @@ export const INPUT_MAX_AGE_MS = 250;
 export const UNJOINED_CONNECTION_TIMEOUT_MS = 10000;
 export const HEARTBEAT_INTERVAL_MS = 30000;
 const SPAWN_X_POSITIONS = Object.freeze([-2.25, -0.75, 0.75, 2.25]);
-const KESTREL_SPAWNS = Object.freeze([
-  Object.freeze({ x: 12, y: 0, z: 60 }),
-  Object.freeze({ x: 151, y: 0, z: 60 })
-]);
+const KESTREL_SPAWNS = Object.freeze(
+  process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_CONTACT === '1'
+    ? [
+      Object.freeze({ x: 79, y: 0, z: 60 }),
+      Object.freeze({ x: 81, y: 0, z: 60 })
+    ]
+    : [
+      Object.freeze({ x: 12, y: 0, z: 60 }),
+      Object.freeze({ x: 151, y: 0, z: 60 })
+    ]
+);
 
 const sessions = new Map();
 const TRACE_WS = process.env.ZERO_HOUR_TRACE_WS === '1';

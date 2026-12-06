@@ -14,6 +14,8 @@ export class InputController {
     this.yaw = 0;
     this.pitch = 0;
     this.keys = new Set();
+    this.touchForward = 0;
+    this.touchStrafe = 0;
     this.pointerLocked = false;
     this.rightMouseDown = false;
     this.mode = 'none';
@@ -79,16 +81,26 @@ export class InputController {
     else this.keys.delete(code);
   }
 
+  setTouchMovement(forward, strafe) {
+    this.touchForward = Number.isFinite(forward) ? Math.max(-1, Math.min(1, forward)) : 0;
+    this.touchStrafe = Number.isFinite(strafe) ? Math.max(-1, Math.min(1, strafe)) : 0;
+  }
+
+  applyTouchLook(deltaX, deltaY) {
+    this.applyMouseDelta(deltaX, deltaY);
+  }
+
   clear() {
     this.keys.clear();
+    this.setTouchMovement(0, 0);
     this.rightMouseDown = false;
     this.previousPointer = null;
     if (!this.pointerLocked) this.mode = 'none';
   }
 
   getMovement() {
-    let forward = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
-    let strafe = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
+    let forward = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0) + this.touchForward;
+    let strafe = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0) + this.touchStrafe;
     const length = Math.hypot(forward, strafe);
     if (length > 1) {
       forward /= length;

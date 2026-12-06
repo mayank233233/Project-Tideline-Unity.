@@ -215,13 +215,24 @@ async function runMobileClientSmoke(cdp) {
       throw new Error('Mobile landscape controls overflowed the viewport: ' + JSON.stringify(landscape));
     }
 
-    const authoritative = await waitForValue(cdp,
-      'window.__zeroHour.network.predictedPosition',
-      value => latestPeerSnapshot && latestPeerSnapshot.players &&
-        latestPeerSnapshot.players.some(player => player.lastProcessedInputSequence >= 1 &&
-          player.z > beforeMove.z + 0.05 && Math.hypot(player.x-beforeMove.x, player.z-beforeMove.z) > 0.05),
-      'Server-authoritative mobile movement replication'
-    );
+    let authoritative;
+    try {
+      authoritative = await waitForValue(cdp,
+        'window.__zeroHour.network.predictedPosition',
+        value => latestPeerSnapshot && latestPeerSnapshot.players &&
+          latestPeerSnapshot.players.some(player => player.id === created.playerId &&
+            player.lastProcessedInputSequence >= 1 &&
+            player.z > beforeMove.z + 0.05 &&
+            Math.hypot(player.x-beforeMove.x, player.z-beforeMove.z) > 0.05),
+        'Server-authoritative mobile movement replication'
+      );
+    } catch (error) {
+      const serverPlayer = latestPeerSnapshot?.players?.find(player => player.id === created.playerId) ?? null;
+      const browserState = await evaluate(cdp,
+        '(() => { const n=window.__zeroHour.network; return { sent:n.lastSentInputSequence, acknowledged:n.lastAcknowledgedInputSequence, authoritative:n.authoritativePosition, predicted:n.predictedPosition, received:n.receivedMessageCount, lastMessage:n.lastReceivedMessageType, status:document.getElementById("network-status")?.textContent }; })()');
+      throw new Error(error.message + ' | peer snapshot=' + JSON.stringify(serverPlayer) +
+        ' | browser network=' + JSON.stringify(browserState));
+    }
     process.stdout.write('Mobile cross-platform smoke passed: ' + JSON.stringify({
       sessionId: created.sessionId,
       mapId: 'kestrel-lock',

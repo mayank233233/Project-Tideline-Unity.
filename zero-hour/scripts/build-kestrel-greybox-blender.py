@@ -57,6 +57,20 @@ def add_mesh(name, vertices, faces, material, walkable=False, walkable_face_inde
     mesh.from_pydata([game_to_blender(v) for v in vertices], [], faces)
     mesh.materials.append(MATERIALS[material])
     mesh.update()
+    # World-aligned planar UVs keep each surface map tileable and consistent
+    # across adjoining structural pieces without a per-object unwrap pass.
+    uv_layer = mesh.uv_layers.new(name="UVMap")
+    uv_scale = 0.22
+    for polygon in mesh.polygons:
+        normal = polygon.normal
+        dominant_axis = max(range(3), key=lambda axis: abs(normal[axis]))
+        axes = (1, 2) if dominant_axis == 0 else ((0, 2) if dominant_axis == 1 else (0, 1))
+        for loop_index in polygon.loop_indices:
+            vertex = mesh.vertices[mesh.loops[loop_index].vertex_index].co
+            uv_layer.data[loop_index].uv = (
+                float(vertex[axes[0]]) * uv_scale,
+                float(vertex[axes[1]]) * uv_scale,
+            )
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     if walkable:
@@ -482,6 +496,8 @@ def join_material_batches():
         bm.free()
         joined.data.validate(verbose=True)
         joined.data.update()
+        if not joined.data.uv_layers or len(joined.data.uv_layers[0].data) != len(joined.data.loops):
+            raise RuntimeError("Kestrel material batch is missing complete UV coordinates: " + joined.name)
         batches.append(joined)
     if not 6 <= len(batches) <= 8:
         raise RuntimeError("Kestrel greybox must export six to eight material batches; got " + str(len(batches)))
@@ -504,7 +520,7 @@ def export_scene(layout, batches):
         filepath=str(GLTF_PATH),
         export_format="GLTF_SEPARATE",
         export_apply=True,
-        export_texcoords=False,
+        export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
         export_image_format="AUTO",
@@ -518,6 +534,7 @@ def export_scene(layout, batches):
     accessors = gltf.get("accessors", [])
     triangles = 0
     primitive_count = 0
+    missing_uv_primitives = []
     for mesh in gltf.get("meshes", []):
         for primitive in mesh.get("primitives", []):
             if primitive.get("mode", 4) != 4:
@@ -525,6 +542,10 @@ def export_scene(layout, batches):
             accessor = accessors[primitive["indices"]] if "indices" in primitive else accessors[primitive["attributes"]["POSITION"]]
             triangles += accessor["count"] // 3
             primitive_count += 1
+            if "TEXCOORD_0" not in primitive.get("attributes", {}):
+                missing_uv_primitives.append(mesh.get("name", "unnamed"))
+    if missing_uv_primitives:
+        raise RuntimeError("Kestrel glTF primitives are missing TEXCOORD_0: " + ", ".join(missing_uv_primitives))
     if not 1000 <= triangles <= 65000 or primitive_count > 8:
         raise RuntimeError("Kestrel greybox static budget exceeded: " +
                            str(triangles) + " triangles / " + str(primitive_count) + " primitives.")

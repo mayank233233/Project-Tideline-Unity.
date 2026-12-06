@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
 import { ClientPrediction } from '../public/js/client-prediction.js';
-import { isBackpressured, MAX_BUFFERED_BYTES } from '../multiplayer.js';
+import { heartbeatAction, isBackpressured, MAX_BUFFERED_BYTES } from '../multiplayer.js';
 
 const port = 19000 + Math.floor(Math.random() * 1000);
 const base = 'http://127.0.0.1:' + port;
@@ -22,6 +22,22 @@ test('outbound WebSocket backpressure is bounded', () => {
   assert.equal(isBackpressured(MAX_BUFFERED_BYTES + 1), true);
   assert.equal(isBackpressured(Number.NaN), true);
   assert.equal(isBackpressured(-1), true);
+});
+
+test('heartbeat pings live clients and terminates clients that missed a pong', () => {
+  const client = { readyState: WebSocket.OPEN, isAlive: true };
+  assert.equal(heartbeatAction(client), 'ping');
+  assert.equal(client.isAlive, false);
+
+  // A pong marks the connection alive for the next heartbeat interval.
+  client.isAlive = true;
+  assert.equal(heartbeatAction(client), 'ping');
+  assert.equal(client.isAlive, false);
+
+  // No pong before the next interval means the socket is terminated.
+  assert.equal(heartbeatAction(client), 'terminate');
+  client.readyState = WebSocket.CLOSED;
+  assert.equal(heartbeatAction(client), 'skip');
 });
 function waitMessage(socket, predicate, timeout = 3000) {
   return new Promise((resolve, reject) => {

@@ -8,6 +8,7 @@ function code(){return randomBytes(3).toString('hex').toUpperCase()}
 function finiteAxis(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-1&&v<=1}
 function finiteYaw(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-Math.PI&&v<=Math.PI}
 export function isBackpressured(bufferedAmount){return typeof bufferedAmount!=='number'||!Number.isFinite(bufferedAmount)||bufferedAmount<0||bufferedAmount>MAX_BUFFERED_BYTES}
+export function heartbeatAction(client){if(!client||client.readyState!==WebSocket.OPEN)return'skip';if(client.isAlive===false)return'terminate';client.isAlive=false;return'ping'}
 function send(ws,p){if(ws.readyState!==WebSocket.OPEN)return false;if(isBackpressured(ws.bufferedAmount)){ws.close(1013,'Slow client');return false}try{ws.send(JSON.stringify(p));return true}catch{ws.close(1011,'Send failed');return false}}
 function removePlayer(p){const s=p.session;if(!s||!s.players.has(p.id))return;s.players.delete(p.id);p.session=null;if(!s.players.size)sessions.delete(s.code);else for(const peer of s.players.values())send(peer.socket,{type:'player-left',id:p.id})}
 function snapshot(s){return{type:'snapshot',sessionId:s.code,sequence:s.sequence,serverTime:Date.now(),players:Array.from(s.players.values(),p=>({id:p.id,x:p.x,z:p.z,yaw:p.yaw,lastProcessedInputSequence:p.lastProcessedInputSequence}))}}
@@ -30,7 +31,7 @@ export function attachMultiplayer(server){
   });
   socket.on('close',()=>removePlayer(p));socket.on('error',()=>removePlayer(p));
  });
- const heartbeat=setInterval(()=>{for(const client of wss.clients){if(client.readyState!==WebSocket.OPEN)continue;if(client.isAlive===false){client.terminate();continue}client.isAlive=false;client.ping()}},HEARTBEAT_INTERVAL_MS);heartbeat.unref();
+ const heartbeat=setInterval(()=>{for(const client of wss.clients){const action=heartbeatAction(client);if(action==='terminate')client.terminate();else if(action==='ping')client.ping()}},HEARTBEAT_INTERVAL_MS);heartbeat.unref();
  function join(p,s){p.session=s;const n=s.players.size;p.x=(n-.5)*1.5;p.z=4;s.players.set(p.id,p);for(const peer of s.players.values())if(peer!==p)send(peer.socket,{type:'player-joined',id:p.id})}
  const timer=setInterval(()=>{const now=performance.now();for(const s of sessions.values()){for(const p of s.players.values()){const command=p.inputQueue.shift();if(command){p.lastProcessedInputSequence=command.sequence;if(now-command.receivedAt<=INPUT_MAX_AGE_MS){const next=stepMovement({x:p.x,z:p.z},command,command.yaw,TICK_MS/1000);p.x=next.x;p.z=next.z;p.yaw=command.yaw}}}s.sequence++;const data=snapshot(s);for(const p of s.players.values())send(p.socket,data)}},TICK_MS);timer.unref();
  return{close(){clearInterval(timer);clearInterval(heartbeat);for(const s of sessions.values())for(const p of s.players.values())p.socket.close(1001,'Server shutdown');sessions.clear();wss.close()},getSessionCount:()=>sessions.size}

@@ -1,6 +1,7 @@
 import { InputController } from './input.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
+import { FixedStepClock } from './fixed-step-clock.js';
 import { stepMovement } from '../shared/movement.js';
 
 const $ = id => document.getElementById(id);
@@ -265,7 +266,7 @@ async function startGameClient() {
   const network = {
     socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
     sequence: 0, lastSend: 0, lastServerSnapshotSequence: -1,
-    tickAccumulator: 0, prediction: null, remotePlayers: new Map()
+    tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
   remoteBodyMaterial.diffuseColor = new BABYLON.Color3(0.22, 0.48, 0.43);
@@ -355,7 +356,7 @@ async function startGameClient() {
     network.sequence = 0;
     network.lastSend = 0;
     network.lastServerSnapshotSequence = -1;
-    network.tickAccumulator = 0;
+    network.tickClock.reset();
     network.prediction = null;
     removeRemotePlayers();
     setNetworkStatus('CONNECTING TO SESSION SERVER…');
@@ -393,7 +394,7 @@ async function startGameClient() {
       network.playerId = null;
       network.sessionId = null;
       network.prediction = null;
-      network.tickAccumulator = 0;
+      network.tickClock.reset();
       network.lastServerSnapshotSequence = -1;
       removeRemotePlayers();
       setNetworkStatus('DISCONNECTED · LOCAL PRACTICE AVAILABLE');
@@ -643,6 +644,7 @@ async function startGameClient() {
     state.paused = true;
     input.clear();
     sendNetworkInput(performance.now(), true);
+    network.tickClock.reset();
     pausePanel.classList.remove('hidden');
     const copy = pausePanel.querySelector('.panel-copy');
     if (copy) copy.textContent = message + '. Input has been cleared.';
@@ -713,14 +715,11 @@ async function startGameClient() {
     }
     if (network.connected) {
       if (network.prediction) {
-        // Accumulate wall-clock frame time, but simulate only fixed 50 ms commands.
-        // A four-tick cap bounds catch-up bursts and stays below the 30 msg/s guard.
-        network.tickAccumulator += Math.min(0.2, frameElapsedMs / 1000);
-        let simulatedTicks = 0;
-        while (network.tickAccumulator >= 0.05 && simulatedTicks < 4) {
+        // The fixed-step clock decouples 20 Hz movement from render cadence.
+        // Bounded catch-up prevents a suspended tab from producing an input burst.
+        const simulatedTicks = network.tickClock.advance(frameElapsedMs / 1000);
+        for (let tick = 0; tick < simulatedTicks; tick++) {
           sendNetworkInput(now, true);
-          network.tickAccumulator -= 0.05;
-          simulatedTicks++;
         }
         const predicted = network.prediction.predictedPosition;
         camera.position.x = predicted.x;

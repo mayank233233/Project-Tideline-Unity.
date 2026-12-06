@@ -138,19 +138,32 @@
             browserPendingInputsCleared: networkSmoke.pendingInputsCleared,
             browserMovementDistance: networkSmoke.movementDistance,
             browserNetworkError: networkSmoke.error,
+            networkStatusBeforeClose: networkSmoke.networkStatusBeforeClose || null,
+            connectedBeforeClose: networkSmoke.connectedBeforeClose === true,
+            connectingBeforeClose: networkSmoke.connectingBeforeClose === true,
+            socketReadyStateBeforeClose: networkSmoke.socketReadyStateBeforeClose,
+            receivedMessageCount: networkSmoke.receivedMessageCount || 0,
+            lastReceivedMessageType: networkSmoke.lastReceivedMessageType || null,
             noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
             browserErrors: window.__zeroHourSmokeErrors,
             runtimeProfile: runtime.profile || null,
             bootError: window.__zeroHourBootError || null
           };
           const passed = Object.entries(details)
-            .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError'].includes(key))
+            .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError', 'networkStatusBeforeClose', 'socketReadyStateBeforeClose', 'receivedMessageCount', 'lastReceivedMessageType'].includes(key))
             .every(([, value]) => value === true);
           document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
           document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
         }
 
         function finishSmoke() {
+          const network = runtime.network;
+          networkSmoke.networkStatusBeforeClose = document.getElementById('network-status')?.textContent || null;
+          networkSmoke.connectedBeforeClose = !!(network && network.connected);
+          networkSmoke.connectingBeforeClose = !!(network && network.isConnecting);
+          networkSmoke.socketReadyStateBeforeClose = network ? network.socketReadyState : null;
+          networkSmoke.receivedMessageCount = network ? network.receivedMessageCount : 0;
+          networkSmoke.lastReceivedMessageType = network ? network.lastReceivedMessageType : null;
           window.removeEventListener('zero-hour-network-reconciled', onNetworkReconciled);
           if (leaveSessionButton) leaveSessionButton.click();
           sampleAfterFrames(0);

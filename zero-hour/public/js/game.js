@@ -267,6 +267,7 @@ async function startGameClient() {
   const network = {
     socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
     sequence: 0, lastSend: 0, lastServerSnapshotSequence: -1,
+    receivedMessageCount: 0, lastReceivedMessageType: null,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
@@ -384,6 +385,8 @@ async function startGameClient() {
       if (network.socket !== socket) return;
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
+      network.receivedMessageCount++;
+      network.lastReceivedMessageType = message && message.type ? message.type : 'unknown';
       if (message.type === 'created' || message.type === 'joined') {
         network.connected = true;
         network.connecting = false;
@@ -444,6 +447,10 @@ async function startGameClient() {
     get pendingInputCount() { return network.prediction ? network.prediction.pendingInputs.length : 0; },
     get lastAcknowledgedInputSequence() { return network.prediction ? network.prediction.lastAcknowledgedSequence : 0; },
     get lastSentInputSequence() { return network.sequence; },
+    get socketReadyState() { return network.socket ? network.socket.readyState : null; },
+    get receivedMessageCount() { return network.receivedMessageCount; },
+    get lastReceivedMessageType() { return network.lastReceivedMessageType; },
+    get isConnecting() { return network.connecting; },
     get predictedPosition() { return network.prediction ? { ...network.prediction.predictedPosition } : null; },
     get authoritativePosition() { return network.prediction ? { ...network.prediction.authoritativePosition } : null; }
   };

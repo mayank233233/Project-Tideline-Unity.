@@ -305,10 +305,10 @@ def build_site_b(layout):
         span = "z" if "perimeter" in entry_id else "x"
         add_gate("Spillway entry " + str(index + 1),
                  (entry["x"], entry["z"]), base_y, span, 7.5, 4.8)
-    add_box("Spillway control kiosk", (118, 3.8, 98), (6.5, 3.6, 5.0), "PaintedMetal")
+    add_box("Spillway control kiosk", (118, 3.8, 98), (6.5, 3.6, 5.0), "PaintedMetal", blocker=True)
     add_box("Kiosk canopy", (118, 5.9, 98), (8.0, 0.65, 6.2), "Metal")
-    add_box("Sluice actuator housing", (127, 3.1, 92), (4.5, 2.6, 6.0), "DarkMetal")
-    add_box("Raised sluice control island", (126, 2.7, 105), (8.0, 1.4, 5.0), "Concrete")
+    add_box("Sluice actuator housing", (127, 3.1, 92), (4.5, 2.6, 6.0), "DarkMetal", blocker=True)
+    add_box("Raised sluice control island", (126, 2.7, 105), (8.0, 1.4, 5.0), "Concrete", blocker=True)
 
 
 def build_central_court():
@@ -329,10 +329,10 @@ def build_central_court():
                     (0.22, height * 0.72, 0.32), "Metal")
     add_box("Switch court overhead gantry", (76, 9.0, 60), (26, 0.7, 1.2), "Metal")
     for x in (64, 88):
-        add_box("Switch court gantry support", (x, 4.5, 60), (0.9, 9, 0.9), "DarkMetal")
+        add_box("Switch court gantry support", (x, 4.5, 60), (0.9, 9, 0.9), "DarkMetal", blocker=True)
     for x, z, yaw in ((55, 68, 18), (95, 73, -18), (69, 48, -12), (90, 46, 15)):
         add_box("Switch court angled cover", (x, 1.25, z), (6.0, 2.5, 2.6),
-                "Concrete", math.radians(yaw))
+                "Concrete", math.radians(yaw), blocker=True)
 
 
 def build_spawn_pockets(layout):
@@ -340,18 +340,18 @@ def build_spawn_pockets(layout):
         node = next(n for n in layout["nodes"] if n["id"] == spawn_id)
         x, z, y = node["x"], node["z"], node["elevationM"]
         add_box(spawn_id + " protected backstop", (x, y + 2.0, z - 8),
-                (20, 4.0, 1.6), "Concrete")
+                (20, 4.0, 1.6), "Concrete", blocker=True)
         for side in (-1, 1):
             add_box(spawn_id + " side cheek", (x + side * 9, y + 1.7, z),
-                    (1.4, 3.4, 15), "DarkMetal")
+                    (1.4, 3.4, 15), "DarkMetal", blocker=True)
         add_box(spawn_id + " floor marker", (x, y + 0.12, z),
                 (6, 0.18, 6), "Signal")
 
 
 def build_landmarks():
-    add_box("Kestrel dam face", (147, 9, 62), (3.0, 19.0, 48.0), "Concrete")
+    add_box("Kestrel dam face", (147, 9, 62), (3.0, 19.0, 48.0), "Concrete", blocker=True)
     for z in (43, 54, 66, 78):
-        add_box("Dam buttress", (144.6, 5.5, z), (4.0, 11.0, 2.4), "DarkMetal")
+        add_box("Dam buttress", (144.6, 5.5, z), (4.0, 11.0, 2.4), "DarkMetal", blocker=True)
     add_box("High ridge service mast foot", (60, 7.2, 14), (4.5, 2.4, 4.5), "DarkMetal")
     add_box("High ridge service mast", (60, 13.5, 14), (0.9, 12.5, 0.9), "Metal")
     for y in (10.0, 14.5, 18.0):

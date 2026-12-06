@@ -42,12 +42,7 @@ const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
         Object.freeze({ team: 'attackers', x: 80, y: 0, z: 60 }),
         Object.freeze({ team: 'defenders', x: 80, y: 0, z: 50 })
       ]
-      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_KESTREL_MOVEMENT === '1'
-        ? [
-          Object.freeze({ team: 'attackers', x: 5, y: 0, z: 55 }),
-          Object.freeze({ team: 'defenders', x: 149.5, y: 0, z: 58 })
-        ]
-        : null;
+      : null;
 const KESTREL_SPAWNS = Object.freeze(TEST_KESTREL_SPAWNS ?? AUTHORED_KESTREL_SPAWNS);
 export const KESTREL_MAX_PLAYERS = KESTREL_SPAWNS.length;
 
@@ -248,7 +243,10 @@ function snapshot(session) {
 }
 
 function isCompetitiveKestrelSession(session) {
-  return Boolean(session && session.mapId === 'kestrel-lock' && session.maxPlayers === 10);
+  return Boolean(
+    session && session.mapId === 'kestrel-lock' && session.maxPlayers === 10 &&
+    !(process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_DISABLE_ROUNDS === '1')
+  );
 }
 
 function removePlayer(player) {

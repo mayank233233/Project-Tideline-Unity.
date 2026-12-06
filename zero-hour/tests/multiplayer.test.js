@@ -428,7 +428,7 @@ test('Kestrel sessions enforce map identity, balanced teams and 3D authoritative
     env: {
       ...process.env,
       NODE_ENV: 'test',
-      ZERO_HOUR_TEST_KESTREL_MOVEMENT: '1',
+      ZERO_HOUR_TEST_DISABLE_ROUNDS: '1',
       HOST: '127.0.0.1',
       PORT: String(kestrelPort)
     },

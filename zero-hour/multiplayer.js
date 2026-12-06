@@ -269,6 +269,8 @@ export function attachMultiplayer(server) {
       player.x = spawn.x;
       player.y = spawn.y;
       player.z = spawn.z;
+      // Both protected compounds open toward the south route (+Z).
+      player.yaw = Math.PI;
     } else {
       player.x = SPAWN_X_POSITIONS[slot];
       player.y = undefined;

@@ -294,8 +294,17 @@ def build_route_network(layout):
             points_end = (segment_end[0], segment_end[2])
             segment_suffix = "_" + str(segment_index)
             if route == "ridge":
-                add_rail_along("Ridge gantry guardrail" + segment_suffix, points_start, points_end,
-                               width / 2, min(segment_start[1], segment_end[1]), 1.0, "Metal")
+                guardrail_segments = edge.get("guardrailSegments")
+                if guardrail_segments is not None:
+                    if (not isinstance(guardrail_segments, list) or
+                            any(not isinstance(value, int) or isinstance(value, bool) or
+                                value < 1 or value > len(path) - 1
+                                for value in guardrail_segments) or
+                            len(set(guardrail_segments)) != len(guardrail_segments)):
+                        raise ValueError("Ridge guardrailSegments must contain unique valid segment indices.")
+                if guardrail_segments is None or segment_index in guardrail_segments:
+                    add_rail_along("Ridge gantry guardrail" + segment_suffix, points_start, points_end,
+                                   width / 2, min(segment_start[1], segment_end[1]), 1.0, "Metal")
             elif route == "drain":
                 drain_gap = edge.get("drainRailGap")
                 rail_base_y = min(segment_start[1], segment_end[1])

@@ -131,6 +131,11 @@ test('authored waypoints clear switch-court supports and provide an open attacke
     endFraction: 0.43
   }, 'the spawn-side drain curb must retain its authored crossing opening');
 
+  const northRoute = layout.edges.find(item =>
+    item.from === 'attacker_spawn' && item.to === 'north_approach');
+  assert.deepEqual(northRoute?.guardrailSegments, [3, 4],
+    'ridge guardrails must begin after the shared spawn exit and drain-gate segments');
+
   const expectedWaypointCounts = new Map([
     ['attacker_spawn -> central_entry', 2],
     ['attacker_spawn -> north_approach', 3],

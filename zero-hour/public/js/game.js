@@ -564,6 +564,9 @@ async function startGameClient() {
       network.playerId = null;
       network.sessionId = null;
       network.prediction = null;
+      input.clear();
+      resetTouchMove();
+      resetTouchLook();
       network.tickClock.reset();
       network.lastServerSnapshotSequence = -1;
     network.lastServerTime = 0;
@@ -863,6 +866,8 @@ async function startGameClient() {
     state.paused = true;
     document.body.classList.remove('playing');
     input.clear();
+    resetTouchMove();
+    resetTouchLook();
     sendNetworkInput(performance.now(), true);
     network.tickClock.reset();
     pausePanel.classList.remove('hidden');
@@ -976,6 +981,10 @@ async function startGameClient() {
     input.applyTouchLook(event.clientX - lookPrevious.x, event.clientY - lookPrevious.y);
     lookPrevious = { x: event.clientX, y: event.clientY };
   });
+  function resetTouchLook() {
+    lookPointerId = null;
+    lookPrevious = null;
+  }
   const endLookPointer = event => {
     if (event.pointerId !== lookPointerId) return;
     lookPointerId = null;

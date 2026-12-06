@@ -118,7 +118,6 @@ jobs:
           test -s "$RUNNER_TEMP/zero-hour-m0.8-baseline.png"
           test -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png"
           test -s "$RUNNER_TEMP/zero-hour-kestrel-preview.png"
-          test -s "$RUNNER_TEMP/zero-hour-kestrel-preview.png"
       - name: Check matched-condition visual captures
         id: visual-captures
         if: success()
@@ -146,7 +145,7 @@ jobs:
                           if sum(abs(pixel[channel] - background[channel]) for channel in range(3)) > 24
                       )
                       coverage = non_background / (image.width * image.height)
-                      minimum_coverage = 0.03 if label == "Kestrel" else 0.10
+                      minimum_coverage = 0.03 if label == "Kestrel Lock" else 0.10
                       if coverage < minimum_coverage:
                           raise ValueError(
                               f"only {coverage:.1%} non-background pixels; "

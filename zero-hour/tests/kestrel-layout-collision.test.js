@@ -52,16 +52,16 @@ test('both authored spawn profiles accept ten grounded fixed ticks toward the ma
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const spawns = layout.nodes.filter(node => node.kind === 'spawn');
   for (const spawn of spawns) {
-    const yaw = spawn.team === 'attackers' ? Math.PI / 2 : -Math.PI / 2;
+    const yaw = Math.PI; // Both protected spawn compounds open toward the south route.
     let position = { x: spawn.x, y: spawn.elevationM, z: spawn.z };
     for (let tick = 0; tick < 10; tick++) {
       const next = profile.step(position, { forward: 1, strafe: 0, yaw }, 0.05);
       assert.ok(next, spawn.id + ' movement must remain on grounded, unblocked geometry');
       position = next;
     }
-    assert.ok(Math.abs(position.x - spawn.x) > 0.35,
-      spawn.id + ' should make measurable progress after ten ticks');
-    assert.ok(Math.abs(position.z - spawn.z) < 1e-9);
+    assert.ok(Math.abs(position.z - spawn.z) > 0.35,
+      spawn.id + ' should clear its protected spawn toward the south route after ten ticks');
+    assert.ok(Math.abs(position.x - spawn.x) < 1e-9);
   }
 });
 

@@ -831,7 +831,7 @@ async function startGameClient() {
     $('input-readout').textContent = 'INPUT: ' + (input.pointerLocked ? 'POINTER LOCK' : input.rightMouseDown ? 'RMB FALLBACK' : 'RMB LOOK READY');
   }
   function requestLock() {
-    if (previewMode) return;
+    if (previewMode || window.matchMedia('(pointer: coarse)').matches) return;
     if (!canvas.requestPointerLock) {
       say('HOLD RIGHT MOUSE AND MOVE TO LOOK', 2200);
       return;
@@ -849,6 +849,7 @@ async function startGameClient() {
   function start() {
     state.playing = true;
     state.paused = false;
+    document.body.classList.add('playing');
     menu.classList.add('hidden');
     pausePanel.classList.add('hidden');
     canvas.focus();
@@ -860,6 +861,7 @@ async function startGameClient() {
       return;
     }
     state.paused = true;
+    document.body.classList.remove('playing');
     input.clear();
     sendNetworkInput(performance.now(), true);
     network.tickClock.reset();
@@ -872,6 +874,7 @@ async function startGameClient() {
   function resume() {
     if (!state.playing) return;
     state.paused = false;
+    document.body.classList.add('playing');
     pausePanel.classList.add('hidden');
     canvas.focus();
     requestLock();
@@ -916,6 +919,77 @@ async function startGameClient() {
   window.addEventListener('pointerup', event => { if (input.pointerUp(event)) updateInput(); });
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   canvas.addEventListener('mousedown', event => { if (event.button === 0) pulse(performance.now()); });
+  // Touch controls are separate pointer surfaces, so they never depend on synthetic mouse events.
+  const moveZone = $('touch-move-zone');
+  const stick = $('touch-stick');
+  const lookZone = $('touch-look-zone');
+  const fireButton = $('touch-fire');
+  let movePointerId = null;
+  let lookPointerId = null;
+  let moveCenter = null;
+  let lookPrevious = null;
+  const stickRadius = 43;
+  function resetTouchMove() {
+    movePointerId = null;
+    moveCenter = null;
+    input.setTouchMovement(0, 0);
+    if (stick) stick.style.transform = 'translate(-50%,-50%)';
+  }
+  function updateTouchMove(event) {
+    if (!moveCenter || event.pointerId !== movePointerId) return;
+    const dx = event.clientX - moveCenter.x;
+    const dy = event.clientY - moveCenter.y;
+    const distance = Math.hypot(dx, dy);
+    const scale = distance > stickRadius ? stickRadius / distance : 1;
+    const x = dx * scale;
+    const y = dy * scale;
+    input.setTouchMovement(-y / stickRadius, x / stickRadius);
+    if (stick) stick.style.transform = 'translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px))';
+  }
+  moveZone?.addEventListener('pointerdown', event => {
+    if (!state.playing || state.paused || movePointerId !== null) return;
+    event.preventDefault();
+    movePointerId = event.pointerId;
+    const rect = moveZone.getBoundingClientRect();
+    moveCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    moveZone.setPointerCapture(event.pointerId);
+    updateTouchMove(event);
+  });
+  moveZone?.addEventListener('pointermove', event => { if (event.pointerId === movePointerId) { event.preventDefault(); updateTouchMove(event); } });
+  const endMovePointer = event => {
+    if (event.pointerId !== movePointerId) return;
+    resetTouchMove();
+  };
+  moveZone?.addEventListener('pointerup', endMovePointer);
+  moveZone?.addEventListener('pointercancel', endMovePointer);
+  moveZone?.addEventListener('lostpointercapture', endMovePointer);
+  lookZone?.addEventListener('pointerdown', event => {
+    if (!state.playing || state.paused || lookPointerId !== null) return;
+    event.preventDefault();
+    lookPointerId = event.pointerId;
+    lookPrevious = { x: event.clientX, y: event.clientY };
+    lookZone.setPointerCapture(event.pointerId);
+  });
+  lookZone?.addEventListener('pointermove', event => {
+    if (event.pointerId !== lookPointerId || !lookPrevious) return;
+    event.preventDefault();
+    input.applyTouchLook(event.clientX - lookPrevious.x, event.clientY - lookPrevious.y);
+    lookPrevious = { x: event.clientX, y: event.clientY };
+  });
+  const endLookPointer = event => {
+    if (event.pointerId !== lookPointerId) return;
+    lookPointerId = null;
+    lookPrevious = null;
+  };
+  lookZone?.addEventListener('pointerup', endLookPointer);
+  lookZone?.addEventListener('pointercancel', endLookPointer);
+  lookZone?.addEventListener('lostpointercapture', endLookPointer);
+  fireButton?.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    if (state.playing && !state.paused) pulse(performance.now());
+  });
+  fireButton?.addEventListener('contextmenu', event => event.preventDefault());
+
   engine.onContextLostObservable.add(() => pause('GRAPHICS CONTEXT LOST'));
 
   window.addEventListener('resize', () => {

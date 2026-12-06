@@ -148,7 +148,7 @@ jobs:
                   valid = False
                   print(f"::warning::{label} screenshot is missing or invalid: {error}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("available=" + ("true" if valid else "false") + "\\n")
+              output.write("available=" + ("true" if valid else "false") + "\n")
           if not valid:
               print("::warning::Matched-condition screenshots were not both valid; skipping optional visual artifact.")
           PY

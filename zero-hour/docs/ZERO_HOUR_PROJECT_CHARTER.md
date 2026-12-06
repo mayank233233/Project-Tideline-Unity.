@@ -1,7 +1,7 @@
 # ZERO HOUR — Project Charter
 
 **Status:** Active project definition  
-**Current implementation:** Authoritative two-player Kestrel movement prototype with mobile touch controls and a textured WebGL 1 map greybox  
+**Current implementation:** Server-authoritative ten-player Kestrel 5v5 roster and movement prototype, with mobile touch controls and a textured WebGL 1 map greybox  
 **Final product direction:** Competitive multiplayer FPS
 
 ## Product definition
@@ -41,4 +41,4 @@ These are references for distinct design qualities, not a requirement to combine
 
 ## Current status
 
-M0.9 remains the industrial practice-range renderer baseline. The repository now also contains an authoritative WebSocket foundation, shared Kestrel Lock movement/prediction, a ten-player 5v5 session-roster implementation with server-assigned attacker/defender teams, an original industrial greybox and touch controls. CI coverage now includes all 29 authored route polylines, the ten team spawn clearances/exits, ten-player admission, team balance and slot reuse, in addition to mobile-emulated movement/network smoke tests. These results do not mean the game is complete: Kestrel remains marked playable:false; complete obstacle coverage, continuous collision, objective interactions, server-authoritative weapons/damage, rounds, scoring, real PC-browser-to-Android play, public HTTPS/WSS deployment, and E5200/GMA 3100 performance measurement remain open. The README and milestone records must keep implemented, CI-tested, physical-device-tested and production-ready states separate.
+M0.9 remains the industrial practice-range renderer baseline. Kestrel now has shared server/client movement, all 29 authored route polylines passing the shared solver, ten authored and route-tested team spawns, server-assigned balanced 5v5 admission, and distinct team rendering. CI has verified ten players in one session and nine remote avatars rendered by a mobile-emulated browser; its movement snapshot matched local prediction, and touch joystick/drag-look plus portrait/landscape layout checks passed. These are Chromium emulation and WebSocket-peer tests, not a physical Android-to-PC browser match. Kestrel remains marked playable:false. Complete obstacle coverage, continuous collision, objectives, weapons/damage, rounds, scoring, ready-up, physical desktop-browser/Android play, public HTTPS/WSS deployment, and E5200/GMA 3100 performance measurement remain open. The README and milestone records must keep implemented, CI-tested, physical-device-tested and production-ready states separate.

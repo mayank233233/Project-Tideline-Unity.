@@ -50,7 +50,7 @@ test('defender presence blocks attacker arming even when an attacker is interact
 });
 
 test('defender can disarm only by holding interaction while attackers do not contest', () => {
-  const site = sites[0];
+  const site = sites[1];
   let state = {
     phase: 'active',
     siteId: 'site_b',

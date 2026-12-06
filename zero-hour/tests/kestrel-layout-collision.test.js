@@ -66,6 +66,23 @@ test('both authored spawn profiles accept ten grounded fixed ticks toward the ma
 });
 
 
+test('generated dam face blocks a live movement step without tunnelling through it', () => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  let position = { x: 150, y: 0, z: 60 };
+  for (let tick = 0; tick < 20; tick++) {
+    position = profile.step(
+      position,
+      { forward: 1, strafe: 0, yaw: -Math.PI / 2 },
+      0.05
+    );
+    assert.ok(position, 'the player must remain grounded beside the dam');
+  }
+  assert.ok(position.x >= 148.79 && position.x < 149,
+    'the player should stop at the authored dam face plus the 0.30 m radius');
+  assert.ok(Math.abs(position.z - 60) < 1e-9,
+    'blocked east-west movement must not create unintended lateral drift');
+});
+
 test('Kestrel movement profile snapshots its configuration at construction', () => {
   const config = { speed: 4 };
   const profile = createKestrelMovementProfile(surfaces, blockers, config);

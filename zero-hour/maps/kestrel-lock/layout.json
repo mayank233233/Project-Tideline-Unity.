@@ -299,7 +299,14 @@
       "from": "north_approach",
       "to": "ridge_gantry",
       "route": "ridge",
-      "seconds": 11
+      "seconds": 11,
+      "waypoints": [
+        [
+          39.5,
+          2,
+          26
+        ]
+      ]
     },
     {
       "from": "ridge_gantry",

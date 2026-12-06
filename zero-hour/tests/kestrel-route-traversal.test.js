@@ -138,6 +138,11 @@ test('authored waypoints clear switch-court supports and provide an open attacke
   assert.deepEqual(northRoute?.waypoints?.[2], [29, 2, 39],
     'the north connector must approach the north node around the west end of the adjacent ridge guardrail');
 
+  const ridgeAscent = layout.edges.find(item =>
+    item.from === 'north_approach' && item.to === 'ridge_gantry');
+  assert.deepEqual(ridgeAscent?.waypoints, [[39.5, 2, 26]],
+    'the ridge ascent must leave the overlapping flat node plaza before climbing the ramp');
+
   const expectedWaypointCounts = new Map([
     ['attacker_spawn -> central_entry', 2],
     ['attacker_spawn -> north_approach', 3],

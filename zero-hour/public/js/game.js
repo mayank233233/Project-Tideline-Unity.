@@ -274,12 +274,12 @@ async function startGameClient() {
     if (eyebrow) eyebrow.textContent = 'KESTREL LOCK // MAP TEST';
     if (heading) heading.innerHTML = 'KESTREL <span>LOCK</span>';
     if (subtitle) subtitle.textContent = 'Competitive map greybox with server-authoritative 3D movement.';
-    if (copy) copy.textContent = 'Two-player movement validation on authored routes, ramps and cover. Objectives, weapons and round rules are not implemented yet.';
+    if (copy) copy.textContent = 'Ten-player 5v5 team roster and server-authoritative movement on authored spawn routes. Objective interactions, weapons, damage, rounds and scoring are not implemented yet.';
     if (startButton) startButton.textContent = 'ENTER KESTREL LOCK';
     const mission = document.querySelector('.mission-label');
     if (mission) mission.textContent = 'MAP TEST / KESTREL LOCK';
     const objective = document.querySelector('.objective');
-    if (objective) objective.firstChild.textContent = 'Validate routes and movement ';
+    if (objective) objective.firstChild.textContent = 'Test team routes and movement ';
   }
   window.__zeroHour.assetLoaded = true;
   window.__zeroHour.environmentMeshCount = m08.meshCount;

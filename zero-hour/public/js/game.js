@@ -234,7 +234,7 @@ async function startGameClient() {
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
     renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
-    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (captureMode ? [37, 1.65, 60] : [12, 1.65, 60]) : [0, 1.65, 8.5], cameraFov: 1.08, renderScale }
+    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (captureMode ? [37, 1.65, 60] : [12, 1.65, 60]) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (captureMode ? Math.PI / 2 : Math.PI) : 0, cameraFov: 1.08, renderScale }
   };
 
   const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'm09' : environmentVersion);

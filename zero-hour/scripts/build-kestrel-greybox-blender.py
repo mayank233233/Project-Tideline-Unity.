@@ -210,6 +210,30 @@ def add_rail_along(name, start, end, offset, base_y, height, material):
             (length, height, 0.45), material, yaw, blocker=True)
 
 
+def add_rail_along_with_gap(name, start, end, offset, base_y, height, material,
+                            gap_start_fraction, gap_end_fraction):
+    """Build a retaining rail with one explicit crossing opening along its length."""
+    if not (math.isfinite(gap_start_fraction) and math.isfinite(gap_end_fraction) and
+            0 <= gap_start_fraction < gap_end_fraction <= 1):
+        raise ValueError("Rail gap fractions must be finite and ordered within [0, 1].")
+    x0, z0 = start
+    x1, z1 = end
+    dx, dz = x1 - x0, z1 - z0
+    length = math.hypot(dx, dz)
+    if length < 1:
+        return
+    nx, nz = -dz / length, dx / length
+
+    def rail_point(fraction):
+        return (x0 + dx * fraction + nx * offset,
+                z0 + dz * fraction + nz * offset)
+
+    add_rail_along(name + " before crossing", rail_point(0),
+                   rail_point(gap_start_fraction), 0, base_y, height, material)
+    add_rail_along(name + " after crossing", rail_point(gap_end_fraction),
+                   rail_point(1), 0, base_y, height, material)
+
+
 def build_boundary(layout):
     boundary = layout["boundary"]
     add_polygon_floor("Irregular flood-control plateau", boundary, -4.2, "Floor")
@@ -236,6 +260,19 @@ def build_route_network(layout):
         route = edge["route"]
         width = widths[route]
         waypoints = edge.get("waypoints", [])
+        drain_gap = edge.get("drainRailGap")
+        if drain_gap is not None:
+            if route != "drain" or len(waypoints) != 0 or not isinstance(drain_gap, dict):
+                raise ValueError("A drain rail gap must belong to a straight drain edge.")
+            if drain_gap.get("side") not in ("left", "right"):
+                raise ValueError("Drain rail gap side must be left or right.")
+            start_fraction = drain_gap.get("startFraction")
+            end_fraction = drain_gap.get("endFraction")
+            if (not isinstance(start_fraction, (int, float)) or
+                    not isinstance(end_fraction, (int, float)) or
+                    not math.isfinite(start_fraction) or not math.isfinite(end_fraction) or
+                    not 0 <= start_fraction < end_fraction <= 1):
+                raise ValueError("Drain rail gap fractions must be finite and ordered within [0, 1].")
         if not isinstance(waypoints, list):
             raise ValueError("Route waypoints must be an ordered list: " + edge["from"] + " -> " + edge["to"])
         path = [start]
@@ -260,10 +297,18 @@ def build_route_network(layout):
                 add_rail_along("Ridge gantry guardrail" + segment_suffix, points_start, points_end,
                                width / 2, min(segment_start[1], segment_end[1]), 1.0, "Metal")
             elif route == "drain":
+                drain_gap = edge.get("drainRailGap")
+                rail_base_y = min(segment_start[1], segment_end[1])
                 add_rail_along("Flood drain retaining curb" + segment_suffix, points_start, points_end,
-                               width / 2, min(segment_start[1], segment_end[1]), 2.2, "Concrete")
-                add_rail_along("Flood drain retaining curb" + segment_suffix, points_start, points_end,
-                               -width / 2, min(segment_start[1], segment_end[1]), 2.2, "Concrete")
+                               width / 2, rail_base_y, 2.2, "Concrete")
+                if drain_gap and drain_gap["side"] == "right":
+                    add_rail_along_with_gap("Flood drain retaining curb right" + segment_suffix,
+                                            points_start, points_end, -width / 2, rail_base_y,
+                                            2.2, "Concrete", drain_gap["startFraction"],
+                                            drain_gap["endFraction"])
+                else:
+                    add_rail_along("Flood drain retaining curb" + segment_suffix, points_start, points_end,
+                                   -width / 2, rail_base_y, 2.2, "Concrete")
 
 
 def build_node_plazas(layout):

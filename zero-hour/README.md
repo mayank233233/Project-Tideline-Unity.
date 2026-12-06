@@ -1,6 +1,6 @@
 # ZERO HOUR — Competitive multiplayer FPS (project status)
 
-ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build connects the Babylon.js WebGL 1 renderer to an early authoritative WebSocket session service, with server-owned movement, remote snapshot interpolation, client prediction and input-acknowledged reconciliation. The current slice is still a prototype: production character models, animation, matchmaking, teams, rounds, objectives, competitive maps, combat replication and public-server security are not implemented. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md), [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md), and [M1.2 prediction/reconciliation design](docs/M1.2_PREDICTION_RECONCILIATION.md). The first competitive map, Kestrel Lock, now has original Blender greybox geometry and a two-player server-authoritative 3D movement test. It is not yet a complete competitive match.
+ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The browser client connects the Babylon.js WebGL 1 renderer to an authoritative WebSocket server with server-owned movement, remote snapshot interpolation, client prediction and reconciliation. Kestrel Lock now has original Blender greybox geometry, eight material batches with eight tileable surface maps, and a two-player server-authoritative 3D movement test. Mobile touch controls are implemented; CI browser emulation verifies joystick movement, drag-look, touch-fire input, shared-session replication and portrait/landscape layout. This is not yet a physical Android test, a real PC-browser-to-phone match, or a complete competitive game. Production character models, animation, matchmaking, teams, rounds, objectives, server-authoritative weapons/damage, full collision and public-server security remain incomplete. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md), [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md), [M1.2 prediction/reconciliation design](docs/M1.2_PREDICTION_RECONCILIATION.md), [cross-platform requirements](docs/CROSS_PLATFORM_MULTIPLAYER_REQUIREMENTS.md), and [Kestrel Lock art direction](docs/M1.7_KESTREL_LOCK_ART_DIRECTION.md).
 
 M0.3–M0.9 are historical renderer and environment-prototype milestones. They do not constitute acceptance of the final game.
 
@@ -31,8 +31,9 @@ Open `http://127.0.0.1:8080` for the industrial practice range, or `http://127.0
 - Right mouse + move: look fallback when Pointer Lock is unavailable
 - Left click: activate the fictional Arc Pulse target-practice interaction
 - `Esc`: release Pointer Lock / pause
+- Touch devices: left virtual joystick, right-side drag-look, and FIRE button
 
-The camera's vertical input sign is inverted exactly once in `InputController.applyMouseDelta()`. Pointer Lock and right-mouse fallback share the same sensitivity and pitch clamp. Input state is cleared on focus loss and tab visibility loss.
+The camera's vertical input sign is inverted exactly once in `InputController.applyMouseDelta()`. Pointer Lock and right-mouse fallback share the same sensitivity and pitch clamp. Touch movement is combined with keyboard movement; touch look uses the same look-delta path. Input state is cleared on focus loss, tab visibility loss, pause and disconnect. The touch FIRE button currently invokes the local pulse interaction; it is not server-authoritative multiplayer weapon or damage logic.
 
 ## M0.3 renderer and environment
 

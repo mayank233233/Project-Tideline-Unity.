@@ -10,9 +10,10 @@ ZERO HOUR must support one shared live match with a Windows desktop player using
 - The client derives the WebSocket endpoint from the page origin (`ws://` on HTTP, `wss://` on HTTPS), so a correctly deployed HTTPS origin naturally selects secure WebSockets.
 - The server owns player movement and broadcasts snapshots; client prediction/reconciliation is already present.
 - Kestrel sessions currently cap at two players.
-- M1.7 initial touch-control implementation is now present on the development branch: analog movement pad, drag-look surface, and dedicated fire button. Input state is cleared on pause, pointer cancellation, and disconnect.
-- Mobile controls are enabled for coarse-pointer devices while playing; desktop retains keyboard/mouse.
-- Mobile layout has safe-area-aware controls and dynamic viewport sizing, but device-specific usability and browser compatibility remain unverified.
+- M1.7 touch controls are implemented: analog movement pad, drag-look surface, and dedicated fire button. Input state is cleared on pause, pointer cancellation, and disconnect.
+- Automated CI mobile-browser emulation passed on 2026-12-06: a mobile-emulated Kestrel client created a session, a second WebSocket protocol peer joined, the mobile client rendered the remote player, joystick movement changed predicted and server-authoritative position, drag-look rotated the camera, and touch-fire received input.
+- Portrait and landscape mobile-emulation layouts both passed viewport-boundary checks. This is browser-emulation evidence, not a physical Android device test or a second full desktop browser client.
+- Mobile controls are enabled for coarse-pointer devices while playing; desktop retains keyboard/mouse. Real Android validation remains open.
 - The local server defaults to `127.0.0.1`; that is suitable for same-machine development, not a remote player's connection.
 - The 12-character session code is an invite token, not account authentication.
 
@@ -20,7 +21,7 @@ ZERO HOUR must support one shared live match with a Windows desktop player using
 
 ### M1.7 — Mobile input and responsive play
 
-**Implementation status:** initial controls and automated input-unit coverage are committed; real-device validation and full responsive QA remain open.
+**Implementation status:** touch controls, automated input-unit coverage, and CI mobile-browser emulation are passing; physical-device validation and public deployment remain open.
 
 1. Add a touch movement pad with normalized analog/digital forward and strafe axes.
 2. Add a right-side drag-look surface with pointer capture and stable sensitivity; prevent page scrolling/zoom gestures while actively playing.
@@ -43,13 +44,15 @@ ZERO HOUR must support one shared live match with a Windows desktop player using
 
 ## Acceptance gates
 
+- [x] CI mobile-browser emulation: a touch client creates a Kestrel session, a second protocol peer joins the same session, the remote player is rendered, touch joystick movement is reconciled by the server, drag-look changes camera yaw, and the fire control receives touch input.
+- [x] Mobile portrait and landscape emulation: touch controls remain visible and inside the viewport.
 - Desktop Chrome/Firefox/Edge can create a Kestrel session and move with WASD/mouse.
 - Android Chrome can join the same session by code, move/look/fire with touch, and see the desktop player's interpolated position.
 - Desktop can join a session created on mobile, not only the reverse.
 - Both clients receive the same map ID and server snapshot sequence; movement remains server-authoritative.
 - Disconnecting either client removes its player; reconnecting requires a valid active session code.
 - Verify on a real phone over cellular or a different Wi-Fi network, not only two tabs on localhost.
-- Run at least one 2-client automated browser test and one real PC-to-phone manual test before marking cross-platform multiplayer verified.
+- [ ] Run a real PC-browser-to-Android-phone manual match in both create/join directions before marking cross-platform multiplayer verified.
 - Test mobile portrait and landscape, touch cancellation, app switching, and network interruption.
 - No claim of 30 FPS on the user's PC or any phone without measured device evidence.
 

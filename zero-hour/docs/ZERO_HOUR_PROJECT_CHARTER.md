@@ -1,7 +1,7 @@
 # ZERO HOUR — Project Charter
 
 **Status:** Active project definition  
-**Current implementation:** Early browser renderer/environment prototype (M0.9)  
+**Current implementation:** Authoritative two-player Kestrel movement prototype with mobile touch controls and a textured WebGL 1 map greybox  
 **Final product direction:** Competitive multiplayer FPS
 
 ## Product definition
@@ -41,4 +41,4 @@ These are references for distinct design qualities, not a requirement to combine
 
 ## Current status
 
-M0.9 is an environment prototype. It is not accepted as the final visual standard and contains no multiplayer game architecture. The current repository README and milestone records must distinguish implemented features from planned features and measured results.
+M0.9 remains the industrial practice-range renderer baseline. The repository now also contains an authoritative WebSocket multiplayer foundation, shared Kestrel Lock server/client movement and prediction, an original 3D greybox with eight material texture maps, and touch controls. CI has passed a mobile-emulated Kestrel session with a second protocol peer, touch movement reconciliation, drag-look, and portrait/landscape layout checks. These results do not mean the game is complete: Kestrel remains marked playable:false; full collision, teams, objectives, server-authoritative weapons/damage, rounds, scoring, real PC-browser-to-Android testing, public HTTPS/WSS deployment, and E5200/GMA 3100 performance measurement remain open. The README and milestone records must keep implemented, CI-tested, physical-device-tested and production-ready states separate.

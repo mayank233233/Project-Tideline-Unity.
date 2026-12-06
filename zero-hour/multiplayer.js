@@ -1,12 +1,27 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { WebSocketServer, WebSocket } from 'ws';
 import { stepMovement } from './public/shared/movement.js';
+import { createKestrelMovementProfile } from './public/shared/kestrel-movement.js';
 import { consumeRateLimit } from './public/shared/rate-limit.js';
 import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
 
 export { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES };
 
 export const TICK_MS = 50;
+
+// Load and validate the generated Kestrel collision payloads once at server
+// startup. The live session protocol remains on the legacy profile until the
+// Kestrel map renderer and map-select handshake are integrated.
+const KESTREL_MOVEMENT_PROFILE = createKestrelMovementProfile(
+  JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_collision.json', import.meta.url), 'utf8')),
+  JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_blockers.json', import.meta.url), 'utf8'))
+);
+
+export function stepKestrelAuthority(position, command) {
+  return KESTREL_MOVEMENT_PROFILE.step(position, command, TICK_MS / 1000);
+}
+
 export const MAX_SERVER_CATCHUP_TICKS = 4;
 export const MAX_PLAYERS = 4;
 export const MAX_CONNECTIONS = 64;

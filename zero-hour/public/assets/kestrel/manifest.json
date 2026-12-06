@@ -12,7 +12,7 @@
   "blockerData": "kestrel_lock_blockers.json",
   "blockerDataSchemaVersion": 1,
   "blockerDataShape": "oriented-boxes",
-  "previewOnlyReason": "Kestrel has a CI-tested 10-player team-assigned 5v5 roster, shared server-authoritative movement, and server-resolved fictional pulse damage and elimination. It remains a preview: complete obstacle and shot-occlusion coverage, continuous collision, objective interactions, respawns, rounds and scoring are not integrated.",
+  "previewOnlyReason": "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative movement and fictional pulse damage, plus team-wipe/time/forfeit round scoring and authored-spawn respawns. It remains a preview: complete obstacle and shot-occlusion coverage, continuous collision, ready-up, objective interactions and objective-based match victory are not integrated.",
   "layoutFile": "maps/kestrel-lock/layout.json",
   "dimensions": {
     "width": 160,

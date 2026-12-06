@@ -275,7 +275,24 @@
       "from": "attacker_spawn",
       "to": "north_approach",
       "route": "ridge",
-      "seconds": 12
+      "seconds": 17,
+      "waypoints": [
+        [
+          18.5,
+          0,
+          69
+        ],
+        [
+          23.5,
+          0,
+          69
+        ],
+        [
+          40,
+          2,
+          30
+        ]
+      ]
     },
     {
       "from": "north_approach",

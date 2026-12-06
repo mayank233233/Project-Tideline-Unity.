@@ -133,6 +133,7 @@ test('authored waypoints clear switch-court supports and provide an open attacke
 
   const expectedWaypointCounts = new Map([
     ['attacker_spawn -> central_entry', 2],
+    ['attacker_spawn -> north_approach', 3],
     ['central_entry -> switch_court', 1],
     ['switch_court -> east_switchyard', 1]
   ]);

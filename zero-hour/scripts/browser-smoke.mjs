@@ -258,11 +258,18 @@ async function runMobileClientSmoke(cdp) {
     await cdp.command('Input.dispatchTouchEvent', {
       type: 'touchStart', touchPoints: [{ x: interactPoint.x, y: interactPoint.y, id: 4 }]
     });
-    const interactionHeld = await waitForValue(cdp,
-      'window.__zeroHour.network.interactionHeld',
-      value => value === true,
-      'Mobile relay interaction hold'
-    );
+    let interactionHeld;
+    try {
+      interactionHeld = await waitForValue(cdp,
+        'window.__zeroHour.network.interactionHeld',
+        value => value === true,
+        'Mobile relay interaction hold'
+      );
+    } catch (error) {
+      const interactionDiagnostic = await evaluate(cdp,
+        '(() => { const n=document.getElementById("touch-interact"); const r=n?.getBoundingClientRect(); return { held:window.__zeroHour.network.interactionHeld, connected:window.__zeroHour.network.connected, alive:window.__zeroHour.network.alive, round:window.__zeroHour.network.round?.phase, display:n?getComputedStyle(n).display:null, className:n?.className, rect:r?[r.left,r.top,r.right,r.bottom]:null, touchAction:n?getComputedStyle(n).touchAction:null }; })()');
+      throw new Error(error.message + ' | interaction=' + JSON.stringify(interactionDiagnostic));
+    }
     await evaluate(cdp, 'window.__zeroHour.network.advanceSimulationForTest(0.05)');
     await cdp.command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const interactionReleased = await waitForValue(cdp,

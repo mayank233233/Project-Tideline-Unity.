@@ -302,9 +302,11 @@ async function startGameClient() {
   const input = new InputController({ sensitivity: 0.0025 });
   let touchInteractHeld = false;
   let touchInteractPointerId = null;
+  let touchInteractTouchId = null;
   function resetTouchInteract() {
     touchInteractHeld = false;
     touchInteractPointerId = null;
+    touchInteractTouchId = null;
     const button = $('touch-interact');
     if (button) button.classList.remove('held');
   }
@@ -1228,7 +1230,7 @@ async function startGameClient() {
   interactButton?.addEventListener('pointerdown', event => {
     if (!state.playing || state.paused || !isKestrel ||
         !network.connected || !network.alive || network.round?.phase !== 'live' ||
-        touchInteractPointerId !== null) return;
+        touchInteractPointerId !== null || touchInteractTouchId !== null) return;
     event.preventDefault();
     touchInteractPointerId = event.pointerId;
     touchInteractHeld = true;
@@ -1242,6 +1244,27 @@ async function startGameClient() {
   interactButton?.addEventListener('pointerup', endTouchInteract);
   interactButton?.addEventListener('pointercancel', endTouchInteract);
   interactButton?.addEventListener('lostpointercapture', endTouchInteract);
+  interactButton?.addEventListener('touchstart', event => {
+    if (!state.playing || state.paused || !isKestrel ||
+        !network.connected || !network.alive || network.round?.phase !== 'live' ||
+        touchInteractPointerId !== null || touchInteractTouchId !== null ||
+        !event.changedTouches || event.changedTouches.length === 0) return;
+    event.preventDefault();
+    touchInteractTouchId = event.changedTouches[0].identifier;
+    touchInteractHeld = true;
+    interactButton.classList.add('held');
+  }, { passive: false });
+  const endTouchInteractFallback = event => {
+    if (touchInteractTouchId === null || !event.changedTouches) return;
+    for (const touch of event.changedTouches) {
+      if (touch.identifier === touchInteractTouchId) {
+        resetTouchInteract();
+        return;
+      }
+    }
+  };
+  interactButton?.addEventListener('touchend', endTouchInteractFallback, { passive: false });
+  interactButton?.addEventListener('touchcancel', endTouchInteractFallback, { passive: false });
   interactButton?.addEventListener('contextmenu', event => event.preventDefault());
 
   engine.onContextLostObservable.add(() => pause('GRAPHICS CONTEXT LOST'));

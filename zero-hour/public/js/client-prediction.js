@@ -3,6 +3,15 @@ import { stepMovement } from '../shared/movement.js';
 const DEFAULT_STEP_SECONDS = 0.05;
 const DEFAULT_MAX_PENDING = 128;
 
+function applyMovementStep(step, position, input, seconds) {
+  const next = step(position, input, seconds);
+  // The server acknowledges a command even when a map solver rejects its
+  // candidate state. In that case authority retains the last valid position;
+  // prediction and replay must do the same rather than poisoning state with null.
+  if (next === null) return { ...position };
+  return copyPosition(next);
+}
+
 function copyPosition(position) {
   if (
     !position || typeof position !== 'object' ||
@@ -80,8 +89,8 @@ export class ClientPrediction {
       strafe: command.strafe,
       yaw: command.yaw
     };
-    this.predictedPosition = this.movementStep(
-      this.predictedPosition, input, this.stepSeconds
+    this.predictedPosition = applyMovementStep(
+      this.movementStep, this.predictedPosition, input, this.stepSeconds
     );
     this.pendingInputs.push(input);
     this.lastSequence = input.sequence;
@@ -109,7 +118,7 @@ export class ClientPrediction {
 
     let replayed = { ...authoritative };
     for (const input of this.pendingInputs) {
-      replayed = this.movementStep(replayed, input, this.stepSeconds);
+      replayed = applyMovementStep(this.movementStep, replayed, input, this.stepSeconds);
     }
     this.predictedPosition = replayed;
     return true;

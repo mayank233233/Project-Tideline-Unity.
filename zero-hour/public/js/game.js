@@ -632,6 +632,7 @@ async function startGameClient() {
   const networkApi = {
     get connected() { return network.connected; },
     get sessionId() { return network.sessionId; },
+    get playerId() { return network.playerId; },
     get remotePlayerCount() { return network.remotePlayers.size; },
     get pendingInputCount() { return network.prediction ? network.prediction.pendingInputs.length : 0; },
     get lastAcknowledgedInputSequence() { return network.prediction ? network.prediction.lastAcknowledgedSequence : 0; },

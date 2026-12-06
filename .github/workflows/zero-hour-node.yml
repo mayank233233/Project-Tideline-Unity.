@@ -58,6 +58,9 @@ jobs:
       - name: Build M0.9 art-directed Blender environment
         working-directory: zero-hour
         run: python scripts/build-m09-environment.py
+      - name: Build Kestrel Lock M1.4 Blender greybox
+        working-directory: zero-hour
+        run: python scripts/build-kestrel-greybox.py
       - name: Test M0.9 tapered cover topology
         working-directory: zero-hour
         run: blender --background --factory-startup --python-exit-code 1 --python scripts/test-m09-blender-primitives.py
@@ -66,7 +69,7 @@ jobs:
         run: python scripts/validate-blender-sources.py
       - name: Validate asset preparation script syntax
         working-directory: zero-hour
-        run: python -m py_compile scripts/fetch-polyhaven-assets.py scripts/build-m08-environment.py scripts/build-m08-environment-blender.py scripts/test-m08-blender-primitives.py scripts/build-m09-environment.py scripts/build-m09-environment-blender.py scripts/test-m09-blender-primitives.py scripts/validate-blender-sources.py
+        run: python -m py_compile scripts/fetch-polyhaven-assets.py scripts/build-m08-environment.py scripts/build-m08-environment-blender.py scripts/test-m08-blender-primitives.py scripts/build-m09-environment.py scripts/build-m09-environment-blender.py scripts/test-m09-blender-primitives.py scripts/build-kestrel-greybox.py scripts/build-kestrel-greybox-blender.py scripts/validate-blender-sources.py
       - name: Install pinned Babylon.js packages
         working-directory: zero-hour
         run: npm install --no-audit --no-fund
@@ -174,7 +177,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add zero-hour/public/assets/m06 zero-hour/public/assets/m07 zero-hour/public/assets/m08 zero-hour/public/assets/m09 zero-hour/source-assets/polyhaven zero-hour/source-assets/m08 zero-hour/source-assets/m09 zero-hour/docs/M0.7_SCENE_PROFILE.json zero-hour/docs/M0.8_SCENE_PROFILE.json zero-hour/docs/M0.9_SCENE_PROFILE.json
+          git add zero-hour/public/assets/m06 zero-hour/public/assets/m07 zero-hour/public/assets/m08 zero-hour/public/assets/m09 zero-hour/public/assets/kestrel zero-hour/source-assets/polyhaven zero-hour/source-assets/m08 zero-hour/source-assets/m09 zero-hour/source-assets/m1.4 zero-hour/docs/M0.7_SCENE_PROFILE.json zero-hour/docs/M0.8_SCENE_PROFILE.json zero-hour/docs/M0.9_SCENE_PROFILE.json
           if git diff --cached --quiet; then
             echo "Artist assets already committed."
           else

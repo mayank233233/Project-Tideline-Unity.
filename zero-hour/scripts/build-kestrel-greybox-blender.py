@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+"""Build the original Kestrel Lock M1.4 competitive-map greybox.
+
+Static preview only: no production collision/navigation mesh or round-flow claim.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import bpy
+import bmesh
+
+ROOT = Path(__file__).resolve().parents[1]
+LAYOUT_PATH = ROOT / "maps" / "kestrel-lock" / "layout.json"
+SOURCE_DIR = ROOT / "source-assets" / "m1.4"
+RUNTIME_DIR = ROOT / "public" / "assets" / "kestrel"
+BLEND_PATH = SOURCE_DIR / "kestrel_lock_greybox.blend"
+GLTF_PATH = RUNTIME_DIR / "kestrel_lock_greybox.gltf"
+
+MATERIAL_SPECS = {
+    "Concrete": ((0.31, 0.36, 0.35, 1), 0.12, 0.90),
+    "Floor": ((0.19, 0.25, 0.26, 1), 0.04, 0.96),
+    "Metal": ((0.48, 0.56, 0.57, 1), 0.55, 0.62),
+    "PaintedMetal": ((0.29, 0.40, 0.41, 1), 0.24, 0.78),
+    "Rubber": ((0.055, 0.075, 0.08, 1), 0.0, 0.98),
+    "Warning": ((0.82, 0.48, 0.18, 1), 0.08, 0.78),
+    "Signal": ((0.16, 0.48, 0.42, 1), 0.06, 0.72),
+    "DarkMetal": ((0.09, 0.13, 0.14, 1), 0.38, 0.84),
+}
+MATERIALS = {}
+OBJECTS = []
+
+
+def game_to_blender(point):
+    """Convert project Y-up (x,y,z) into Blender Z-up (x,-z,y)."""
+    x, y, z = point
+    return (x, -z, y)
+
+
+def create_materials():
+    for name, (color, metallic, roughness) in MATERIAL_SPECS.items():
+        material = bpy.data.materials.new(name)
+        material.diffuse_color = color
+        material.use_nodes = True
+        shader = material.node_tree.nodes.get("Principled BSDF")
+        if shader:
+            shader.inputs["Base Color"].default_value = color
+            shader.inputs["Metallic"].default_value = metallic
+            shader.inputs["Roughness"].default_value = roughness
+        MATERIALS[name] = material
+
+
+def add_mesh(name, vertices, faces, material):
+    mesh = bpy.data.meshes.new(name + "_mesh")
+    mesh.from_pydata([game_to_blender(v) for v in vertices], [], faces)
+    mesh.materials.append(MATERIALS[material])
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    OBJECTS.append(obj)
+    return obj
+
+
+def add_box(name, center, dimensions, material="Concrete", yaw=0.0):
+    cx, cy, cz = center
+    dx, dy, dz = dimensions
+    hx, hy, hz = dx / 2, dy / 2, dz / 2
+    cosine, sine = math.cos(yaw), math.sin(yaw)
+    vertices = []
+    for y in (-hy, hy):
+        for z in (-hz, hz):
+            for x in (-hx, hx):
+                world_x = cx + x * cosine + z * sine
+                world_z = cz - x * sine + z * cosine
+                vertices.append((world_x, cy + y, world_z))
+    faces = [
+        (0, 1, 3, 2), (4, 6, 7, 5),
+        (0, 4, 5, 1), (1, 5, 7, 3),
+        (3, 7, 6, 2), (2, 6, 4, 0),
+    ]
+    return add_mesh(name, vertices, faces, material)
+
+
+def add_cylinder(name, center, radius, height, material="Metal", segments=12):
+    cx, cy, cz = center
+    vertices = []
+    for y in (-height / 2, height / 2):
+        for index in range(segments):
+            angle = index * math.tau / segments
+            vertices.append((cx + math.cos(angle) * radius, cy + y,
+                             cz + math.sin(angle) * radius))
+    faces = [
+        tuple(range(segments - 1, -1, -1)),
+        tuple(range(segments, segments * 2)),
+    ]
+    for index in range(segments):
+        nxt = (index + 1) % segments
+        faces.append((index, nxt, segments + nxt, segments + index))
+    return add_mesh(name, vertices, faces, material)
+
+
+def add_ramp(name, start, end, width, material, thickness=0.9):
+    """Build a solid sloped route deck between two Y-up graph nodes."""
+    x0, y0, z0 = start
+    x1, y1, z1 = end
+    dx, dz = x1 - x0, z1 - z0
+    length = math.hypot(dx, dz)
+    if length < 0.01:
+        return None
+    nx, nz = -dz / length, dx / length
+    half = width / 2
+    top = [
+        (x0 + nx * half, y0, z0 + nz * half),
+        (x0 - nx * half, y0, z0 - nz * half),
+        (x1 - nx * half, y1, z1 - nz * half),
+        (x1 + nx * half, y1, z1 + nz * half),
+    ]
+    bottom = [(x, y - thickness, z) for x, y, z in top]
+    vertices = top + bottom
+    faces = [
+        (0, 1, 2, 3), (7, 6, 5, 4),
+        (0, 4, 5, 1), (1, 5, 6, 2),
+        (2, 6, 7, 3), (3, 7, 4, 0),
+    ]
+    return add_mesh(name, vertices, faces, material)
+
+
+def add_polygon_floor(name, boundary, y, material):
+    center_x = sum(point[0] for point in boundary) / len(boundary)
+    center_z = sum(point[1] for point in boundary) / len(boundary)
+    vertices = [(center_x, y, center_z)] + [(x, y, z) for x, z in boundary]
+    faces = [
+        (0, index + 1, ((index + 1) % len(boundary)) + 1)
+        for index in range(len(boundary))
+    ]
+    return add_mesh(name, vertices, faces, material)
+
+
+def add_wall_segment(name, start, end, base_y, height, thickness, material="Concrete"):
+    x0, z0 = start
+    x1, z1 = end
+    dx, dz = x1 - x0, z1 - z0
+    length = math.hypot(dx, dz)
+    if length < 0.05:
+        return
+    yaw = math.atan2(-dz, dx)
+    add_box(name, ((x0 + x1) / 2, base_y + height / 2, (z0 + z1) / 2),
+            (length, height, thickness), material, yaw)
+
+
+def add_gate(name, position, base_y, span_axis="x", width=8.0, height=5.0):
+    """Neutral industrial portal. span_axis is the axis along the opening."""
+    x, z = position
+    pillar = 1.15
+    if span_axis == "x":
+        for side in (-1, 1):
+            add_box(name + "_pillar", (x + side * width / 2, base_y + height / 2, z),
+                    (pillar, height, 1.4), "DarkMetal")
+        add_box(name + "_lintel", (x, base_y + height - 0.35, z),
+                (width + 0.5, 0.7, 1.5), "Warning")
+        add_box(name + "_threshold", (x, base_y + 0.08, z),
+                (width, 0.16, 1.8), "Signal")
+    else:
+        for side in (-1, 1):
+            add_box(name + "_pillar", (x, base_y + height / 2, z + side * width / 2),
+                    (1.4, height, pillar), "DarkMetal")
+        add_box(name + "_lintel", (x, base_y + height - 0.35, z),
+                (1.5, 0.7, width + 0.5), "Warning")
+        add_box(name + "_threshold", (x, base_y + 0.08, z),
+                (1.8, 0.16, width), "Signal")
+
+
+def add_rail_along(name, start, end, offset, base_y, height, material):
+    x0, z0 = start
+    x1, z1 = end
+    dx, dz = x1 - x0, z1 - z0
+    length = math.hypot(dx, dz)
+    if length < 1:
+        return
+    nx, nz = -dz / length, dx / length
+    cx = (x0 + x1) / 2 + nx * offset
+    cz = (z0 + z1) / 2 + nz * offset
+    yaw = math.atan2(-dz, dx)
+    add_box(name, (cx, base_y + height / 2, cz),
+            (length, height, 0.45), material, yaw)
+
+
+def build_boundary(layout):
+    boundary = layout["boundary"]
+    add_polygon_floor("Irregular flood-control plateau", boundary, -4.2, "Floor")
+    for index, point in enumerate(boundary):
+        nxt = boundary[(index + 1) % len(boundary)]
+        add_wall_segment("Perimeter retaining wall", point, nxt, -2.0, 5.0, 1.8, "Concrete")
+
+
+def build_route_network(layout):
+    nodes = {node["id"]: node for node in layout["nodes"]}
+    widths = {"ridge": 9.0, "central": 13.0, "drain": 7.0, "service": 5.0, "defender": 6.5}
+    materials = {
+        "ridge": "Metal",
+        "central": "PaintedMetal",
+        "drain": "DarkMetal",
+        "service": "Warning",
+        "defender": "Concrete",
+    }
+    for edge in layout["edges"]:
+        start_node = nodes[edge["from"]]
+        end_node = nodes[edge["to"]]
+        start = (start_node["x"], start_node["elevationM"], start_node["z"])
+        end = (end_node["x"], end_node["elevationM"], end_node["z"])
+        route = edge["route"]
+        width = widths[route]
+        add_ramp("Route_" + route + "_" + edge["from"] + "_" + edge["to"],
+                 start, end, width, materials[route])
+        points_start = (start[0], start[2])
+        points_end = (end[0], end[2])
+        if route == "ridge":
+            add_rail_along("Ridge gantry guardrail", points_start, points_end,
+                           width / 2, min(start[1], end[1]), 1.0, "Metal")
+        elif route == "drain":
+            add_rail_along("Flood drain retaining curb", points_start, points_end,
+                           width / 2, min(start[1], end[1]), 2.2, "Concrete")
+            add_rail_along("Flood drain retaining curb", points_start, points_end,
+                           -width / 2, min(start[1], end[1]), 2.2, "Concrete")
+
+
+def build_node_plazas(layout):
+    site_lookup = {site["id"]: site for site in layout["sites"]}
+    for node in layout["nodes"]:
+        kind = node["kind"]
+        x, z, elevation = node["x"], node["z"], node["elevationM"]
+        if kind == "objective":
+            footprint = site_lookup[node["id"]]["footprint"]
+            width, depth = footprint["width"], footprint["depth"]
+            material = "Floor"
+        elif kind == "spawn":
+            width, depth, material = 20, 18, "PaintedMetal"
+        elif kind == "control":
+            width, depth, material = 28, 22, "Floor"
+        elif kind == "entry":
+            width, depth, material = 10, 9, "Metal"
+        else:
+            width, depth, material = 13, 12, "Concrete"
+        add_box("Node plaza " + node["id"],
+                (x, elevation - 0.55, z), (width, 1.1, depth), material)
+        add_box("Node marker " + node["id"],
+                (x, elevation + 0.05, z), (3.0, 0.12, 3.0), "Signal")
+
+
+def build_site_a(layout):
+    site = next(item for item in layout["sites"] if item["id"] == "site_a")
+    fp = site["footprint"]
+    x0, z0 = fp["x"], fp["z"]
+    x1, z1 = x0 + fp["width"], z0 + fp["depth"]
+    base_y, wall_height = 1.0, 14.0
+    add_wall_segment("Turbine north wall", (x0, z0), (x1, z0), base_y, wall_height, 1.8)
+    add_wall_segment("Turbine south wall", (x0, z1), (x1, z1), base_y, wall_height, 1.8)
+    add_wall_segment("Turbine west wall centre", (x0, 15.8), (x0, 29.2), base_y, wall_height, 1.8)
+    add_wall_segment("Turbine west wall end", (x0, 35.5), (x0, z1), base_y, wall_height, 1.8)
+    add_wall_segment("Turbine east wall upper", (x1, z0), (x1, 18.8), base_y, wall_height, 1.8)
+    add_wall_segment("Turbine east wall lower", (x1, 27.2), (x1, z1), base_y, wall_height, 1.8)
+    for z in (z0 + 1, z0 + 14, z1 - 1):
+        add_box("Turbine roof girder", ((x0 + x1) / 2, base_y + wall_height, z),
+                (fp["width"] + 2, 0.9, 1.2), "DarkMetal")
+    add_cylinder("Turbine main plinth", (119, 4.2, 23), 5.0, 6.4, "Concrete", 16)
+    add_cylinder("Turbine upper housing", (119, 8.0, 23), 3.1, 2.0, "Metal", 12)
+    add_cylinder("Turbine rotor hub", (119, 9.8, 23), 1.6, 1.6, "Warning", 12)
+    for angle in range(0, 360, 45):
+        rad = math.radians(angle)
+        add_box("Turbine radial brace",
+                (119 + math.cos(rad) * 3.1, 5.2, 23 + math.sin(rad) * 3.1),
+                (0.7, 3.2, 0.7), "DarkMetal", rad)
+    for index, entry_id in enumerate(site["entries"]):
+        entry = next(node for node in layout["nodes"] if node["id"] == entry_id)
+        add_gate("Turbine entry " + str(index + 1),
+                 (entry["x"], entry["z"]), base_y, "z", 7.5, 5.5)
+
+
+def build_site_b(layout):
+    site = next(item for item in layout["sites"] if item["id"] == "site_b")
+    fp = site["footprint"]
+    x0, z0 = fp["x"], fp["z"]
+    x1, z1 = x0 + fp["width"], z0 + fp["depth"]
+    base_y = 2.0
+    add_wall_segment("Spillway north barrier left", (x0, z0), (104.0, z0), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway north barrier right", (112.0, z0), (x1, z0), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway south barrier left", (x0, z1), (104.0, z1), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway south barrier right", (112.0, z1), (x1, z1), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway west barrier", (x0, z0), (x0, z1), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway east barrier north", (x1, z0), (x1, 94.0), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway east barrier south", (x1, 102.0), (x1, z1), base_y, 2.2, 1.5)
+    for index, entry_id in enumerate(site["entries"]):
+        entry = next(node for node in layout["nodes"] if node["id"] == entry_id)
+        span = "z" if "perimeter" in entry_id else "x"
+        add_gate("Spillway entry " + str(index + 1),
+                 (entry["x"], entry["z"]), base_y, span, 7.5, 4.8)
+    add_box("Spillway control kiosk", (118, 3.8, 98), (6.5, 3.6, 5.0), "PaintedMetal")
+    add_box("Kiosk canopy", (118, 5.9, 98), (8.0, 0.65, 6.2), "Metal")
+    add_box("Sluice actuator housing", (127, 3.1, 92), (4.5, 2.6, 6.0), "DarkMetal")
+    add_box("Raised sluice control island", (126, 2.7, 105), (8.0, 1.4, 5.0), "Concrete")
+
+
+def build_central_court():
+    banks = [
+        (63, 2.5, 53, 9.0, 4.0, 6.0),
+        (82, 2.5, 66, 8.0, 4.0, 5.5),
+        (91, 2.1, 52, 6.5, 3.2, 5.0),
+    ]
+    for index, (x, y, z, width, height, depth) in enumerate(banks):
+        add_box("Transformer bank base " + str(index), (x, y, z),
+                (width, height, depth), "DarkMetal")
+        add_box("Transformer bank face " + str(index),
+                (x, y + height * 0.46, z + depth / 2 + 0.08),
+                (width * 0.72, height * 0.18, 0.16), "Signal")
+        for offset in (-width * 0.30, -width * 0.10, width * 0.10, width * 0.30):
+            add_box("Transformer cooling fin",
+                    (x + offset, y + 0.25, z - depth / 2 - 0.12),
+                    (0.22, height * 0.72, 0.32), "Metal")
+    add_box("Switch court overhead gantry", (76, 9.0, 60), (26, 0.7, 1.2), "Metal")
+    for x in (64, 88):
+        add_box("Switch court gantry support", (x, 4.5, 60), (0.9, 9, 0.9), "DarkMetal")
+    for x, z, yaw in ((55, 68, 18), (95, 73, -18), (69, 48, -12), (90, 46, 15)):
+        add_box("Switch court angled cover", (x, 1.25, z), (6.0, 2.5, 2.6),
+                "Concrete", math.radians(yaw))
+
+
+def build_spawn_pockets(layout):
+    for spawn_id in ("attacker_spawn", "defender_spawn"):
+        node = next(n for n in layout["nodes"] if n["id"] == spawn_id)
+        x, z, y = node["x"], node["z"], node["elevationM"]
+        add_box(spawn_id + " protected backstop", (x, y + 2.0, z - 8),
+                (20, 4.0, 1.6), "Concrete")
+        for side in (-1, 1):
+            add_box(spawn_id + " side cheek", (x + side * 9, y + 1.7, z),
+                    (1.4, 3.4, 15), "DarkMetal")
+        add_box(spawn_id + " floor marker", (x, y + 0.12, z),
+                (6, 0.18, 6), "Signal")
+
+
+def build_landmarks():
+    add_box("Kestrel dam face", (147, 9, 62), (3.0, 19.0, 48.0), "Concrete")
+    for z in (43, 54, 66, 78):
+        add_box("Dam buttress", (144.6, 5.5, z), (4.0, 11.0, 2.4), "DarkMetal")
+    add_box("High ridge service mast foot", (60, 7.2, 14), (4.5, 2.4, 4.5), "DarkMetal")
+    add_box("High ridge service mast", (60, 13.5, 14), (0.9, 12.5, 0.9), "Metal")
+    for y in (10.0, 14.5, 18.0):
+        add_box("Ridge mast crossbar", (60, y, 14), (5.5, 0.35, 0.35), "Warning")
+    add_box("Flood drain overhead lintel", (64, -0.1, 104), (18, 0.6, 2.2), "DarkMetal")
+    for x, z in ((61, 52), (65, 52), (85, 65), (89, 65)):
+        add_cylinder("Machinery isolator", (x, 0.55, z), 0.42, 0.7, "Rubber", 10)
+
+
+def join_material_batches():
+    batches = []
+    for name in MATERIAL_SPECS:
+        members = [obj for obj in OBJECTS
+                   if obj.type == "MESH" and obj.data.materials and obj.data.materials[0].name == name]
+        if not members:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in members:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = members[0]
+        bpy.ops.object.join()
+        joined = bpy.context.view_layer.objects.active
+        joined.name = "Kestrel_" + name
+        joined.data.name = "Kestrel_" + name + "_mesh"
+        bm = bmesh.new()
+        bm.from_mesh(joined.data)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        bm.to_mesh(joined.data)
+        bm.free()
+        joined.data.validate(verbose=True)
+        joined.data.update()
+        batches.append(joined)
+    if not 6 <= len(batches) <= 8:
+        raise RuntimeError("Kestrel greybox must export six to eight material batches; got " + str(len(batches)))
+    return batches
+
+
+def export_scene(layout, batches):
+    SOURCE_DIR.mkdir(parents=True, exist_ok=True)
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    backup = BLEND_PATH.with_suffix(".blend1")
+    if backup.exists():
+        backup.unlink()
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in batches:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = batches[0]
+    bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_PATH))
+    bpy.ops.export_scene.gltf(
+        filepath=str(GLTF_PATH),
+        export_format="GLTF_SEPARATE",
+        export_apply=True,
+        export_texcoords=False,
+        export_normals=True,
+        export_materials="EXPORT",
+        export_image_format="AUTO",
+        export_cameras=False,
+        export_lights=False,
+        export_animations=False,
+        export_skins=False,
+        export_draco_mesh_compression_enable=False,
+    )
+    gltf = json.loads(GLTF_PATH.read_text(encoding="utf-8"))
+    accessors = gltf.get("accessors", [])
+    triangles = 0
+    primitive_count = 0
+    for mesh in gltf.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            if primitive.get("mode", 4) != 4:
+                continue
+            accessor = accessors[primitive["indices"]] if "indices" in primitive else accessors[primitive["attributes"]["POSITION"]]
+            triangles += accessor["count"] // 3
+            primitive_count += 1
+    if not 1000 <= triangles <= 65000 or primitive_count > 8:
+        raise RuntimeError("Kestrel greybox static budget exceeded: " +
+                           str(triangles) + " triangles / " + str(primitive_count) + " primitives.")
+    if gltf.get("images"):
+        raise RuntimeError("Kestrel greybox must not add external texture dependencies in this preview build.")
+    entry_count = sum(len(site.get("entries", [])) for site in layout["sites"])
+    manifest = {
+        "schemaVersion": 1,
+        "milestone": "M1.4",
+        "mapId": layout["id"],
+        "name": "Kestrel Lock — competitive-map greybox",
+        "assetOrigin": "Original project-authored Blender geometry",
+        "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+        "playable": False,
+        "previewOnlyReason": "Movement uses the earlier 2D training-range collision profile; 3D elevation, collision/navigation, objectives and match rules are not integrated.",
+        "layoutFile": "maps/kestrel-lock/layout.json",
+        "dimensions": layout["dimensions"],
+        "routeCount": len(layout["routes"]),
+        "routeEdgeCount": len(layout["edges"]),
+        "nodeCount": len(layout["nodes"]),
+        "siteCount": len(layout["sites"]),
+        "entryCount": entry_count,
+        "assets": [{
+            "name": "Kestrel Lock greybox",
+            "gltfFile": GLTF_PATH.name,
+            "blendSource": BLEND_PATH.name,
+            "meshCount": len(gltf.get("meshes", [])),
+            "primitiveDrawCalls": primitive_count,
+            "triangleCount": triangles,
+            "materialNames": list(MATERIAL_SPECS),
+            "moduleCount": 8,
+            "routeNodeCount": len(layout["nodes"]),
+            "routeEdgeCount": len(layout["edges"]),
+            "referencedImages": 0,
+            "license": "Original project-authored geometry; no third-party models or image assets",
+        }],
+    }
+    (RUNTIME_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    credits = [
+        "# Kestrel Lock — original Blender greybox",
+        "",
+        "This is a project-authored M1.4 static greybox preview generated from maps/kestrel-lock/layout.json.",
+        "Editable source: source-assets/m1.4/kestrel_lock_greybox.blend.",
+        "WebGL 1 runtime: public/assets/kestrel/kestrel_lock_greybox.gltf and its binary buffer.",
+        "No third-party models, textures, AI-generated image assets or runtime CDN dependencies are used.",
+        "This preview is not playable: the current player movement/collision profile is still 2D and range-specific.",
+        "Site logic, 3D collision/navigation, match rules, objective interactions and balance testing remain future work.",
+        "",
+        "Route graph nodes: " + str(len(layout["nodes"])),
+        "Route graph edges: " + str(len(layout["edges"])),
+        "Objective entries: " + str(entry_count),
+        "Material batches: " + str(len(gltf.get("meshes", []))),
+        "Triangle count: " + str(triangles),
+        "",
+    ]
+    (SOURCE_DIR / "ASSET_CREDITS.md").write_text("\n".join(credits), encoding="utf-8")
+    print("ZERO_HOUR_KESTREL_BUILD " + json.dumps({
+        "blend": str(BLEND_PATH),
+        "gltf": str(GLTF_PATH),
+        "meshCount": len(gltf.get("meshes", [])),
+        "primitiveDrawCalls": primitive_count,
+        "triangles": triangles,
+        "routeNodes": len(layout["nodes"]),
+        "routeEdges": len(layout["edges"]),
+        "siteEntries": entry_count,
+        "playable": False,
+    }, sort_keys=True))
+
+
+def main():
+    layout = json.loads(LAYOUT_PATH.read_text(encoding="utf-8"))
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    create_materials()
+    build_boundary(layout)
+    build_node_plazas(layout)
+    build_route_network(layout)
+    build_site_a(layout)
+    build_site_b(layout)
+    build_central_court()
+    build_spawn_pockets(layout)
+    build_landmarks()
+    batches = join_material_batches()
+    export_scene(layout, batches)
+
+
+if __name__ == "__main__":
+    main()

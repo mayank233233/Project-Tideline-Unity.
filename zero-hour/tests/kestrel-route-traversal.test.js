@@ -157,8 +157,28 @@ test('authored waypoints clear switch-court supports and provide an open attacke
     'the drain trench plaza must end before the rising sluice ramp exceeds the shared floor-step limit');
   const drainExit = layout.edges.find(edge =>
     edge.from === 'drain_trench' && edge.to === 'sluice_approach');
+  assert.deepEqual(drainExit?.drainRailGap, {
+    side: 'right',
+    startFraction: 0.01,
+    endFraction: 0.10
+  }, 'the sluice ramp must have an explicit opening where the north service exit crosses its right curb');
   assert.equal(auditEdge(profile, nodes, drainExit).status, 'reached',
     'the drain trench to sluice ramp must be directly traversable with the shared solver');
+
+  const southDrain = layout.edges.find(edge =>
+    edge.from === 'south_approach' && edge.to === 'drain_trench');
+  assert.deepEqual(southDrain?.drainRailGap, {
+    side: 'right',
+    startFraction: 0.94,
+    endFraction: 1
+  }, 'the south drain rail must have an opening at the trench junction');
+  assert.equal(auditEdge(profile, nodes, southDrain).status, 'reached',
+    'the south approach to trench path must remain traversable after opening the junction');
+
+  const serviceExit = layout.edges.find(edge =>
+    edge.from === 'drain_trench' && edge.to === 'switch_court');
+  assert.equal(auditEdge(profile, nodes, serviceExit).status, 'reached',
+    'the drain trench to switch-court service exit must pass through both authored curb openings');
   const spawnDrain = layout.edges.find(item =>
     item.from === 'attacker_spawn' && item.to === 'south_approach');
   assert.deepEqual(spawnDrain?.drainRailGap, {

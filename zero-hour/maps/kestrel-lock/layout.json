@@ -400,13 +400,23 @@
       "from": "south_approach",
       "to": "drain_trench",
       "route": "drain",
-      "seconds": 10
+      "seconds": 10,
+      "drainRailGap": {
+        "side": "right",
+        "startFraction": 0.94,
+        "endFraction": 1
+      }
     },
     {
       "from": "drain_trench",
       "to": "sluice_approach",
       "route": "drain",
-      "seconds": 12
+      "seconds": 12,
+      "drainRailGap": {
+        "side": "right",
+        "startFraction": 0.01,
+        "endFraction": 0.1
+      }
     },
     {
       "from": "ridge_gantry",

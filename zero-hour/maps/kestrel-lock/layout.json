@@ -294,14 +294,31 @@
       "to": "central_entry",
       "route": "central",
       "seconds": 12,
-      "waypoints": [[12, 0, 71], [37, 0, 71]]
+      "waypoints": [
+        [
+          12,
+          0,
+          71
+        ],
+        [
+          37,
+          0,
+          71
+        ]
+      ]
     },
     {
       "from": "central_entry",
       "to": "switch_court",
       "route": "central",
       "seconds": 11,
-      "waypoints": [[64, 0, 62]]
+      "waypoints": [
+        [
+          64,
+          0,
+          62
+        ]
+      ]
     },
     {
       "from": "switch_court",
@@ -314,7 +331,13 @@
       "to": "east_switchyard",
       "route": "central",
       "seconds": 9,
-      "waypoints": [[88, 0, 62]]
+      "waypoints": [
+        [
+          88,
+          0,
+          62
+        ]
+      ]
     },
     {
       "from": "east_switchyard",
@@ -449,3 +472,59 @@
       "seconds": 5
     }
   ],
+  "sites": [
+    {
+      "id": "site_a",
+      "name": "Turbine Hall",
+      "type": "indoor",
+      "footprint": {
+        "x": 101,
+        "z": 9,
+        "width": 31,
+        "depth": 29
+      },
+      "entries": [
+        "site_a_ridge_entry",
+        "site_a_court_entry",
+        "site_a_perimeter_entry"
+      ],
+      "designNotes": [
+        "high roof, loud turbine machinery as a landmark",
+        "three distinct entry corridors: raised ridge door, central service door and east control door",
+        "large turbine plinth splits the objective space and breaks full-room sightlines",
+        "raised maintenance balcony is a short local position, not a map-wide sniper nest"
+      ]
+    },
+    {
+      "id": "site_b",
+      "name": "Spillway Control",
+      "type": "outdoor",
+      "footprint": {
+        "x": 101,
+        "z": 84,
+        "width": 33,
+        "depth": 29
+      },
+      "entries": [
+        "site_b_drain_entry",
+        "site_b_court_entry",
+        "site_b_perimeter_entry"
+      ],
+      "designNotes": [
+        "open spillway deck with strong vertical silhouette against the dam face",
+        "three distinct entry corridors: lower drain door, raised court door and east perimeter door",
+        "two hard cover islands and a low control kiosk; avoid a single central box",
+        "lower sluice lip offers a risky alternate retake angle",
+        "water channel is non-playable and clearly separated from walkable geometry"
+      ]
+    }
+  ],
+  "designConstraints": [
+    "No direct line of sight from either spawn to either objective.",
+    "Break long sightlines with architecture or a bend at intervals no greater than 35 m.",
+    "Keep the central court contested but never the only viable route to either site.",
+    "Provide at least two materially different attacker route families to each objective.",
+    "A and B must differ in elevation, enclosure, silhouette and cover rhythm.",
+    "All route-time figures are design estimates, not measured playtest timings."
+  ]
+}

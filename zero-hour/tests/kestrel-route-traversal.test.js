@@ -135,6 +135,8 @@ test('authored waypoints clear switch-court supports and provide an open attacke
     item.from === 'attacker_spawn' && item.to === 'north_approach');
   assert.deepEqual(northRoute?.guardrailSegments, [],
     'the spawn connector must not place ridge guardrails across the shared drain-gate route');
+  assert.deepEqual(northRoute?.waypoints?.[2], [29, 2, 39],
+    'the north connector must approach the north node around the west end of the adjacent ridge guardrail');
 
   const expectedWaypointCounts = new Map([
     ['attacker_spawn -> central_entry', 2],

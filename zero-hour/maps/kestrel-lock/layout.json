@@ -540,7 +540,7 @@
       "from": "defender_north",
       "to": "site_a_perimeter_entry",
       "route": "defender",
-      "seconds": 12
+      "seconds": 7
     },
     {
       "from": "site_a_perimeter_entry",

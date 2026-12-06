@@ -27,7 +27,10 @@ test('Kestrel movement advances on authored ground and normalizes diagonal input
   const block = blockers();
   const start = { x: 0, y: 0, z: 2 };
   const result = stepKestrelMovement(start, { forward: 1, strafe: 0 }, 0, 0.05, surface, block);
-  assert.deepEqual(result, { x: 0, y: 0, z: 1.8 });
+  assert.ok(result);
+  assert.equal(result.x, 0);
+  assert.equal(result.y, 0);
+  assert.ok(Math.abs(result.z - 1.8) < 1e-12, 'forward movement should advance exactly 0.2 m within floating-point tolerance');
   const diagonal = stepKestrelMovement(start, { forward: 1, strafe: 1 }, 0, 0.05, surface, block);
   assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.z - 2) - 0.2) < 1e-9);
 });

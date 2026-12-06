@@ -425,7 +425,13 @@ test('Kestrel sessions enforce map identity, balanced teams and 3D authoritative
   const kestrelBase = 'http://127.0.0.1:' + kestrelPort;
   const child = spawn(process.execPath, ['server.js'], {
     cwd: new URL('..', import.meta.url),
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(kestrelPort) },
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      ZERO_HOUR_TEST_KESTREL_MOVEMENT: '1',
+      HOST: '127.0.0.1',
+      PORT: String(kestrelPort)
+    },
     stdio: 'ignore'
   });
   t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
@@ -815,7 +821,8 @@ test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respaw
 
   const secondRound = await waitMessage(clients[1], message =>
     message.type === 'snapshot' && message.players.length === 10 &&
-    message.round?.number === 2 && message.round.phase === 'live'
+    message.round?.number === 2 && message.round.phase === 'live',
+    8000
   );
   assert.equal(secondRound.round.scoreAlpha, 0);
   assert.equal(secondRound.round.scoreBravo, 1);

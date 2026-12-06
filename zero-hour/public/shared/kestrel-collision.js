@@ -157,12 +157,18 @@ export function isKestrelPlayerOverlappingBlocker(index, x, feetY, z, radius = 0
       radius < 0 || height <= 0 || index.cellSize <= 0) {
     throw new RangeError('invalid blocker index or player capsule dimensions/position');
   }
-  const bucket = index.cells.get(cellKey(
-    Math.floor(x / index.cellSize),
-    Math.floor(z / index.cellSize)
-  ));
-  if (!bucket) return false;
-  for (const box of bucket) {
+  const candidates = new Set();
+  const minCellX = Math.floor((x - radius) / index.cellSize);
+  const maxCellX = Math.floor((x + radius) / index.cellSize);
+  const minCellZ = Math.floor((z - radius) / index.cellSize);
+  const maxCellZ = Math.floor((z + radius) / index.cellSize);
+  for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+    for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
+      const bucket = index.cells.get(cellKey(cellX, cellZ));
+      if (bucket) for (const box of bucket) candidates.add(box);
+    }
+  }
+  for (const box of candidates) {
     const [cx, cy, cz] = box.center;
     const [hx, hy, hz] = box.halfExtents;
     if (feetY + height <= cy - hy || feetY >= cy + hy) continue;

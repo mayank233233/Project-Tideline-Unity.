@@ -740,3 +740,7 @@ def main():
     export_blocker_boxes()
     batches = join_material_batches()
     export_scene(layout, batches)
+
+
+if __name__ == "__main__":
+    main()

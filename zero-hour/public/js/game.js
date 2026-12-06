@@ -323,6 +323,17 @@ async function startGameClient() {
             { x: player.x, z: player.z },
             player.lastProcessedInputSequence
           );
+          if (ciSmokeMode) {
+            window.dispatchEvent(new CustomEvent('zero-hour-network-reconciled', {
+              detail: {
+                snapshotSequence: message.sequence,
+                acknowledgement: player.lastProcessedInputSequence,
+                pendingInputCount: network.prediction.pendingInputs.length,
+                x: player.x,
+                z: player.z
+              }
+            }));
+          }
         } catch (error) {
           setNetworkStatus('PREDICTION RECONCILIATION FAILED');
           network.socket?.close(1011, 'Prediction reconciliation failed');

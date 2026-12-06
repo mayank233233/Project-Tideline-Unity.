@@ -47,6 +47,7 @@
         const pausePanel = document.getElementById('pause-panel');
         const startButton = document.getElementById('start-button');
         const createSessionButton = document.getElementById('create-session-button');
+        const leaveSessionButton = document.getElementById('leave-session-button');
         const runtime = window.__zeroHour || {};
         const networkSmoke = {
           sessionCreated: false,
@@ -57,164 +58,167 @@
           movementDistance: 0,
           error: null
         };
-        const waitFor = (predicate, attempt, onTimeout, onReady) => {
-          if (predicate()) { onReady(); return; }
-          if (attempt >= 80) { onTimeout(); return; }
-          setTimeout(() => waitFor(predicate, attempt + 1, onTimeout, onReady), 50);
-        };
+        let phase = 'waiting-for-initial-snapshot';
+        let startPosition = null;
+        let expectedAcknowledgement = -1;
+        let pauseAcknowledgement = -1;
+
+        function sampleAfterFrames(attempt) {
+          if (!runtime.ready && attempt < 40) {
+            setTimeout(() => sampleAfterFrames(attempt + 1), 50);
+            return;
+          }
+          // Explicitly render a few frames and inspect the framebuffer/draw-call counter.
+          if (runtime.scene && runtime.engine) {
+            for (let frame = 0; frame < 3; frame++) {
+              runtime.engine.beginFrame();
+              runtime.scene.render();
+              runtime.engine.endFrame();
+            }
+            if (runtime.profile && runtime.sceneInstrumentation) {
+              runtime.profile.drawCallsLastFrame = runtime.sceneInstrumentation.drawCallsCounter.current;
+              runtime.profile.activeMeshesLastFrame = runtime.scene.getActiveMeshes().length;
+              runtime.profile.frameTimeMsAverage = runtime.sceneInstrumentation.frameTimeCounter.lastSecAverage || 0;
+              runtime.profile.renderTimeMsAverage = runtime.sceneInstrumentation.renderTimeCounter.lastSecAverage || 0;
+            }
+          }
+          let version = '';
+          let glError = -1;
+          let centerPixel = [0, 0, 0, 0];
+          if (gl) {
+            gl.finish();
+            version = String(gl.getParameter(gl.VERSION));
+            const pixel = new Uint8Array(4);
+            gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+            centerPixel = Array.from(pixel);
+            glError = gl.getError();
+          }
+          const samplePoints = [];
+          if (gl) {
+            for (const fy of [0.18, 0.36, 0.54, 0.72, 0.88]) {
+              for (const fx of [0.12, 0.30, 0.50, 0.70, 0.88]) {
+                const sample = new Uint8Array(4);
+                gl.readPixels(
+                  Math.floor(canvas.width * fx),
+                  Math.floor(canvas.height * fy),
+                  1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample
+                );
+                samplePoints.push(Array.from(sample));
+              }
+            }
+          }
+          const visibleGeometrySamples = samplePoints.filter(pixel =>
+            pixel[3] === 255 &&
+            Math.abs(pixel[0] - 9) + Math.abs(pixel[1] - 13) + Math.abs(pixel[2] - 14) > 16
+          ).length;
+
+          const details = {
+            webgl1: !!gl && version.indexOf('WebGL 1') !== -1,
+            babylonWebGL1: !!runtime.engine && runtime.engine.webGLVersion === 1,
+            lookingDownRange: !!runtime.camera && runtime.camera.getDirection(BABYLON.Vector3.Forward()).z < -0.95,
+            canvasSized: canvas.width >= 320 && canvas.height >= 200,
+            environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
+            m09EnvironmentLoaded: runtime.environmentVersion === 'm09' && runtime.m09AssetsLoaded === true &&
+              runtime.m09AssetCount === 1 && runtime.m09ModuleCount >= 6 &&
+              runtime.m09TriangleCount > 1000 && runtime.m09TriangleCount <= 42000,
+            environmentAtlasLoaded: runtime.environmentTextureMapCount === 1,
+            materialBatchesBounded: runtime.environmentMaterialCount >= 6 && runtime.environmentMaterialCount <= 8,
+            runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
+            drawCallsMeasured: !!runtime.profile && runtime.profile.drawCallsLastFrame > 0,
+            renderedScene: visibleGeometrySamples >= 4,
+            visibleGeometrySamples,
+            centerPixel,
+            noWebGLError: !!gl && glError === gl.NO_ERROR,
+            gameStarted: !!menu && menu.classList.contains('hidden'),
+            pauseWorks: !!pausePanel && !pausePanel.classList.contains('hidden'),
+            networkSessionCreated: networkSmoke.sessionCreated,
+            browserMovementTicks: networkSmoke.inputTicks === 3,
+            browserInputAcknowledged: networkSmoke.inputAcknowledged,
+            browserPredictionReconciled: networkSmoke.predictionReconciled,
+            browserPendingInputsCleared: networkSmoke.pendingInputsCleared,
+            browserMovementDistance: networkSmoke.movementDistance,
+            browserNetworkError: networkSmoke.error,
+            noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
+            browserErrors: window.__zeroHourSmokeErrors,
+            runtimeProfile: runtime.profile || null,
+            bootError: window.__zeroHourBootError || null
+          };
+          const passed = Object.entries(details)
+            .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError'].includes(key))
+            .every(([, value]) => value === true);
+          document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
+          document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
+        }
+
+        function finishSmoke() {
+          window.removeEventListener('zero-hour-network-reconciled', onNetworkReconciled);
+          if (leaveSessionButton) leaveSessionButton.click();
+          sampleAfterFrames(0);
+        }
+
+        function onNetworkReconciled(event) {
+          const network = runtime.network;
+          if (!network || !network.connected) return;
+          const acknowledgement = event.detail ? event.detail.acknowledgement : -1;
+
+          if (phase === 'waiting-for-initial-snapshot') {
+            if (!network.predictedPosition || !network.advanceSimulationForTest) return;
+            networkSmoke.sessionCreated = /^[A-F0-9]{6}$/.test(network.sessionId || '');
+            startPosition = network.authoritativePosition || network.predictedPosition;
+            const firstSequence = network.lastSentInputSequence;
+            window.dispatchEvent(new KeyboardEvent('keydown', {
+              code: 'KeyW', key: 'w', bubbles: true, cancelable: true
+            }));
+            networkSmoke.inputTicks = network.advanceSimulationForTest(0.15);
+            window.dispatchEvent(new KeyboardEvent('keyup', {
+              code: 'KeyW', key: 'w', bubbles: true, cancelable: true
+            }));
+            expectedAcknowledgement = firstSequence + networkSmoke.inputTicks;
+            phase = 'waiting-for-movement-acknowledgement';
+            return;
+          }
+
+          if (phase === 'waiting-for-movement-acknowledgement' &&
+              acknowledgement >= expectedAcknowledgement &&
+              network.pendingInputCount === 0) {
+            const predicted = network.predictedPosition;
+            const authoritative = network.authoritativePosition;
+            networkSmoke.inputAcknowledged = network.lastAcknowledgedInputSequence >= expectedAcknowledgement;
+            networkSmoke.pendingInputsCleared = network.pendingInputCount === 0;
+            networkSmoke.predictionReconciled = !!predicted && !!authoritative &&
+              Math.abs(predicted.x - authoritative.x) < 0.002 &&
+              Math.abs(predicted.z - authoritative.z) < 0.002;
+            networkSmoke.movementDistance = Math.hypot(authoritative.x - startPosition.x, authoritative.z - startPosition.z);
+            if (networkSmoke.movementDistance < 0.1) {
+              networkSmoke.error = 'authoritative server position did not reflect the browser W input';
+            }
+            window.dispatchEvent(new KeyboardEvent('keydown', {
+              code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
+            }));
+            pauseAcknowledgement = network.lastSentInputSequence;
+            phase = 'waiting-for-pause-acknowledgement';
+            return;
+          }
+
+          if (phase === 'waiting-for-pause-acknowledgement' &&
+              acknowledgement >= pauseAcknowledgement &&
+              network.pendingInputCount === 0) {
+            phase = 'complete';
+            finishSmoke();
+          }
+        }
+
+        window.addEventListener('zero-hour-network-reconciled', onNetworkReconciled);
         if (startButton) startButton.click();
         if (createSessionButton) createSessionButton.click();
 
-        const runNetworkSmoke = () => {
-          const network = runtime.network;
-          if (!network || !network.connected || !network.predictedPosition || !network.advanceSimulationForTest) {
-            networkSmoke.error = 'network session or deterministic smoke hook unavailable';
-            sampleAfterFrames(0);
-            return;
-          }
-          networkSmoke.sessionCreated = /^[A-F0-9]{6}$/.test(network.sessionId || '');
-          const start = network.authoritativePosition || network.predictedPosition;
-          const firstSequence = network.lastSentInputSequence;
-          window.dispatchEvent(new KeyboardEvent('keydown', {
-            code: 'KeyW', key: 'w', bubbles: true, cancelable: true
-          }));
-          networkSmoke.inputTicks = network.advanceSimulationForTest(0.15);
-          window.dispatchEvent(new KeyboardEvent('keyup', {
-            code: 'KeyW', key: 'w', bubbles: true, cancelable: true
-          }));
-          const expectedAck = firstSequence + networkSmoke.inputTicks;
-          waitFor(
-            () => network.lastAcknowledgedInputSequence >= expectedAck && network.pendingInputCount === 0,
-            0,
-            () => {
-              networkSmoke.error = 'server did not acknowledge the browser prediction queue';
-              sampleAfterFrames(0);
-            },
-            () => {
-              const predicted = network.predictedPosition;
-              const authoritative = network.authoritativePosition;
-              networkSmoke.inputAcknowledged = network.lastAcknowledgedInputSequence >= expectedAck;
-              networkSmoke.pendingInputsCleared = network.pendingInputCount === 0;
-              networkSmoke.predictionReconciled = !!predicted && !!authoritative &&
-                Math.abs(predicted.x - authoritative.x) < 0.002 &&
-                Math.abs(predicted.z - authoritative.z) < 0.002;
-              networkSmoke.movementDistance = Math.hypot(authoritative.x - start.x, authoritative.z - start.z);
-              if (networkSmoke.movementDistance < 0.1) {
-                networkSmoke.error = 'authoritative server position did not reflect the browser W input';
-              }
-              window.dispatchEvent(new KeyboardEvent('keydown', {
-                code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
-              }));
-              const pauseAck = network.lastSentInputSequence;
-              waitFor(
-                () => network.lastAcknowledgedInputSequence >= pauseAck && network.pendingInputCount === 0,
-                0,
-                () => { networkSmoke.error = networkSmoke.error || 'pause input was not acknowledged'; sampleAfterFrames(0); },
-                () => sampleAfterFrames(0)
-              );
-            }
-          );
-        };
-
-        waitFor(
-          () => !!runtime.ready && !!runtime.network && runtime.network.connected && !!runtime.network.predictedPosition,
-          0,
-          () => {
-            networkSmoke.error = 'browser WebSocket session did not reach prediction-ready state';
-            sampleAfterFrames(0);
-          },
-          runNetworkSmoke
-        );
-
-        const sampleAfterFrames = attempt => {
-            if (!runtime.ready && attempt < 40) {
-              setTimeout(() => sampleAfterFrames(attempt + 1), 50);
-              return;
-            }
-            // Virtual-time Chrome may defer rAF. Explicitly step Babylon's render
-            // lifecycle and inspect the framebuffer and draw-call counter.
-            if (runtime.scene && runtime.engine) {
-              for (let frame = 0; frame < 3; frame++) {
-                runtime.engine.beginFrame();
-                runtime.scene.render();
-                runtime.engine.endFrame();
-              }
-              if (runtime.profile && runtime.sceneInstrumentation) {
-                runtime.profile.drawCallsLastFrame = runtime.sceneInstrumentation.drawCallsCounter.current;
-                runtime.profile.activeMeshesLastFrame = runtime.scene.getActiveMeshes().length;
-                runtime.profile.frameTimeMsAverage = runtime.sceneInstrumentation.frameTimeCounter.lastSecAverage || 0;
-                runtime.profile.renderTimeMsAverage = runtime.sceneInstrumentation.renderTimeCounter.lastSecAverage || 0;
-              }
-            }
-            let version = '';
-            let glError = -1;
-            let centerPixel = [0, 0, 0, 0];
-            if (gl) {
-              gl.finish();
-              version = String(gl.getParameter(gl.VERSION));
-              const pixel = new Uint8Array(4);
-              gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-              centerPixel = Array.from(pixel);
-              glError = gl.getError();
-            }
-            const samplePoints = [];
-            if (gl) {
-              for (const fy of [0.18, 0.36, 0.54, 0.72, 0.88]) {
-                for (const fx of [0.12, 0.30, 0.50, 0.70, 0.88]) {
-                  const sample = new Uint8Array(4);
-                  gl.readPixels(
-                    Math.floor(canvas.width * fx),
-                    Math.floor(canvas.height * fy),
-                    1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample
-                  );
-                  samplePoints.push(Array.from(sample));
-                }
-              }
-            }
-            const visibleGeometrySamples = samplePoints.filter(pixel =>
-              pixel[3] === 255 &&
-              Math.abs(pixel[0] - 9) + Math.abs(pixel[1] - 13) + Math.abs(pixel[2] - 14) > 16
-            ).length;
-
-            const details = {
-              webgl1: !!gl && version.indexOf('WebGL 1') !== -1,
-              babylonWebGL1: !!runtime.engine && runtime.engine.webGLVersion === 1,
-              lookingDownRange: !!runtime.camera && runtime.camera.getDirection(BABYLON.Vector3.Forward()).z < -0.95,
-              canvasSized: canvas.width >= 320 && canvas.height >= 200,
-              environmentLoaded: runtime.assetLoaded === true && runtime.environmentMeshCount >= 6,
-              m09EnvironmentLoaded: runtime.environmentVersion === 'm09' && runtime.m09AssetsLoaded === true &&
-                runtime.m09AssetCount === 1 && runtime.m09ModuleCount >= 6 &&
-                runtime.m09TriangleCount > 1000 && runtime.m09TriangleCount <= 42000,
-              environmentAtlasLoaded: runtime.environmentTextureMapCount === 1,
-              materialBatchesBounded: runtime.environmentMaterialCount >= 6 && runtime.environmentMaterialCount <= 8,
-              runtimeSceneProfileAvailable: !!runtime.profile && runtime.profile.meshCount > 0 && runtime.profile.totalTriangles > 1000 && runtime.profile.materialCount > 0 && runtime.profile.textureMemoryBytesEstimate > 0 && runtime.profile.assetLoadMs > 0,
-              drawCallsMeasured: !!runtime.profile && runtime.profile.drawCallsLastFrame > 0,
-              renderedScene: visibleGeometrySamples >= 4,
-              visibleGeometrySamples,
-              centerPixel,
-              noWebGLError: !!gl && glError === gl.NO_ERROR,
-              gameStarted: !!menu && menu.classList.contains('hidden'),
-              pauseWorks: !!pausePanel && !pausePanel.classList.contains('hidden'),
-              networkSessionCreated: networkSmoke.sessionCreated,
-              browserMovementTicks: networkSmoke.inputTicks === 3,
-              browserInputAcknowledged: networkSmoke.inputAcknowledged,
-              browserPredictionReconciled: networkSmoke.predictionReconciled,
-              browserPendingInputsCleared: networkSmoke.pendingInputsCleared,
-              browserMovementDistance: networkSmoke.movementDistance,
-              browserNetworkError: networkSmoke.error,
-              noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
-              browserErrors: window.__zeroHourSmokeErrors,
-              runtimeProfile: runtime.profile || null,
-              bootError: window.__zeroHourBootError || null
-            };
-            const passed = Object.entries(details)
-              .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError'].includes(key))
-              .every(([, value]) => value === true);
-            document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
-            document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
-          };
-          sampleAfterFrames(0);
-        }, 500);
+        // A real-time watchdog fails the smoke test instead of leaving dump-dom at "Running".
+        setTimeout(() => {
+          if (phase === 'complete') return;
+          networkSmoke.error = networkSmoke.error || 'timed out during browser-to-server prediction smoke test (' + phase + ')';
+          phase = 'failed';
+          finishSmoke();
+        }, 6000);
       }, 500);
     });
   </script>

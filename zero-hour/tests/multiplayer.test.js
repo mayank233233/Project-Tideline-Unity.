@@ -7,7 +7,7 @@ import { MOVE_SPEED } from '../public/shared/movement.js';
 import { ClientPrediction } from '../public/js/client-prediction.js';
 import { consumeRateLimit } from '../public/shared/rate-limit.js';
 import {
-  heartbeatAction, isAllowedWebSocketOrigin, isBackpressured,
+  heartbeatAction, isAllowedWebSocketOrigin, isBackpressured, wouldExceedBufferedLimit,
   isUnjoinedConnectionExpired,
   MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_SESSIONS,
   UNJOINED_CONNECTION_TIMEOUT_MS
@@ -29,6 +29,16 @@ test('outbound WebSocket backpressure is bounded', () => {
   assert.equal(isBackpressured(MAX_BUFFERED_BYTES + 1), true);
   assert.equal(isBackpressured(Number.NaN), true);
   assert.equal(isBackpressured(-1), true);
+});
+
+test('projected WebSocket sends never push a queue beyond the 64-KiB cap', () => {
+  assert.equal(wouldExceedBufferedLimit(0, 32), false);
+  assert.equal(wouldExceedBufferedLimit(MAX_BUFFERED_BYTES - 10, 10), false);
+  assert.equal(wouldExceedBufferedLimit(MAX_BUFFERED_BYTES - 10, 11), true);
+  assert.equal(wouldExceedBufferedLimit(MAX_BUFFERED_BYTES, 1), true);
+  assert.equal(wouldExceedBufferedLimit(Number.NaN, 1), true);
+  assert.equal(wouldExceedBufferedLimit(0, Number.NaN), true);
+  assert.equal(wouldExceedBufferedLimit(0, -1), true);
 });
 
 test('browser WebSocket origins must match the request host and use HTTP or HTTPS', () => {

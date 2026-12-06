@@ -8,3 +8,12 @@ export function isBackpressured(bufferedAmount, limit = MAX_BUFFERED_BYTES) {
     limit < 0 ||
     bufferedAmount > limit;
 }
+
+export function wouldExceedBufferedLimit(bufferedAmount, nextMessageBytes, limit = MAX_BUFFERED_BYTES) {
+  if (
+    isBackpressured(bufferedAmount, limit) ||
+    !Number.isSafeInteger(nextMessageBytes) ||
+    nextMessageBytes < 0
+  ) return true;
+  return bufferedAmount + nextMessageBytes > limit;
+}

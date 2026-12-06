@@ -3,7 +3,7 @@ import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
 import { FixedStepClock } from './fixed-step-clock.js';
 import { parseServerMessage } from './server-message.js';
-import { isBackpressured, MAX_BUFFERED_BYTES } from '../shared/network-limits.js';
+import { wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from '../shared/network-limits.js';
 import { stepMovement } from '../shared/movement.js';
 
 const $ = id => document.getElementById(id);
@@ -514,24 +514,27 @@ async function startGameClient() {
       !network.connected || !network.prediction ||
       !socket || socket.readyState !== WebSocket.OPEN
     ) return;
-    if (isBackpressured(socket.bufferedAmount)) {
-      setNetworkStatus('CLIENT SEND BUFFER EXCEEDED · DISCONNECTING');
-      socket.close(1013, 'Client send buffer exceeded ' + MAX_BUFFERED_BYTES + ' bytes');
-      return;
-    }
     if (!force && now - network.lastSend < 50) return;
     network.lastSend = now;
     const movement = state.playing && !state.paused ? input.getMovement() : { forward: 0, strafe: 0 };
     const yaw = ((input.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     const command = {
-      sequence: ++network.sequence,
+      sequence: network.sequence + 1,
       forward: movement.forward,
       strafe: movement.strafe,
       yaw
     };
+    const payload = JSON.stringify({ type: 'input', ...command });
+    // This protocol payload is ASCII-only, so string length equals UTF-8 bytes.
+    if (wouldExceedBufferedLimit(socket.bufferedAmount, payload.length)) {
+      setNetworkStatus('CLIENT SEND BUFFER EXCEEDED · DISCONNECTING');
+      socket.close(1013, 'Client send buffer would exceed ' + MAX_BUFFERED_BYTES + ' bytes');
+      return;
+    }
     try {
       network.prediction.predict(command);
-      socket.send(JSON.stringify({ type: 'input', ...command }));
+      network.sequence = command.sequence;
+      socket.send(payload);
     } catch (error) {
       setNetworkStatus('INPUT QUEUE OVERFLOW · RECONNECTING');
       socket.close(1011, 'Prediction input queue overflow');

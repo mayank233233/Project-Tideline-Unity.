@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { stepMovement } from './public/shared/movement.js';
 import { consumeRateLimit } from './public/shared/rate-limit.js';
-import { isBackpressured, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
+import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
 
-export { isBackpressured, MAX_BUFFERED_BYTES };
+export { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES };
 
 export const TICK_MS = 50;
 export const MAX_PLAYERS = 4;
@@ -69,12 +69,20 @@ export function isAllowedWebSocketOrigin(origin, host) {
 
 function send(socket, payload) {
   if (socket.readyState !== WebSocket.OPEN) return false;
-  if (isBackpressured(socket.bufferedAmount)) {
+  let serialized;
+  try {
+    serialized = JSON.stringify(payload);
+  } catch {
+    socket.close(1011, 'Serialization failed');
+    return false;
+  }
+  if (typeof serialized !== 'string' ||
+      wouldExceedBufferedLimit(socket.bufferedAmount, Buffer.byteLength(serialized, 'utf8'))) {
     socket.close(1013, 'Slow client');
     return false;
   }
   try {
-    socket.send(JSON.stringify(payload));
+    socket.send(serialized);
     return true;
   } catch {
     socket.close(1011, 'Send failed');

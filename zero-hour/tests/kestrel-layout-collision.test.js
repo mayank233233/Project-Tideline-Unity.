@@ -32,6 +32,22 @@ test('authored Kestrel spawn nodes are grounded and have player clearance', () =
 });
 
 
+test('every Kestrel route and objective node is grounded and has standing clearance', () => {
+  const surfaceIndex = buildKestrelSurfaceIndex(surfaces);
+  const blockerIndex = buildKestrelBlockerIndex(blockers);
+  for (const node of layout.nodes) {
+    const floorY = sampleKestrelWalkableHeight(
+      surfaceIndex, node.x, node.z, node.elevationM, 0.65
+    );
+    assert.notEqual(floorY, null, node.id + ' must lie on exported walkable geometry');
+    assert.ok(Math.abs(floorY - node.elevationM) <= 0.65,
+      node.id + ' floor height must match its layout elevation');
+    assert.equal(isKestrelPlayerOverlappingBlocker(
+      blockerIndex, node.x, floorY, node.z, 0.3, 1.8
+    ), false, node.id + ' must have standing clearance from authored blockers');
+  }
+});
+
 test('both authored spawn profiles accept ten grounded fixed ticks toward the map interior', () => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const spawns = layout.nodes.filter(node => node.kind === 'spawn');

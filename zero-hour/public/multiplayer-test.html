@@ -1,9 +1,301 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZERO HOUR — Multiplayer Network Test</title><style>*{box-sizing:border-box}body{margin:0;background:#10191c;color:#e8eee9;font:15px system-ui,sans-serif}main{max-width:900px;margin:32px auto;padding:20px}h1{letter-spacing:.12em}.panel{background:#1a292b;border:1px solid #40514c;border-radius:8px;padding:16px;margin:14px 0}button,input{font:inherit;padding:10px;border-radius:5px;border:1px solid #718078;background:#253638;color:#fff;margin:4px}button{cursor:pointer}canvas{display:block;width:100%;height:380px;background:#172321;border:1px solid #53635b;border-radius:6px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#status{color:#a8d4b7}kbd{background:#33413c;padding:3px 7px;border-radius:3px}</style></head><body><main><h1>ZERO HOUR <small>/ MULTIPLAYER TEST</small></h1><p>M1.0 network proof — two independent browser tabs, one authoritative Node.js server. This is a network test view, not the final game map.</p><section class="panel"><div class="row"><button id="create">CREATE SESSION</button><input id="code" maxlength="6" placeholder="6-character code"><button id="join">JOIN SESSION</button></div><p id="status">Disconnected</p><strong id="session"></strong></section><canvas id="view" width="900" height="380"></canvas><section class="panel"><b>Movement:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — movement intent is sent to the server; it calculates and broadcasts canonical positions.</section></main><script type="module">
-const status=document.querySelector('#status'),label=document.querySelector('#session'),code=document.querySelector('#code'),canvas=document.querySelector('#view'),ctx=canvas.getContext('2d');let ws=null,id=null,session=null,players=new Map(),seq=0,keys=new Set();
-function connect(){if(ws&&ws.readyState<=1)return;ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');ws.onopen=()=>status.textContent='Connected — create or join a session';ws.onclose=()=>{status.textContent='Disconnected';players.clear()};ws.onerror=()=>status.textContent='Connection error';ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='created'||m.type==='joined'){session=m.sessionId;id=m.playerId;label.textContent='SESSION '+session+' · PLAYER '+id.slice(0,6);code.value=session;status.textContent='In session · waiting for snapshots'}if(m.type==='snapshot'){players=new Map(m.players.map(p=>[p.id,p]));status.textContent='Connected · '+players.size+' player(s) · server snapshot #'+m.sequence}if(m.type==='error')status.textContent='Server rejected request: '+m.code}}
-function sendAfterConnect(message){connect();const send=()=>ws.send(JSON.stringify(message));if(ws.readyState===WebSocket.OPEN)send();else ws.addEventListener('open',send,{once:true})}
-document.querySelector('#create').onclick=()=>sendAfterConnect({type:'create'});document.querySelector('#join').onclick=()=>sendAfterConnect({type:'join',sessionId:code.value.trim().toUpperCase()});
-addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code)){keys.add(e.code);e.preventDefault()}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
-setInterval(()=>{if(!ws||ws.readyState!==WebSocket.OPEN||!id)return;ws.send(JSON.stringify({type:'input',sequence:seq++,forward:Number(keys.has('KeyW'))-Number(keys.has('KeyS')),strafe:Number(keys.has('KeyD'))-Number(keys.has('KeyA')),yaw:0}))},50);
-function draw(){ctx.clearRect(0,0,900,380);ctx.strokeStyle='#30423b';for(let x=0;x<900;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,380);ctx.stroke()}for(let y=0;y<380;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(900,y);ctx.stroke()}for(const p of players.values()){const x=450+p.x*15,y=190+p.z*7;ctx.fillStyle=p.id===id?'#e6b45e':'#7fc5a0';ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(p.id===id?'YOU':p.id.slice(0,5),x+13,y+4)}requestAnimationFrame(draw)}draw();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ZERO HOUR — Multiplayer Network Test</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #10191c; color: #e8eee9; font: 15px system-ui, sans-serif; }
+    main { max-width: 900px; margin: 32px auto; padding: 20px; }
+    h1 { letter-spacing: .12em; }
+    .panel { background: #1a292b; border: 1px solid #40514c; border-radius: 8px; padding: 16px; margin: 14px 0; }
+    button, input { font: inherit; padding: 10px; border-radius: 5px; border: 1px solid #718078; background: #253638; color: #fff; margin: 4px; }
+    button { cursor: pointer; }
+    canvas { display: block; width: 100%; height: 380px; background: #172321; border: 1px solid #53635b; border-radius: 6px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #status { color: #a8d4b7; }
+    kbd { background: #33413c; padding: 3px 7px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>ZERO HOUR <small>/ MULTIPLAYER TEST</small></h1>
+    <p>M1.0 protocol utility — connect independent browser tabs to one authoritative Node.js server. This is not the final game map or full Babylon.js client.</p>
+    <section class="panel">
+      <div class="row">
+        <button id="create" type="button">CREATE SESSION</button>
+        <input id="code" maxlength="12" placeholder="12-character code" autocomplete="off" spellcheck="false" aria-label="Session code">
+        <button id="join" type="button">JOIN SESSION</button>
+        <button id="leave" type="button">LEAVE</button>
+      </div>
+      <p id="status">Disconnected</p>
+      <strong id="session"></strong>
+    </section>
+    <canvas id="view" width="900" height="380" aria-label="Authoritative player positions"></canvas>
+    <section class="panel">
+      <b>Movement:</b> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> — this page sends sequenced input intent; the server calculates canonical positions.
+    </section>
+  </main>
+  <script type="module">
+    import { parseServerMessage } from './js/server-message.js';
+
+    const status = document.querySelector('#status');
+    const sessionLabel = document.querySelector('#session');
+    const codeInput = document.querySelector('#code');
+    const canvas = document.querySelector('#view');
+    const context = canvas.getContext('2d');
+
+    let socket = null;
+    let playerId = null;
+    let sessionId = null;
+    let sequence = 1;
+    let lastSnapshotSequence = -1;
+    let expectedResponse = null;
+    let requestedSessionId = null;
+    let pendingRequest = null;
+    let players = new Map();
+    const keys = new Set();
+
+    const validSessionCode = value => typeof value === 'string' && /^[A-F0-9]{12}$/.test(value);
+    const validPlayerId = value => typeof value === 'string' && /^[a-f0-9]{16}$/.test(value);
+
+    function clearLocalSession() {
+      playerId = null;
+      sessionId = null;
+      sequence = 1;
+      lastSnapshotSequence = -1;
+      players.clear();
+      keys.clear();
+      sessionLabel.textContent = '';
+    }
+
+    function sendPendingRequest(targetSocket) {
+      if (socket !== targetSocket || targetSocket.readyState !== WebSocket.OPEN || !pendingRequest) return;
+      const request = pendingRequest;
+      pendingRequest = null;
+      try {
+        targetSocket.send(JSON.stringify(request));
+      } catch {
+        status.textContent = 'Session request send failed';
+        targetSocket.close(1011, 'Session request send failed');
+      }
+    }
+
+    function connect() {
+      if (socket && socket.readyState < WebSocket.CLOSING) return;
+      clearLocalSession();
+      const targetSocket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+      socket = targetSocket;
+      status.textContent = 'Connecting…';
+
+      targetSocket.addEventListener('open', () => {
+        if (socket !== targetSocket) return;
+        status.textContent = 'Connected — create or join a session';
+        sendPendingRequest(targetSocket);
+      });
+
+      targetSocket.addEventListener('message', event => {
+        if (socket !== targetSocket) return;
+        let message;
+        try {
+          message = parseServerMessage(event.data);
+        } catch {
+          targetSocket.close(1007, 'Invalid server message');
+          return;
+        }
+
+        if (message.type === 'created' || message.type === 'joined') {
+          if (
+            message.type !== expectedResponse ||
+            Object.keys(message).length !== 3 ||
+            !validSessionCode(message.sessionId) ||
+            !validPlayerId(message.playerId) ||
+            (expectedResponse === 'joined' && message.sessionId !== requestedSessionId)
+          ) {
+            targetSocket.close(1002, 'Invalid session response');
+            return;
+          }
+          sessionId = message.sessionId;
+          playerId = message.playerId;
+          sequence = 1;
+          lastSnapshotSequence = -1;
+          expectedResponse = null;
+          requestedSessionId = null;
+          codeInput.value = sessionId;
+          sessionLabel.textContent = 'SESSION ' + sessionId + ' · PLAYER ' + playerId.slice(0, 6);
+          status.textContent = 'In session · waiting for authoritative snapshots';
+          return;
+        }
+
+        if (message.type === 'snapshot') {
+          if (
+            !sessionId ||
+            message.sessionId !== sessionId ||
+            !Number.isSafeInteger(message.sequence) ||
+            message.sequence <= lastSnapshotSequence ||
+            !Number.isSafeInteger(message.serverTime) ||
+            !Array.isArray(message.players) ||
+            message.players.length < 1 ||
+            message.players.length > 4
+          ) {
+            targetSocket.close(1002, 'Invalid snapshot envelope');
+            return;
+          }
+          const nextPlayers = new Map();
+          for (const player of message.players) {
+            if (
+              !player ||
+              Object.keys(player).length !== 5 ||
+              !validPlayerId(player.id) ||
+              !Number.isFinite(player.x) ||
+              Math.abs(player.x) > 12.9 ||
+              !Number.isFinite(player.z) ||
+              Math.abs(player.z) > 12.9 ||
+              !Number.isFinite(player.yaw) ||
+              player.yaw < -Math.PI ||
+              player.yaw > Math.PI ||
+              !Number.isSafeInteger(player.lastProcessedInputSequence) ||
+              player.lastProcessedInputSequence < 0 ||
+              nextPlayers.has(player.id)
+            ) {
+              targetSocket.close(1002, 'Invalid player snapshot');
+              return;
+            }
+            nextPlayers.set(player.id, player);
+          }
+          if (!nextPlayers.has(playerId)) {
+            targetSocket.close(1002, 'Local player missing from snapshot');
+            return;
+          }
+          lastSnapshotSequence = message.sequence;
+          players = nextPlayers;
+          status.textContent = 'Connected · ' + players.size + ' player(s) · server snapshot #' + message.sequence;
+          return;
+        }
+
+        if (message.type === 'error') {
+          const errorCode = typeof message.code === 'string' ? message.code : 'UNKNOWN';
+          if (errorCode === 'INVALID_INPUT_SEQUENCE' && Number.isSafeInteger(message.expectedSequence) && message.expectedSequence > 0) {
+            sequence = message.expectedSequence;
+          }
+          if (!playerId) {
+            expectedResponse = null;
+            requestedSessionId = null;
+          }
+          status.textContent = 'Server rejected request: ' + errorCode;
+          return;
+        }
+
+        if (message.type === 'player-joined' || message.type === 'player-left') {
+          if (!validPlayerId(message.id)) {
+            targetSocket.close(1002, 'Invalid player event');
+            return;
+          }
+          if (message.type === 'player-left') players.delete(message.id);
+          return;
+        }
+
+        targetSocket.close(1002, 'Unknown server message');
+      });
+
+      targetSocket.addEventListener('error', () => {
+        if (socket === targetSocket) status.textContent = 'Connection error';
+      });
+
+      targetSocket.addEventListener('close', () => {
+        if (socket !== targetSocket) return;
+        socket = null;
+        pendingRequest = null;
+        expectedResponse = null;
+        requestedSessionId = null;
+        clearLocalSession();
+        status.textContent = 'Disconnected · create or join to reconnect';
+      });
+    }
+
+    function requestSession(request) {
+      pendingRequest = request;
+      expectedResponse = request.type === 'create' ? 'created' : 'joined';
+      requestedSessionId = request.type === 'join' ? request.sessionId : null;
+      connect();
+      if (socket && socket.readyState === WebSocket.OPEN) sendPendingRequest(socket);
+    }
+
+    document.querySelector('#create').addEventListener('click', () => {
+      requestSession({ type: 'create' });
+    });
+
+    document.querySelector('#join').addEventListener('click', () => {
+      const requestedCode = codeInput.value.trim().toUpperCase();
+      if (!validSessionCode(requestedCode)) {
+        status.textContent = 'Enter a valid 12-character hexadecimal session code';
+        return;
+      }
+      requestSession({ type: 'join', sessionId: requestedCode });
+    });
+
+    document.querySelector('#leave').addEventListener('click', () => {
+      if (socket && socket.readyState < WebSocket.CLOSING) {
+        socket.close(1000, 'Player left session');
+      }
+    });
+
+    addEventListener('keydown', event => {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code)) {
+        keys.add(event.code);
+        event.preventDefault();
+      }
+    });
+    addEventListener('keyup', event => keys.delete(event.code));
+    addEventListener('blur', () => keys.clear());
+
+    setInterval(() => {
+      if (!socket || socket.readyState !== WebSocket.OPEN || !playerId) return;
+      const command = {
+        type: 'input',
+        sequence,
+        forward: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
+        strafe: Number(keys.has('KeyD')) - Number(keys.has('KeyA')),
+        yaw: 0
+      };
+      try {
+        socket.send(JSON.stringify(command));
+        sequence++;
+      } catch {
+        status.textContent = 'Input send failed';
+        socket.close(1011, 'Input send failed');
+      }
+    }, 50);
+
+    function draw() {
+      context.clearRect(0, 0, 900, 380);
+      context.strokeStyle = '#30423b';
+      for (let x = 0; x < 900; x += 30) {
+        context.beginPath();
+        context.moveTo(x, 0);
+        context.lineTo(x, 380);
+        context.stroke();
+      }
+      for (let y = 0; y < 380; y += 30) {
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(900, y);
+        context.stroke();
+      }
+      for (const player of players.values()) {
+        const x = 450 + player.x * 15;
+        const y = 190 + player.z * 7;
+        context.fillStyle = player.id === playerId ? '#e6b45e' : '#7fc5a0';
+        context.beginPath();
+        context.arc(x, y, 10, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = '#fff';
+        context.fillText(player.id === playerId ? 'YOU' : player.id.slice(0, 5), x + 13, y + 4);
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>

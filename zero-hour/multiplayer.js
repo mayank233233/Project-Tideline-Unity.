@@ -258,7 +258,7 @@ export function attachMultiplayer(server) {
 
         let sessionCode;
         do {
-          sessionCode = randomBytes(3).toString('hex').toUpperCase();
+          sessionCode = randomBytes(6).toString('hex').toUpperCase();
         } while (sessions.has(sessionCode));
         const session = { code: sessionCode, players: new Map(), spawnSlots: new Set(), sequence: 0 };
         sessions.set(sessionCode, session);
@@ -271,7 +271,7 @@ export function attachMultiplayer(server) {
         if (
           player.session ||
           typeof message.sessionId !== 'string' ||
-          !/^[A-F0-9]{6}$/.test(message.sessionId) ||
+          !/^[A-F0-9]{12}$/.test(message.sessionId) ||
           Object.keys(message).length !== 2
         ) {
           send(socket, { type: 'error', code: 'INVALID_JOIN' });

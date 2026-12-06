@@ -146,7 +146,7 @@ CI captures M0.8 and M0.9 in the same browser run at 1440×900 output, device sc
 
 ## M1.0 — Authoritative multiplayer session foundation
 
-The Node server exposes `/ws` using pinned `ws` 8.18.3. It owns session membership, player IDs, canonical positions and yaw, accepts bounded movement commands, and publishes 20 Hz snapshots. Private sessions use six-character codes, are limited to four players, and clean up disconnected clients. Client-supplied positions and unknown message types are rejected.
+The Node server exposes `/ws` using pinned `ws` 8.18.3. It owns session membership, player IDs, canonical positions and yaw, accepts bounded movement commands, and publishes 20 Hz snapshots. Private sessions use twelve-character hexadecimal codes, are limited to four players, and clean up disconnected clients. Client-supplied positions and unknown message types are rejected.
 
 The main Babylon.js page exposes CREATE/JOIN/LEAVE controls and renders networked player placeholders. The separate `/multiplayer-test.html` page remains a lower-level protocol utility. Automated Node integration tests exercise two independent WebSocket clients; the CI browser smoke test additionally opens the actual Babylon.js client, creates a session, sends movement input, checks the authoritative acknowledgement/reconciliation path, and verifies pause/neutral input. This is a prototype session slice, not a public matchmaking or competitive match service.
 

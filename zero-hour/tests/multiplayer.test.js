@@ -206,7 +206,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const createdPromise = waitMessage(a, m => m.type === 'created');
   a.send(JSON.stringify({ type: 'create' }));
   const created = await createdPromise;
-  assert.match(created.sessionId, /^[A-F0-9]{6}$/, 'session codes are six uppercase hexadecimal characters');
+  assert.match(created.sessionId, /^[A-F0-9]{12}$/, 'session codes are twelve uppercase hexadecimal characters');
 
   const joinedPromise = waitMessage(b, m => m.type === 'joined');
   b.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));

@@ -186,7 +186,7 @@
 
           if (phase === 'waiting-for-initial-snapshot') {
             if (!network.predictedPosition || !network.advanceSimulationForTest) return;
-            networkSmoke.sessionCreated = /^[A-F0-9]{6}$/.test(network.sessionId || '');
+            networkSmoke.sessionCreated = /^[A-F0-9]{12}$/.test(network.sessionId || '');
             startPosition = network.authoritativePosition || network.predictedPosition;
             const firstSequence = network.lastSentInputSequence;
             window.dispatchEvent(new KeyboardEvent('keydown', {

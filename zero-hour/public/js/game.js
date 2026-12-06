@@ -452,7 +452,7 @@ async function startGameClient() {
         if (
           message.type !== (mode === 'create' ? 'created' : 'joined') ||
           Object.keys(message).length !== 3 ||
-          !/^[A-F0-9]{6}$/.test(message.sessionId || '') ||
+          !/^[A-F0-9]{12}$/.test(message.sessionId || '') ||
           (mode === 'join' && message.sessionId !== code) ||
           !/^[a-f0-9]{16}$/.test(message.playerId || '') ||
           network.connected
@@ -801,7 +801,7 @@ async function startGameClient() {
   $('create-session-button')?.addEventListener('click', () => connectNetwork('create'));
   $('join-session-button')?.addEventListener('click', () => {
     const code = (sessionCodeInput?.value || '').trim().toUpperCase();
-    if (!/^[A-F0-9]{6}$/.test(code)) { setNetworkStatus('ENTER A VALID SIX-CHARACTER SESSION CODE'); return; }
+    if (!/^[A-F0-9]{12}$/.test(code)) { setNetworkStatus('ENTER A VALID 12-CHARACTER SESSION CODE'); return; }
     connectNetwork('join', code);
   });
   $('leave-session-button')?.addEventListener('click', () => {

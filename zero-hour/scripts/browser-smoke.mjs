@@ -94,8 +94,9 @@ async function evaluate(cdp, expression) {
   return response.result?.result?.value;
 }
 
-async function captureProductionScene(cdp, sceneName, outputPath) {
-  const url = baseUrl + '/?scene=' + sceneName + '&autostart=1&capture=1&scale=2';
+async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) {
+  const mapQuery = mapId ? '&map=' + encodeURIComponent(mapId) : '';
+  const url = baseUrl + '/?scene=' + sceneName + mapQuery + '&autostart=1&capture=1&scale=2';
   await cdp.command('Page.navigate', { url });
 
   const readyExpression = '(' + function () {
@@ -218,6 +219,9 @@ try {
   await mkdir(outputDirectory, { recursive: true });
   await captureProductionScene(cdp, 'm08', path.join(outputDirectory, 'zero-hour-m0.8-baseline.png'));
   await captureProductionScene(cdp, 'm09', path.join(outputDirectory, 'zero-hour-m0.9-preview.png'));
+  await captureProductionScene(
+    cdp, 'kestrel', path.join(outputDirectory, 'zero-hour-kestrel-preview.png'), 'kestrel-lock'
+  );
 } finally {
   cdp.close();
 }

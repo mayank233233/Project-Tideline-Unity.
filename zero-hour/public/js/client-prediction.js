@@ -11,6 +11,12 @@ function copyPosition(position) {
   ) {
     throw new TypeError('position must contain finite x and z values');
   }
+  if (Object.prototype.hasOwnProperty.call(position, 'y')) {
+    if (typeof position.y !== 'number' || !Number.isFinite(position.y)) {
+      throw new TypeError('position.y must be finite when supplied');
+    }
+    return { x: position.x, y: position.y, z: position.z };
+  }
   return { x: position.x, z: position.z };
 }
 

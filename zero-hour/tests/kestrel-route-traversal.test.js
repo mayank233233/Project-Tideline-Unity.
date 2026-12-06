@@ -148,6 +148,40 @@ test('ridge gantry plaza does not mask descending route ramps', t => {
   }
 });
 
+test('Site B lower and court approaches clear the west barrier and spillway kiosk', t => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  for (const name of [
+    'Spillway west barrier north of drain gate',
+    'Spillway west barrier south of drain gate',
+    'Spillway west drain gate_pillar',
+    'Spillway west drain gate_pillar.001',
+    'Spillway west drain gate_lintel'
+  ]) {
+    assert.ok(blockers.boxes.some(box => box.name === name),
+      'the lower Site B access opening must keep its structural frame: ' + name);
+  }
+
+  const westEntry = layout.edges.find(edge =>
+    edge.from === 'sluice_approach' && edge.to === 'site_b_drain_entry');
+  assert.ok(westEntry, 'sluice approach to lower drain entry must exist');
+  assert.equal(auditEdge(profile, nodes, westEntry).status, 'reached',
+    'the lower drain entry must pass through the west barrier opening');
+
+  for (const [from, waypoints] of [
+    ['site_b_drain_entry', [[121, 2, 102]]],
+    ['site_b_court_entry', [[121, 2, 94]]
+  ]) {
+    const edge = layout.edges.find(item => item.from === from && item.to === 'site_b');
+    assert.ok(edge, from + ' -> site_b must exist');
+    assert.deepEqual(edge.waypoints, waypoints,
+      from + ' -> site_b must bypass the spillway control kiosk');
+    const result = auditEdge(profile, nodes, edge);
+    assert.equal(result.status, 'reached',
+      from + ' -> site_b must pass the shared movement solver; got ' + JSON.stringify(result));
+  }
+});
+
 test('Site A approaches bypass the switch-court cover and turbine hall west wall', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));

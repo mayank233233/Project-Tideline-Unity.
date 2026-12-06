@@ -173,24 +173,29 @@ def add_wall_segment(name, start, end, base_y, height, thickness, material="Conc
             (length, height, thickness), material, yaw, blocker=True)
 
 
-def add_gate(name, position, base_y, span_axis="x", width=8.0, height=5.0):
+def add_gate(name, position, base_y, span_axis="x", width=8.0, height=5.0,
+             lintel_height=0.7):
     """Neutral industrial portal. span_axis is the axis along the opening."""
+    if (not math.isfinite(lintel_height) or lintel_height <= 0 or
+            not math.isfinite(height) or lintel_height >= height):
+        raise ValueError("Gate lintel height must be finite, positive and smaller than its height.")
     x, z = position
     pillar = 1.15
+    lintel_y = base_y + height - lintel_height / 2
     if span_axis == "x":
         for side in (-1, 1):
             add_box(name + "_pillar", (x + side * width / 2, base_y + height / 2, z),
                     (pillar, height, 1.4), "DarkMetal", blocker=True)
-        add_box(name + "_lintel", (x, base_y + height - 0.35, z),
-                (width + 0.5, 0.7, 1.5), "Warning", blocker=True)
+        add_box(name + "_lintel", (x, lintel_y, z),
+                (width + 0.5, lintel_height, 1.5), "Warning", blocker=True)
         add_box(name + "_threshold", (x, base_y + 0.08, z),
                 (width, 0.16, 1.8), "Signal")
     else:
         for side in (-1, 1):
             add_box(name + "_pillar", (x, base_y + height / 2, z + side * width / 2),
                     (1.4, height, pillar), "DarkMetal", blocker=True)
-        add_box(name + "_lintel", (x, base_y + height - 0.35, z),
-                (1.5, 0.7, width + 0.5), "Warning", blocker=True)
+        add_box(name + "_lintel", (x, lintel_y, z),
+                (1.5, lintel_height, width + 0.5), "Warning", blocker=True)
         add_box(name + "_threshold", (x, base_y + 0.08, z),
                 (1.8, 0.16, width), "Signal")
 
@@ -394,7 +399,12 @@ def build_site_b(layout):
     add_wall_segment("Spillway north barrier right", (112.0, z0), (x1, z0), base_y, 2.2, 1.5)
     add_wall_segment("Spillway south barrier left", (x0, z1), (104.0, z1), base_y, 2.2, 1.5)
     add_wall_segment("Spillway south barrier right", (112.0, z1), (x1, z1), base_y, 2.2, 1.5)
-    add_wall_segment("Spillway west barrier", (x0, z0), (x0, z1), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway west barrier north of drain gate",
+                     (x0, z0), (x0, 99.0), base_y, 2.2, 1.5)
+    add_wall_segment("Spillway west barrier south of drain gate",
+                     (x0, 107.0), (x0, z1), base_y, 2.2, 1.5)
+    add_gate("Spillway west drain gate", (x0, 103.0), base_y,
+             "z", 8.0, 2.2, 0.3)
     add_wall_segment("Spillway east barrier north", (x1, z0), (x1, 94.0), base_y, 2.2, 1.5)
     add_wall_segment("Spillway east barrier south", (x1, 102.0), (x1, z1), base_y, 2.2, 1.5)
     for index, entry_id in enumerate(site["entries"]):

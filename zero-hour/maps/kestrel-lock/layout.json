@@ -579,7 +579,14 @@
       "from": "site_b_drain_entry",
       "to": "site_b",
       "route": "drain",
-      "seconds": 4
+      "seconds": 4,
+      "waypoints": [
+        [
+          121,
+          2,
+          102
+        ]
+      ]
     },
     {
       "from": "east_switchyard",
@@ -591,7 +598,14 @@
       "from": "site_b_court_entry",
       "to": "site_b",
       "route": "central",
-      "seconds": 5
+      "seconds": 5,
+      "waypoints": [
+        [
+          121,
+          2,
+          94
+        ]
+      ]
     },
     {
       "from": "defender_south",

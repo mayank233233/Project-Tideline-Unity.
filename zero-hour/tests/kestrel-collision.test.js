@@ -86,6 +86,18 @@ test('player capsule overlap respects blocker height and horizontal radius', () 
   assert.equal(isKestrelPlayerOverlappingBlocker(index, 2.25, 0, 0, 0.3, 1.8), true);
 });
 
+test('player-radius query checks neighboring spatial-hash cells', () => {
+  const data = {
+    schemaVersion: 1,
+    mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'cell-edge wall', center: [3.7, 1, 0], halfExtents: [0.2, 1, 0.2], yaw: 0 }]
+  };
+  const index = buildKestrelBlockerIndex(data, 4);
+  assert.equal(isKestrelPlayerOverlappingBlocker(index, 4.05, 0, 0, 0.3, 1.8), true);
+});
+
 test('rotated blocker boxes transform player positions into authored local space', () => {
   const data = {
     schemaVersion: 1,

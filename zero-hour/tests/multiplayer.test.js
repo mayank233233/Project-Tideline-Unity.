@@ -484,7 +484,7 @@ test('Kestrel sessions enforce map identity, two-player capacity and 3D authorit
     position: { x: local.x, y: local.y, z: local.z },
     movementStep: (position, command) => stepKestrelAuthority(position, command)
   });
-  const command = { sequence: 1, forward: 1, strafe: 0, yaw: Math.PI / 2 };
+  const command = { sequence: 1, forward: 1, strafe: 0, yaw: Math.PI };
   const predicted = prediction.predict(command);
   const movedPromise = waitMessage(a, m =>
     m.type === 'snapshot' && m.mapId === 'kestrel-lock' &&
@@ -494,7 +494,7 @@ test('Kestrel sessions enforce map identity, two-player capacity and 3D authorit
   a.send(JSON.stringify({ type: 'input', ...command }));
   const moved = await movedPromise;
   const authoritative = moved.players.find(player => player.id === created.playerId);
-  assert.ok(authoritative.x > local.x, 'server should move east on the authored spawn deck');
+  assert.ok(authoritative.z > local.z, 'server should move south through the authored spawn exit');
   assert.equal(authoritative.y, 0);
   assert.deepEqual(predicted, { x: authoritative.x, y: authoritative.y, z: authoritative.z });
   assert.equal(prediction.reconcile(

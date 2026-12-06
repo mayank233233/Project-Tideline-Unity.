@@ -148,6 +148,26 @@ test('ridge gantry plaza does not mask descending route ramps', t => {
   }
 });
 
+test('Site A approaches bypass the switch-court cover and turbine hall west wall', t => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const expected = new Map([
+    ['switch_court -> site_a_court_entry', [[89, 0, 40]]],
+    ['site_a_court_entry -> site_a', [[116, 1, 27]]],
+    ['turbine_approach -> site_a_ridge_entry', [[98, 1, 14]]]
+  ]);
+  for (const [edgeId, waypoints] of expected) {
+    const edge = layout.edges.find(item => item.from + ' -> ' + item.to === edgeId);
+    assert.ok(edge, edgeId + ' must exist');
+    assert.deepEqual(edge.waypoints, waypoints,
+      edgeId + ' must retain its blocker-clearing route point');
+    const result = auditEdge(profile, nodes, edge);
+    assert.equal(result.status, 'reached',
+      edgeId + ' must pass through its authored path with the shared solver; got ' +
+      JSON.stringify(result));
+  }
+});
+
 test('defender routes use the authored service portal through the dam face', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));

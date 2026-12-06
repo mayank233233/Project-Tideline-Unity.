@@ -516,7 +516,14 @@
       "from": "turbine_approach",
       "to": "site_a_ridge_entry",
       "route": "ridge",
-      "seconds": 5
+      "seconds": 5,
+      "waypoints": [
+        [
+          98,
+          1,
+          14
+        ]
+      ]
     },
     {
       "from": "site_a_ridge_entry",
@@ -528,13 +535,27 @@
       "from": "switch_court",
       "to": "site_a_court_entry",
       "route": "central",
-      "seconds": 15
+      "seconds": 15,
+      "waypoints": [
+        [
+          89,
+          0,
+          40
+        ]
+      ]
     },
     {
       "from": "site_a_court_entry",
       "to": "site_a",
       "route": "central",
-      "seconds": 4
+      "seconds": 4,
+      "waypoints": [
+        [
+          116,
+          1,
+          27
+        ]
+      ]
     },
     {
       "from": "defender_north",

@@ -52,7 +52,7 @@ def create_materials():
         MATERIALS[name] = material
 
 
-def add_mesh(name, vertices, faces, material, walkable=False, walkable_face_index=None):
+def add_mesh(name, vertices, faces, material, walkable=False, walkable_face_index=None, blocker_box=None):
     mesh = bpy.data.meshes.new(name + "_mesh")
     mesh.from_pydata([game_to_blender(v) for v in vertices], [], faces)
     mesh.materials.append(MATERIALS[material])
@@ -62,11 +62,16 @@ def add_mesh(name, vertices, faces, material, walkable=False, walkable_face_inde
     if walkable:
         obj["zero_hour_walkable"] = True
         obj["zero_hour_walkable_face_index"] = int(walkable_face_index)
+    if blocker_box:
+        obj["zero_hour_blocker_box"] = True
+        obj["zero_hour_blocker_center"] = [float(value) for value in blocker_box["center"]]
+        obj["zero_hour_blocker_half_extents"] = [float(value) / 2 for value in blocker_box["dimensions"]]
+        obj["zero_hour_blocker_yaw"] = float(blocker_box["yaw"])
     OBJECTS.append(obj)
     return obj
 
 
-def add_box(name, center, dimensions, material="Concrete", yaw=0.0, walkable=False):
+def add_box(name, center, dimensions, material="Concrete", yaw=0.0, walkable=False, blocker=False):
     cx, cy, cz = center
     dx, dy, dz = dimensions
     hx, hy, hz = dx / 2, dy / 2, dz / 2
@@ -84,7 +89,8 @@ def add_box(name, center, dimensions, material="Concrete", yaw=0.0, walkable=Fal
         (3, 7, 6, 2), (2, 6, 4, 0),
     ]
     return add_mesh(name, vertices, faces, material, walkable=walkable,
-                     walkable_face_index=1 if walkable else None)
+                     walkable_face_index=1 if walkable else None,
+                     blocker_box={"center": center, "dimensions": dimensions, "yaw": yaw} if blocker else None)
 
 
 def add_cylinder(name, center, radius, height, material="Metal", segments=12):
@@ -150,7 +156,7 @@ def add_wall_segment(name, start, end, base_y, height, thickness, material="Conc
         return
     yaw = math.atan2(-dz, dx)
     add_box(name, ((x0 + x1) / 2, base_y + height / 2, (z0 + z1) / 2),
-            (length, height, thickness), material, yaw)
+            (length, height, thickness), material, yaw, blocker=True)
 
 
 def add_gate(name, position, base_y, span_axis="x", width=8.0, height=5.0):
@@ -160,19 +166,19 @@ def add_gate(name, position, base_y, span_axis="x", width=8.0, height=5.0):
     if span_axis == "x":
         for side in (-1, 1):
             add_box(name + "_pillar", (x + side * width / 2, base_y + height / 2, z),
-                    (pillar, height, 1.4), "DarkMetal")
+                    (pillar, height, 1.4), "DarkMetal", blocker=True)
         add_box(name + "_lintel", (x, base_y + height - 0.35, z),
-                (width + 0.5, 0.7, 1.5), "Warning")
+                (width + 0.5, 0.7, 1.5), "Warning", blocker=True)
         add_box(name + "_threshold", (x, base_y + 0.08, z),
-                (width, 0.16, 1.8), "Signal")
+                (width, 0.16, 1.8), "Signal", blocker=True)
     else:
         for side in (-1, 1):
             add_box(name + "_pillar", (x, base_y + height / 2, z + side * width / 2),
-                    (1.4, height, pillar), "DarkMetal")
+                    (1.4, height, pillar), "DarkMetal", blocker=True)
         add_box(name + "_lintel", (x, base_y + height - 0.35, z),
-                (1.5, 0.7, width + 0.5), "Warning")
+                (1.5, 0.7, width + 0.5), "Warning", blocker=True)
         add_box(name + "_threshold", (x, base_y + 0.08, z),
-                (1.8, 0.16, width), "Signal")
+                (1.8, 0.16, width), "Signal", blocker=True)
 
 
 def add_rail_along(name, start, end, offset, base_y, height, material):
@@ -187,7 +193,7 @@ def add_rail_along(name, start, end, offset, base_y, height, material):
     cz = (z0 + z1) / 2 + nz * offset
     yaw = math.atan2(-dz, dx)
     add_box(name, (cx, base_y + height / 2, cz),
-            (length, height, 0.45), material, yaw)
+            (length, height, 0.45), material, yaw, blocker=True)
 
 
 def build_boundary(layout):
@@ -403,6 +409,36 @@ def export_walkable_surfaces():
     }, sort_keys=True))
 
 
+def export_blocker_boxes():
+    """Export explicitly tagged structural/cover OBBs in Y-up metre coordinates."""
+    boxes = []
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or not obj.get("zero_hour_blocker_box"):
+            continue
+        boxes.append({
+            "name": obj.name,
+            "center": [round(float(value), 5) for value in obj["zero_hour_blocker_center"]],
+            "halfExtents": [round(float(value), 5) for value in obj["zero_hour_blocker_half_extents"]],
+            "yaw": round(float(obj["zero_hour_blocker_yaw"]), 7),
+        })
+    if not boxes:
+        raise RuntimeError("Kestrel blocker export found no explicitly tagged boxes.")
+    output = {
+        "schemaVersion": 1,
+        "mapId": "kestrel-lock",
+        "coordinateSystem": "Y-up; metres; x east, z south",
+        "source": "Explicit structural and cover blocker tags on original Blender boxes",
+        "boxCount": len(boxes),
+        "boxes": boxes,
+    }
+    path = RUNTIME_DIR / "kestrel_lock_blockers.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(output, separators=(",", ":")) + "\n", encoding="utf-8")
+    print("ZERO_HOUR_KESTREL_BLOCKERS " + json.dumps({
+        "file": str(path), "boxCount": len(boxes)
+    }, sort_keys=True))
+
+
 def join_material_batches():
     batches = []
     for name in MATERIAL_SPECS:
@@ -488,7 +524,10 @@ def export_scene(layout, batches):
         "collisionData": "kestrel_lock_collision.json",
         "collisionDataSchemaVersion": 1,
         "collisionDataIsWalkableSurfaceOnly": True,
-        "previewOnlyReason": "Walkable surface extraction is available, but wall/obstacle collision, authoritative 3D movement, objectives and match rules are not integrated.",
+        "blockerData": "kestrel_lock_blockers.json",
+        "blockerDataSchemaVersion": 1,
+        "blockerDataShape": "oriented-boxes",
+        "previewOnlyReason": "Walkable surfaces and explicitly tagged structural/cover blocker boxes are exported, but authoritative 3D movement, collision resolution, objectives and match rules are not integrated.",
         "layoutFile": "maps/kestrel-lock/layout.json",
         "dimensions": layout["dimensions"],
         "routeCount": len(layout["routes"]),
@@ -558,6 +597,7 @@ def main():
     build_spawn_pockets(layout)
     build_landmarks()
     export_walkable_surfaces()
+    export_blocker_boxes()
     batches = join_material_batches()
     export_scene(layout, batches)
 

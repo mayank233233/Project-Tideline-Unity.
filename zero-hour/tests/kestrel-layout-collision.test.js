@@ -96,3 +96,47 @@ test('Kestrel movement profile snapshots its configuration at construction', () 
   assert.ok(result.x > 12.19,
     'mutating the caller config must not alter the initialized server/client profile');
 });
+
+test('all ten Kestrel 5v5 team spawns are grounded, clear and have usable south exits', () => {
+  const surfaceIndex = buildKestrelSurfaceIndex(surfaces);
+  const blockerIndex = buildKestrelBlockerIndex(blockers);
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  assert.deepEqual(Object.keys(layout.teamSpawns).sort(), ['attackers', 'defenders']);
+  assert.equal(layout.teamSpawns.attackers.length, 5);
+  assert.equal(layout.teamSpawns.defenders.length, 5);
+  const allSpawns = Object.entries(layout.teamSpawns).flatMap(([team, points]) =>
+    points.map(point => ({ team, point }))
+  );
+  assert.equal(allSpawns.length, 10);
+  const coordinates = new Set();
+  for (const { team, point: [x, y, z] } of allSpawns) {
+    const key = [x, y, z].join(',');
+    assert.equal(coordinates.has(key), false, 'team spawn coordinates must be unique');
+    coordinates.add(key);
+    assert.ok(x >= 0.3 && x <= 159.7 && z >= 0.3 && z <= 119.7,
+      team + ' spawn must remain inside the playable boundary');
+    const floorY = sampleKestrelWalkableHeight(surfaceIndex, x, z, y, 0.65);
+    assert.notEqual(floorY, null, team + ' spawn must stand on generated walkable geometry');
+    assert.ok(Math.abs(floorY - y) <= 0.65,
+      team + ' spawn floor must match its authored elevation');
+    assert.equal(isKestrelPlayerOverlappingBlocker(
+      blockerIndex, x, floorY, z, 0.3, 1.8
+    ), false, team + ' spawn must have a free standing capsule');
+    let position = { x, y: floorY, z };
+    for (let tick = 0; tick < 10; tick++) {
+      const next = profile.step(position, { forward: 1, strafe: 0, yaw: Math.PI }, 0.05);
+      assert.ok(next, team + ' spawn must remain valid during its south-facing exit');
+      position = next;
+    }
+    assert.ok(position.z > z + 0.35,
+      team + ' spawn must move south out of its protected compound');
+  }
+  for (const points of Object.values(layout.teamSpawns)) {
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const distance = Math.hypot(points[i][0] - points[j][0], points[i][2] - points[j][2]);
+        assert.ok(distance >= 1.0, 'same-team spawn capsules need separation');
+      }
+    }
+  }
+});

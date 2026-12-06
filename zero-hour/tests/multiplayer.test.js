@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
@@ -419,7 +420,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
 });
 
 
-test('Kestrel sessions enforce map identity, two-player capacity and 3D authoritative movement', async t => {
+test('Kestrel sessions enforce map identity, balanced teams and 3D authoritative movement', async t => {
   const kestrelPort = port + 1000;
   const kestrelBase = 'http://127.0.0.1:' + kestrelPort;
   const child = spawn(process.execPath, ['server.js'], {
@@ -475,8 +476,10 @@ test('Kestrel sessions enforce map identity, two-player capacity and 3D authorit
   );
   const local = initial.players.find(player => player.id === created.playerId);
   const remote = initial.players.find(player => player.id !== created.playerId);
-  assert.deepEqual([local.x, local.y, local.z], [12, 0, 60]);
-  assert.deepEqual([remote.x, remote.y, remote.z], [151, 0, 60]);
+  assert.deepEqual([local.x, local.y, local.z], [7, 0, 58]);
+  assert.deepEqual([remote.x, remote.y, remote.z], [149.5, 0, 58]);
+  assert.equal(local.team, 'attackers', 'first player must receive the attacker team');
+  assert.equal(remote.team, 'defenders', 'second player must receive the defender team');
   assert.equal(local.yaw, Math.PI, 'attacker spawn must face its south-facing exit');
   assert.equal(remote.yaw, Math.PI, 'defender spawn must face its south-facing exit');
   // Both authored spawn points must be valid grounded states, not merely coordinates
@@ -517,11 +520,106 @@ test('Kestrel sessions enforce map identity, two-player capacity and 3D authorit
   ), true);
   assert.equal(prediction.pendingCount, 0);
 
-  const fullPromise = waitMessage(c, m => m.type === 'error' && m.code === 'SESSION_FULL');
+  const thirdJoinPromise = waitMessage(c, m => m.type === 'joined');
   c.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock' }));
-  await fullPromise;
+  const thirdJoin = await thirdJoinPromise;
+  assert.equal(thirdJoin.mapId, 'kestrel-lock');
+  const thirdSnapshot = await waitMessage(a, m =>
+    m.type === 'snapshot' && m.mapId === 'kestrel-lock' && m.players.length === 3
+  );
+  assert.equal(thirdSnapshot.players.filter(player => player.team === 'attackers').length, 2);
+  assert.equal(thirdSnapshot.players.filter(player => player.team === 'defenders').length, 1);
 });
 
+
+
+test('Kestrel 5v5 sessions admit ten players, balance teams, and reuse released team slots', async t => {
+  const rosterPort = port + 3000;
+  const rosterBase = 'http://127.0.0.1:' + rosterPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(rosterPort) },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(rosterBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel 5v5 authority server did not start');
+
+  const clients = await Promise.all(Array.from({ length: 11 }, () =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket('ws://127.0.0.1:' + rosterPort + '/ws');
+      socket.once('open', () => resolve(socket));
+      socket.once('error', reject);
+    })
+  ));
+  t.after(() => { for (const socket of clients) socket.close(); });
+  const createdPromise = waitMessage(clients[0], message => message.type === 'created');
+  clients[0].send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  for (let index = 1; index < 10; index++) {
+    const joinedPromise = waitMessage(clients[index], message => message.type === 'joined');
+    clients[index].send(JSON.stringify({
+      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+    }));
+    await joinedPromise;
+  }
+
+  const expectedSpawns = JSON.parse(readFileSync(
+    new URL('../maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
+  )).teamSpawns;
+  const full = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.mapId === 'kestrel-lock' && message.players.length === 10
+  );
+  assert.equal(full.players.filter(player => player.team === 'attackers').length, 5);
+  assert.equal(full.players.filter(player => player.team === 'defenders').length, 5);
+  const uniqueSpawnCoordinates = new Set();
+  for (const player of full.players) {
+    assert.ok(['attackers', 'defenders'].includes(player.team));
+    const coordinates = [player.x, player.y, player.z].join(',');
+    assert.equal(uniqueSpawnCoordinates.has(coordinates), false, 'each player must occupy a unique authored team spawn');
+    uniqueSpawnCoordinates.add(coordinates);
+    assert.ok(expectedSpawns[player.team].some(([x, y, z]) =>
+      x === player.x && y === player.y && z === player.z
+    ), 'snapshot team and coordinates must match the authored layout spawn table');
+  }
+  assert.equal(uniqueSpawnCoordinates.size, 10);
+
+  const fullErrorPromise = waitMessage(clients[10], message =>
+    message.type === 'error' && message.code === 'SESSION_FULL'
+  );
+  clients[10].send(JSON.stringify({
+    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+  }));
+  await fullErrorPromise;
+
+  clients[0].close();
+  const ninePlayers = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.mapId === 'kestrel-lock' && message.players.length === 9
+  );
+  assert.equal(ninePlayers.players.filter(player => player.team === 'attackers').length, 4);
+  assert.equal(ninePlayers.players.filter(player => player.team === 'defenders').length, 5);
+
+  const rejoinPromise = waitMessage(clients[10], message => message.type === 'joined');
+  clients[10].send(JSON.stringify({
+    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+  }));
+  const rejoined = await rejoinPromise;
+  const refilled = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.mapId === 'kestrel-lock' && message.players.length === 10
+  );
+  assert.equal(refilled.players.filter(player => player.team === 'attackers').length, 5);
+  assert.equal(refilled.players.filter(player => player.team === 'defenders').length, 5);
+  const restoredPlayer = refilled.players.find(player => player.id === rejoined.playerId);
+  assert.equal(restoredPlayer.team, 'attackers');
+  assert.deepEqual([restoredPlayer.x, restoredPlayer.y, restoredPlayer.z], expectedSpawns.attackers[0]);
+});
 
 test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
   const contactPort = port + 2000;

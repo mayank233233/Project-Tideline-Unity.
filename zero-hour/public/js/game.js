@@ -316,12 +316,20 @@ async function startGameClient() {
     receivedMessageCount: 0, lastReceivedMessageType: null,
     socketOpened: false, initialMessageSent: false,
     lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
-    tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
+    team: null, tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
   remoteBodyMaterial.diffuseColor = new BABYLON.Color3(0.22, 0.48, 0.43);
   remoteBodyMaterial.emissiveColor = new BABYLON.Color3(0.025, 0.055, 0.045);
   remoteBodyMaterial.specularColor = new BABYLON.Color3(0.12, 0.14, 0.12);
+  const remoteAttackerMaterial = new BABYLON.StandardMaterial('remote-player-attacker', scene);
+  remoteAttackerMaterial.diffuseColor = new BABYLON.Color3(0.22, 0.39, 0.68);
+  remoteAttackerMaterial.emissiveColor = new BABYLON.Color3(0.025, 0.045, 0.085);
+  remoteAttackerMaterial.specularColor = new BABYLON.Color3(0.10, 0.12, 0.16);
+  const remoteDefenderMaterial = new BABYLON.StandardMaterial('remote-player-defender', scene);
+  remoteDefenderMaterial.diffuseColor = new BABYLON.Color3(0.68, 0.31, 0.19);
+  remoteDefenderMaterial.emissiveColor = new BABYLON.Color3(0.075, 0.025, 0.012);
+  remoteDefenderMaterial.specularColor = new BABYLON.Color3(0.15, 0.10, 0.08);
   const remoteHeadMaterial = new BABYLON.StandardMaterial('remote-player-head', scene);
   remoteHeadMaterial.diffuseColor = new BABYLON.Color3(0.72, 0.69, 0.59);
   remoteHeadMaterial.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
@@ -333,14 +341,16 @@ async function startGameClient() {
     for (const entry of network.remotePlayers.values()) entry.root.dispose(false, false);
     network.remotePlayers.clear();
   }
-  function createRemotePlayer(id) {
+  function createRemotePlayer(id, team) {
     const root = new BABYLON.TransformNode('remote-player-' + id, scene);
     const body = BABYLON.MeshBuilder.CreateCapsule('remote-body-' + id, {
       height: 1.45, radius: 0.27, tessellation: 8, subdivisions: 1
     }, scene);
     body.parent = root;
     body.position.y = 0.83;
-    body.material = remoteBodyMaterial;
+    body.material = isKestrel
+      ? (team === 'attackers' ? remoteAttackerMaterial : remoteDefenderMaterial)
+      : remoteBodyMaterial;
     body.isPickable = false;
     const head = BABYLON.MeshBuilder.CreateSphere('remote-head-' + id, {
       diameter: 0.42, segments: 8
@@ -364,7 +374,7 @@ async function startGameClient() {
       !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
       !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 || message.serverTime <= network.lastServerTime ||
       !Array.isArray(message.players) || message.players.length < 1 ||
-      message.players.length > (isKestrel ? 2 : 4)
+      message.players.length > (isKestrel ? 10 : 4)
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
       return;
@@ -376,11 +386,12 @@ async function startGameClient() {
     for (const player of message.players) {
       if (
         !player || typeof player.id !== 'string' ||
-        Object.keys(player).length !== (isKestrel ? 6 : 5) ||
+        Object.keys(player).length !== (isKestrel ? 7 : 5) ||
         !/^[a-f0-9]{16}$/.test(player.id) || ids.has(player.id) ||
         !Number.isFinite(player.x) || (isKestrel ? (player.x < 0 || player.x > 160) : Math.abs(player.x) > 12.9) ||
         !Number.isFinite(player.z) || (isKestrel ? (player.z < 0 || player.z > 120) : Math.abs(player.z) > 12.9) ||
         (isKestrel && (!Number.isFinite(player.y) || player.y < -4 || player.y > 8)) ||
+        (isKestrel && !['attackers', 'defenders'].includes(player.team)) ||
         !Number.isFinite(player.yaw) || player.yaw < -Math.PI || player.yaw > Math.PI ||
         !Number.isSafeInteger(player.lastProcessedInputSequence) ||
         player.lastProcessedInputSequence < 0
@@ -394,6 +405,11 @@ async function startGameClient() {
     if (!localPlayer) {
       rejectNetworkSnapshot('Local player missing from authoritative snapshot');
       return;
+    }
+    if (isKestrel && network.team !== localPlayer.team) {
+      network.team = localPlayer.team;
+      setNetworkStatus('TEAM ' + localPlayer.team.toUpperCase() +
+        ' · CONNECTED · SHARE SESSION CODE ' + network.sessionId);
     }
     if (
       network.prediction &&
@@ -442,7 +458,7 @@ async function startGameClient() {
       present.add(player.id);
       let entry = network.remotePlayers.get(player.id);
       if (!entry) {
-        entry = createRemotePlayer(player.id);
+        entry = createRemotePlayer(player.id, player.team);
         entry.root.position.set(isKestrel ? -player.x : player.x, isKestrel ? player.y : 0, player.z);
         entry.root.rotation.y = isKestrel ? -player.yaw : player.yaw;
         network.remotePlayers.set(player.id, entry);
@@ -477,6 +493,7 @@ async function startGameClient() {
     network.lastCloseCode = null;
     network.lastCloseReason = null;
     network.lastSessionError = null;
+    network.team = null;
     network.tickClock.reset();
     network.prediction = null;
     removeRemotePlayers();
@@ -567,6 +584,7 @@ async function startGameClient() {
       network.connecting = false;
       network.playerId = null;
       network.sessionId = null;
+      network.team = null;
       network.prediction = null;
       input.clear();
       resetTouchMove();

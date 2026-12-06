@@ -13,6 +13,20 @@ export const TICK_MS = 50;
 
 // Load and validate generated Kestrel collision payloads once at server startup.
 // Training-range sessions retain the legacy movement profile.
+const KESTREL_LAYOUT = JSON.parse(readFileSync(
+  new URL('./maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
+));
+const KESTREL_TEAM_NAMES = Object.freeze(['attackers', 'defenders']);
+const KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team => {
+  const points = KESTREL_LAYOUT.teamSpawns?.[team];
+  if (!Array.isArray(points) || points.length !== 5 || points.some(point =>
+    !Array.isArray(point) || point.length !== 3 ||
+    point.some(value => typeof value !== 'number' || !Number.isFinite(value))
+  )) throw new TypeError('Kestrel layout must define five finite XYZ spawn points for ' + team);
+  return points.map(([x, y, z]) => Object.freeze({ team, x, y, z }));
+}));
+export const KESTREL_MAX_PLAYERS = KESTREL_SPAWNS.length;
+
 const KESTREL_MOVEMENT_PROFILE = createKestrelMovementProfile(
   JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_collision.json', import.meta.url), 'utf8')),
   JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_blockers.json', import.meta.url), 'utf8'))
@@ -59,6 +73,23 @@ function finiteAxis(value) {
 function finiteYaw(value) {
   return typeof value === 'number' && Number.isFinite(value) &&
     value >= -Math.PI && value <= Math.PI;
+}
+
+function chooseKestrelSpawnSlot(session) {
+  const counts = { attackers: 0, defenders: 0 };
+  for (const player of session.players.values()) {
+    if (player.team === 'attackers' || player.team === 'defenders') counts[player.team]++;
+  }
+  const preferred = counts.attackers <= counts.defenders
+    ? ['attackers', 'defenders']
+    : ['defenders', 'attackers'];
+  for (const team of preferred) {
+    const slot = KESTREL_SPAWNS.findIndex((spawn, index) =>
+      spawn.team === team && !session.spawnSlots.has(index)
+    );
+    if (slot >= 0) return slot;
+  }
+  return -1;
 }
 
 export function heartbeatAction(client) {
@@ -184,7 +215,7 @@ function snapshot(session) {
     players: Array.from(session.players.values(), player => ({
       id: player.id,
       x: player.x,
-      ...(session.mapId === 'kestrel-lock' ? { y: player.y } : {}),
+      ...(session.mapId === 'kestrel-lock' ? { y: player.y, team: player.team } : {}),
       z: player.z,
       yaw: player.yaw,
       lastProcessedInputSequence: player.lastProcessedInputSequence
@@ -198,6 +229,7 @@ function removePlayer(player) {
   session.players.delete(player.id);
   if (Number.isSafeInteger(player.spawnSlot)) session.spawnSlots.delete(player.spawnSlot);
   player.spawnSlot = null;
+  player.team = null;
   player.session = null;
   if (session.players.size === 0) {
     sessions.delete(session.code);
@@ -264,8 +296,9 @@ export function attachMultiplayer(server) {
   });
 
   function join(player, session) {
-    const spawnList = session.mapId === 'kestrel-lock' ? KESTREL_SPAWNS : SPAWN_X_POSITIONS;
-    const slot = spawnList.findIndex((_, index) => !session.spawnSlots.has(index));
+    const slot = session.mapId === 'kestrel-lock'
+      ? chooseKestrelSpawnSlot(session)
+      : SPAWN_X_POSITIONS.findIndex((_, index) => !session.spawnSlots.has(index));
     if (slot < 0) return false;
 
     clearTimeout(player.connectionTimeout);
@@ -274,12 +307,14 @@ export function attachMultiplayer(server) {
     player.session = session;
     if (session.mapId === 'kestrel-lock') {
       const spawn = KESTREL_SPAWNS[slot];
+      player.team = spawn.team;
       player.x = spawn.x;
       player.y = spawn.y;
       player.z = spawn.z;
       // Both protected compounds open toward the south route (+Z).
       player.yaw = Math.PI;
     } else {
+      player.team = null;
       player.x = SPAWN_X_POSITIONS[slot];
       player.y = undefined;
       player.z = 4;
@@ -307,6 +342,7 @@ export function attachMultiplayer(server) {
       x: 0,
       z: 0,
       yaw: 0,
+      team: null,
       inputQueue: [],
       spawnSlot: null,
       lastReceivedInputSequence: 0,
@@ -370,7 +406,7 @@ export function attachMultiplayer(server) {
         do {
           sessionCode = randomBytes(6).toString('hex').toUpperCase();
         } while (sessions.has(sessionCode));
-        const maxPlayers = mapId === 'kestrel-lock' ? KESTREL_SPAWNS.length : MAX_PLAYERS;
+        const maxPlayers = mapId === 'kestrel-lock' ? KESTREL_MAX_PLAYERS : MAX_PLAYERS;
         const session = {
           code: sessionCode, mapId, maxPlayers,
           players: new Map(), spawnSlots: new Set(), sequence: 0

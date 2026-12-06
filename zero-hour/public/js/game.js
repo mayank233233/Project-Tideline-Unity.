@@ -425,8 +425,9 @@ async function startGameClient() {
     const socket = new WebSocket(scheme + location.host + '/ws');
     network.socket = socket;
     const sendInitialSessionRequest = () => {
+      if (network.socket !== socket) return;
       network.socketOpened = socket.readyState === WebSocket.OPEN;
-      if (network.socket !== socket || network.initialMessageSent || socket.readyState !== WebSocket.OPEN) return;
+      if (network.initialMessageSent || socket.readyState !== WebSocket.OPEN) return;
       network.initialMessageSent = true;
       try {
         socket.send(JSON.stringify(mode === 'create'
@@ -475,6 +476,9 @@ async function startGameClient() {
         if (!network.connected) {
           network.connecting = false;
           setNetworkStatus('SESSION ERROR · ' + code);
+          // Rejected create/join requests must not leave an unjoined socket open
+          // until the server's 10-second idle-connection timeout.
+          socket.close(1008, 'Session request rejected: ' + code);
         } else if (['INVALID_INPUT', 'INVALID_INPUT_SEQUENCE', 'INPUT_QUEUE_FULL'].includes(code)) {
           setNetworkStatus('INPUT PROTOCOL ERROR · DISCONNECTING');
           socket.close(1002, 'Input protocol error: ' + code);

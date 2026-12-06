@@ -268,6 +268,8 @@ async function startGameClient() {
     socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
     sequence: 0, lastSend: 0, lastServerSnapshotSequence: -1,
     receivedMessageCount: 0, lastReceivedMessageType: null,
+    socketOpened: false, initialMessageSent: false,
+    lastSocketError: null, lastCloseCode: null, lastCloseReason: null,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
@@ -369,6 +371,13 @@ async function startGameClient() {
     network.sequence = 0;
     network.lastSend = 0;
     network.lastServerSnapshotSequence = -1;
+    network.receivedMessageCount = 0;
+    network.lastReceivedMessageType = null;
+    network.socketOpened = false;
+    network.initialMessageSent = false;
+    network.lastSocketError = null;
+    network.lastCloseCode = null;
+    network.lastCloseReason = null;
     network.tickClock.reset();
     network.prediction = null;
     removeRemotePlayers();
@@ -376,11 +385,23 @@ async function startGameClient() {
     const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
     const socket = new WebSocket(scheme + location.host + '/ws');
     network.socket = socket;
-    socket.addEventListener('open', () => {
-      socket.send(JSON.stringify(mode === 'create'
-        ? { type: 'create' }
-        : { type: 'join', sessionId: code }));
-    });
+    const sendInitialSessionRequest = () => {
+      network.socketOpened = socket.readyState === WebSocket.OPEN;
+      if (network.socket !== socket || network.initialMessageSent || socket.readyState !== WebSocket.OPEN) return;
+      network.initialMessageSent = true;
+      try {
+        socket.send(JSON.stringify(mode === 'create'
+          ? { type: 'create' }
+          : { type: 'join', sessionId: code }));
+      } catch (error) {
+        network.lastSocketError = String(error && error.message ? error.message : error);
+        setNetworkStatus('SESSION REQUEST SEND FAILED');
+        socket.close(1011, 'Session request send failed');
+      }
+    };
+    socket.addEventListener('open', sendInitialSessionRequest, { once: true });
+    // Handle implementations that report OPEN before the listener is attached.
+    if (socket.readyState === WebSocket.OPEN) sendInitialSessionRequest();
     socket.addEventListener('message', event => {
       if (network.socket !== socket) return;
       let message;
@@ -401,9 +422,14 @@ async function startGameClient() {
         setNetworkStatus('SESSION ERROR · ' + message.code);
       }
     });
-    socket.addEventListener('error', () => setNetworkStatus('CONNECTION FAILED · CHECK SERVER'));
-    socket.addEventListener('close', () => {
+    socket.addEventListener('error', event => {
+      network.lastSocketError = event && event.message ? event.message : 'WebSocket transport error';
+      setNetworkStatus('CONNECTION FAILED · CHECK SERVER');
+    });
+    socket.addEventListener('close', event => {
       if (network.socket !== socket) return;
+      network.lastCloseCode = event.code;
+      network.lastCloseReason = event.reason || '';
       network.connected = false;
       network.connecting = false;
       network.playerId = null;
@@ -450,6 +476,11 @@ async function startGameClient() {
     get socketReadyState() { return network.socket ? network.socket.readyState : null; },
     get receivedMessageCount() { return network.receivedMessageCount; },
     get lastReceivedMessageType() { return network.lastReceivedMessageType; },
+    get socketOpened() { return network.socketOpened; },
+    get initialMessageSent() { return network.initialMessageSent; },
+    get lastSocketError() { return network.lastSocketError; },
+    get lastCloseCode() { return network.lastCloseCode; },
+    get lastCloseReason() { return network.lastCloseReason; },
     get isConnecting() { return network.connecting; },
     get predictedPosition() { return network.prediction ? { ...network.prediction.predictedPosition } : null; },
     get authoritativePosition() { return network.prediction ? { ...network.prediction.authoritativePosition } : null; }

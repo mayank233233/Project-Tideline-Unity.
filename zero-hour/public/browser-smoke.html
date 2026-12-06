@@ -144,13 +144,18 @@
             socketReadyStateBeforeClose: networkSmoke.socketReadyStateBeforeClose,
             receivedMessageCount: networkSmoke.receivedMessageCount || 0,
             lastReceivedMessageType: networkSmoke.lastReceivedMessageType || null,
+            socketOpened: networkSmoke.socketOpened === true,
+            initialMessageSent: networkSmoke.initialMessageSent === true,
+            lastSocketError: networkSmoke.lastSocketError || null,
+            lastCloseCode: networkSmoke.lastCloseCode,
+            lastCloseReason: networkSmoke.lastCloseReason || null,
             noUncaughtErrors: window.__zeroHourSmokeErrors.length === 0,
             browserErrors: window.__zeroHourSmokeErrors,
             runtimeProfile: runtime.profile || null,
             bootError: window.__zeroHourBootError || null
           };
           const passed = Object.entries(details)
-            .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError', 'networkStatusBeforeClose', 'socketReadyStateBeforeClose', 'receivedMessageCount', 'lastReceivedMessageType'].includes(key))
+            .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError', 'networkStatusBeforeClose', 'socketReadyStateBeforeClose', 'receivedMessageCount', 'lastReceivedMessageType', 'lastSocketError', 'lastCloseReason'].includes(key))
             .every(([, value]) => value === true);
           document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
           document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
@@ -164,6 +169,11 @@
           networkSmoke.socketReadyStateBeforeClose = network ? network.socketReadyState : null;
           networkSmoke.receivedMessageCount = network ? network.receivedMessageCount : 0;
           networkSmoke.lastReceivedMessageType = network ? network.lastReceivedMessageType : null;
+          networkSmoke.socketOpened = network ? network.socketOpened : false;
+          networkSmoke.initialMessageSent = network ? network.initialMessageSent : false;
+          networkSmoke.lastSocketError = network ? network.lastSocketError : null;
+          networkSmoke.lastCloseCode = network ? network.lastCloseCode : null;
+          networkSmoke.lastCloseReason = network ? network.lastCloseReason : null;
           window.removeEventListener('zero-hour-network-reconciled', onNetworkReconciled);
           if (leaveSessionButton) leaveSessionButton.click();
           sampleAfterFrames(0);

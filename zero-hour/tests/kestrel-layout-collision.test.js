@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildKestrelSurfaceIndex, buildKestrelBlockerIndex,
   sampleKestrelWalkableHeight, isKestrelPlayerOverlappingBlocker } from '../public/shared/kestrel-collision.js';
+import { createKestrelMovementProfile } from '../public/shared/kestrel-movement.js';
 
 const readJson = relative => JSON.parse(readFileSync(
   fileURLToPath(new URL(relative, import.meta.url)), 'utf8'
@@ -27,5 +28,23 @@ test('authored Kestrel spawn nodes are grounded and have player clearance', () =
     assert.equal(isKestrelPlayerOverlappingBlocker(
       blockerIndex, spawn.x, floorY, spawn.z, 0.3, 1.8
     ), false, spawn.id + ' must have a clear standing capsule');
+  }
+});
+
+
+test('both authored spawn profiles accept ten grounded fixed ticks toward the map interior', () => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  const spawns = layout.nodes.filter(node => node.kind === 'spawn');
+  for (const spawn of spawns) {
+    const yaw = spawn.team === 'attackers' ? Math.PI / 2 : -Math.PI / 2;
+    let position = { x: spawn.x, y: spawn.elevationM, z: spawn.z };
+    for (let tick = 0; tick < 10; tick++) {
+      const next = profile.step(position, { forward: 1, strafe: 0, yaw }, 0.05);
+      assert.ok(next, spawn.id + ' movement must remain on grounded, unblocked geometry');
+      position = next;
+    }
+    assert.ok(Math.abs(position.x - spawn.x) > 0.35,
+      spawn.id + ' should make measurable progress after ten ticks');
+    assert.ok(Math.abs(position.z - spawn.z) < 1e-9);
   }
 });

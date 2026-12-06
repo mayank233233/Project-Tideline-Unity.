@@ -9,7 +9,10 @@
   "collisionData": "kestrel_lock_collision.json",
   "collisionDataSchemaVersion": 1,
   "collisionDataIsWalkableSurfaceOnly": true,
-  "previewOnlyReason": "Walkable surface extraction is available, but wall/obstacle collision, authoritative 3D movement, objectives and match rules are not integrated.",
+  "blockerData": "kestrel_lock_blockers.json",
+  "blockerDataSchemaVersion": 1,
+  "blockerDataShape": "oriented-boxes",
+  "previewOnlyReason": "Walkable surfaces and explicitly tagged structural/cover blocker boxes are exported, but authoritative 3D movement, collision resolution, objectives and match rules are not integrated.",
   "layoutFile": "maps/kestrel-lock/layout.json",
   "dimensions": {
     "width": 160,

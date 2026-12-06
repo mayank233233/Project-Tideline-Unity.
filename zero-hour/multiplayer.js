@@ -10,9 +10,8 @@ export { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES };
 
 export const TICK_MS = 50;
 
-// Load and validate the generated Kestrel collision payloads once at server
-// startup. The live session protocol remains on the legacy profile until the
-// Kestrel map renderer and map-select handshake are integrated.
+// Load and validate generated Kestrel collision payloads once at server startup.
+// Training-range sessions retain the legacy movement profile.
 const KESTREL_MOVEMENT_PROFILE = createKestrelMovementProfile(
   JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_collision.json', import.meta.url), 'utf8')),
   JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_blockers.json', import.meta.url), 'utf8'))

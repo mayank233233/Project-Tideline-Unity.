@@ -17,7 +17,7 @@ const KESTREL_LAYOUT = JSON.parse(readFileSync(
   new URL('./maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
 ));
 const KESTREL_TEAM_NAMES = Object.freeze(['attackers', 'defenders']);
-const KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team => {
+const AUTHORED_KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team => {
   const points = KESTREL_LAYOUT.teamSpawns?.[team];
   if (!Array.isArray(points) || points.length !== 5 || points.some(point =>
     !Array.isArray(point) || point.length !== 3 ||
@@ -25,6 +25,14 @@ const KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team => {
   )) throw new TypeError('Kestrel layout must define five finite XYZ spawn points for ' + team);
   return points.map(([x, y, z]) => Object.freeze({ team, x, y, z }));
 }));
+const KESTREL_SPAWNS = Object.freeze(
+  process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_CONTACT === '1'
+    ? [
+      Object.freeze({ team: 'attackers', x: 79, y: 0, z: 60 }),
+      Object.freeze({ team: 'defenders', x: 81, y: 0, z: 60 })
+    ]
+    : AUTHORED_KESTREL_SPAWNS
+);
 export const KESTREL_MAX_PLAYERS = KESTREL_SPAWNS.length;
 
 const KESTREL_MOVEMENT_PROFILE = createKestrelMovementProfile(
@@ -47,18 +55,6 @@ export const INPUT_MAX_AGE_MS = 250;
 export const UNJOINED_CONNECTION_TIMEOUT_MS = 10000;
 export const HEARTBEAT_INTERVAL_MS = 30000;
 const SPAWN_X_POSITIONS = Object.freeze([-2.25, -0.75, 0.75, 2.25]);
-const KESTREL_SPAWNS = Object.freeze(
-  process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_CONTACT === '1'
-    ? [
-      Object.freeze({ x: 79, y: 0, z: 60 }),
-      Object.freeze({ x: 81, y: 0, z: 60 })
-    ]
-    : [
-      Object.freeze({ x: 12, y: 0, z: 60 }),
-      Object.freeze({ x: 151, y: 0, z: 60 })
-    ]
-);
-
 const sessions = new Map();
 const TRACE_WS = process.env.ZERO_HOUR_TRACE_WS === '1';
 

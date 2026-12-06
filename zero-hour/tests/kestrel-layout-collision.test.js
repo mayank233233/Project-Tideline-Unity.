@@ -122,14 +122,43 @@ test('all ten Kestrel 5v5 team spawns are grounded, clear and have usable south 
     assert.equal(isKestrelPlayerOverlappingBlocker(
       blockerIndex, x, floorY, z, 0.3, 1.8
     ), false, team + ' spawn must have a free standing capsule');
+    const entryEdge = layout.edges.find(edge => team === 'attackers'
+      ? edge.from === 'attacker_spawn' && edge.to === 'central_entry'
+      : edge.from === 'defender_spawn' && edge.to === 'defender_north');
+    assert.ok(entryEdge, team + ' must have an authored spawn-to-map route');
+    const destination = layout.nodes.find(node => node.id === entryEdge.to);
+    assert.ok(destination, team + ' spawn route destination must exist');
+    const targets = [
+      ...(entryEdge.waypoints ?? []),
+      [destination.x, destination.elevationM, destination.z]
+    ];
     let position = { x, y: floorY, z };
-    for (let tick = 0; tick < 10; tick++) {
-      const next = profile.step(position, { forward: 1, strafe: 0, yaw: Math.PI }, 0.05);
-      assert.ok(next, team + ' spawn must remain valid during its south-facing exit');
-      position = next;
+    for (const target of targets) {
+      const dx = target[0] - position.x;
+      const dz = target[2] - position.z;
+      const distance = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, -dz);
+      const maxTicks = Math.ceil(distance / (4 * 0.05)) + 60;
+      let stalledTicks = 0;
+      let reached = false;
+      for (let tick = 0; tick < maxTicks; tick++) {
+        const previous = position;
+        const next = profile.step(previous, { forward: 1, strafe: 0, yaw }, 0.05);
+        assert.ok(next, team + ' spawn route must remain a valid grounded player state');
+        position = next;
+        const remaining = Math.hypot(target[0] - position.x, target[2] - position.z);
+        if (remaining <= 0.45) {
+          reached = true;
+          break;
+        }
+        const moved = Math.hypot(position.x - previous.x, position.z - previous.z);
+        stalledTicks = moved < 1e-8 ? stalledTicks + 1 : 0;
+        assert.ok(stalledTicks < 10,
+          team + ' spawn must not stall before its authored route waypoint ' + JSON.stringify(target));
+      }
+      assert.equal(reached, true,
+        team + ' spawn must reach its authored route waypoint within the movement budget');
     }
-    assert.ok(position.z > z + 0.35,
-      team + ' spawn must move south out of its protected compound');
   }
   for (const points of Object.values(layout.teamSpawns)) {
     for (let i = 0; i < points.length; i++) {

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960" viewBox="0 0 160 120" role="img" aria-labelledby="title desc">
+<title id="title">Kestrel Lock competitive map layout proposal</title>
+<desc id="desc">Top-down schematic of an irregular industrial flood-control complex with three attacker lanes, two relay sites, a central switch court and defender-side rotation routes.</desc>
+<defs>
+  <pattern id="water" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H5" stroke="#31505b" stroke-width=".22"/></pattern>
+  <pattern id="grate" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5M0 0V2.5" stroke="#7c9298" stroke-width=".16"/></pattern>
+  <style>
+    .bg{fill:#10191d}.land{fill:#25343a;stroke:#84959a;stroke-width:.7}
+    .water{fill:url(#water);stroke:#42616b;stroke-width:.5}
+    .structure{fill:#46575d;stroke:#a2b0b3;stroke-width:.45}
+    .cover{fill:#65767b;stroke:#b5c0c0;stroke-width:.25}
+    .lane{fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;opacity:.95}
+    .ridge{stroke:#d8a451}.central{stroke:#72c2ae}.drain{stroke:#70a8d8}
+    .service{stroke:#b0b8bb;stroke-width:1;stroke-dasharray:2 1.5}
+    .defender{stroke:#d27f6f;stroke-width:1.4;stroke-dasharray:3 1.8}
+    .label{font:2.2px Arial,sans-serif;fill:#e4ebeb;letter-spacing:.12px}
+    .small{font:1.55px Arial,sans-serif;fill:#bac9cb}
+    .site{fill:#394b50;stroke:#e1c07c;stroke-width:.9}
+    .objective{fill:#e4c47d;stroke:#172328;stroke-width:.35}
+    .spawn{fill:#d27f6f;stroke:#131c20;stroke-width:.55}
+    .junction{fill:#e4e9e8;stroke:#192327;stroke-width:.55}
+    .north{font:bold 3px Arial,sans-serif;fill:#eff4f2}
+  </style>
+</defs>
+<rect class="bg" width="160" height="120"/>
+<path class="water" d="M0 0H160V24L144 28 110 7 58 4 18 14 0 42Z"/>
+<path class="water" d="M0 87L35 111 82 119 132 112 160 120H0Z"/>
+<path class="land" d="M0 42L18 14 58 4 110 7 144 28 159 50 155 86 132 112 82 119 35 111 4 87Z"/>
+<path d="M6 44L24 23 57 13 107 15 137 33 151 51 148 82 129 103 82 111 38 103 12 84Z" fill="none" stroke="#506269" stroke-width=".4" stroke-dasharray="1.6 1.3"/>
+<!-- Major architecture -->
+<path class="site" d="M101 9H132V38H101Z"/>
+<path class="structure" d="M104 12H129V34H104Z"/>
+<path d="M109 14V32M116 14V32M123 14V32" stroke="#8b9ba0" stroke-width=".7"/>
+<path class="site" d="M101 84H134V113H101Z"/>
+<path class="structure" d="M105 88H130V109H105Z"/>
+<path d="M106 96H129M106 101H129" stroke="#8b9ba0" stroke-width=".5"/>
+<!-- central machinery and cover -->
+<path class="structure" d="M62 49H92V71H62Z"/>
+<path class="cover" d="M68 53L79 50 82 56 71 59Z"/>
+<path class="cover" d="M83 64L91 61 94 66 86 69Z"/>
+<path class="structure" d="M96 50H111V69H96Z"/>
+<path class="cover" d="M98 53H104V56H98Z"/>
+<path class="cover" d="M106 63H112V66H106Z"/>
+<!-- route ribbons -->
+<path class="lane ridge" d="M12 60L33 32 61 16 94 22 119 23"/>
+<path class="lane central" d="M12 60L37 60 76 60 103 60 94 22"/>
+<path class="lane central" d="M76 60L103 60 94 98 119 98"/>
+<path class="lane drain" d="M12 60L34 89 64 104 94 98 119 98"/>
+<path class="lane defender" d="M151 60L139 35 94 22"/>
+<path class="lane defender" d="M151 60L148 60 103 60"/>
+<path class="lane defender" d="M151 60L139 87 94 98"/>
+<path class="lane service" d="M61 16L76 60M64 104L76 60"/>
+<!-- lane pinch/crossing geometry -->
+<path class="cover" d="M44 26L52 23 55 27 47 31Z"/>
+<path class="cover" d="M54 54H60V58H54Z"/>
+<path class="cover" d="M87 56H92V60H87Z"/>
+<path class="cover" d="M46 91L52 88 55 92 49 95Z"/>
+<path class="cover" d="M70 99H77V102H70Z"/>
+<!-- defender spawn and attacker spawn blocks -->
+<path class="structure" d="M3 49H22V71H3Z"/>
+<path class="structure" d="M139 49H158V71H139Z"/>
+<circle class="spawn" cx="12" cy="60" r="2.2"/>
+<circle class="spawn" cx="151" cy="60" r="2.2"/>
+<!-- objective markers / map nodes -->
+<circle class="objective" cx="119" cy="23" r="2.2"/>
+<circle class="objective" cx="119" cy="98" r="2.2"/>
+<g fill="none" stroke="#d8a451" stroke-width=".5"><circle cx="119" cy="23" r="3.8"/><circle cx="119" cy="98" r="3.8"/></g>
+<g>
+  <circle class="junction" cx="33" cy="32" r="1.4"/><circle class="junction" cx="61" cy="16" r="1.4"/>
+  <circle class="junction" cx="94" cy="22" r="1.4"/><circle class="junction" cx="37" cy="60" r="1.4"/>
+  <circle class="junction" cx="76" cy="60" r="1.7"/><circle class="junction" cx="103" cy="60" r="1.4"/>
+  <circle class="junction" cx="34" cy="89" r="1.4"/><circle class="junction" cx="64" cy="104" r="1.4"/>
+  <circle class="junction" cx="94" cy="98" r="1.4"/><circle class="junction" cx="139" cy="35" r="1.2"/>
+  <circle class="junction" cx="148" cy="60" r="1.2"/><circle class="junction" cx="139" cy="87" r="1.2"/>
+</g>
+<!-- Labels -->
+<text class="label" x="7" y="45">WEST SERVICE YARD</text>
+<text class="small" x="7" y="75">ATTACKER START</text>
+<text class="label" x="112" y="7">A · TURBINE HALL</text>
+<text class="label" x="109" y="116">B · SPILLWAY CONTROL</text>
+<text class="label" x="67" y="46">SWITCH COURT</text>
+<text class="small" x="66" y="74">CONTESTED MID</text>
+<text class="label" x="17" y="23">RIDGE WALK</text>
+<text class="label" x="20" y="103">FLOOD DRAIN</text>
+<text class="label" x="136" y="43">NORTH DEFENCE</text>
+<text class="label" x="138" y="78">SOUTH CATWALK</text>
+<text class="small" x="139" y="75">DEFENDER START</text>
+<text class="small" x="63" y="10">+6 m</text>
+<text class="small" x="65" y="114">−3 m</text>
+<text class="north" x="151" y="13">N↑</text>
+<!-- scale -->
+<path d="M9 113H29M9 111.7V114.3M29 111.7V114.3" stroke="#e8eeee" stroke-width=".55"/>
+<text class="small" x="9" y="110">20 m</text>
+</svg>

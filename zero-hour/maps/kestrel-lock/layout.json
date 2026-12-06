@@ -1,0 +1,415 @@
+{
+  "id": "kestrel-lock",
+  "name": "KESTREL LOCK",
+  "revision": 1,
+  "status": "competitive layout proposal; not yet a playable greybox",
+  "formatAssumption": "Provisional 5v5 attack/defend layout with two relay sites; match rules are not locked.",
+  "dimensions": {
+    "width": 160,
+    "depth": 120,
+    "units": "metres",
+    "axis": "x east, z south"
+  },
+  "boundary": [
+    [
+      0,
+      42
+    ],
+    [
+      18,
+      14
+    ],
+    [
+      58,
+      4
+    ],
+    [
+      110,
+      7
+    ],
+    [
+      144,
+      28
+    ],
+    [
+      159,
+      50
+    ],
+    [
+      155,
+      86
+    ],
+    [
+      132,
+      112
+    ],
+    [
+      82,
+      119
+    ],
+    [
+      35,
+      111
+    ],
+    [
+      4,
+      87
+    ]
+  ],
+  "routes": [
+    {
+      "id": "ridge",
+      "name": "Ridge Walk",
+      "elevationM": 6,
+      "role": "long, exposed northern route with broken sightlines and a high service gantry"
+    },
+    {
+      "id": "central",
+      "name": "Transformer Court",
+      "elevationM": 0,
+      "role": "shortest contested route through angled machinery cover and a hard central turn"
+    },
+    {
+      "id": "drain",
+      "name": "Flood Drain",
+      "elevationM": -3,
+      "role": "tight southern route with a low ceiling, limited width and a controlled exit"
+    },
+    {
+      "id": "service",
+      "name": "Maintenance Links",
+      "elevationM": 0,
+      "role": "two narrow vertical connectors between the outer lanes and the central court"
+    },
+    {
+      "id": "defender",
+      "name": "East Service Perimeter",
+      "elevationM": 0,
+      "role": "defender-side rotation routes that enter the site approaches behind hard corners"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "attacker_spawn",
+      "label": "WEST SERVICE YARD",
+      "kind": "spawn",
+      "team": "attackers",
+      "x": 12,
+      "z": 60,
+      "elevationM": 0,
+      "protected": true
+    },
+    {
+      "id": "north_approach",
+      "label": "RIDGE APPROACH",
+      "kind": "junction",
+      "x": 33,
+      "z": 32,
+      "elevationM": 2
+    },
+    {
+      "id": "ridge_gantry",
+      "label": "HIGH GANTRY",
+      "kind": "junction",
+      "x": 61,
+      "z": 16,
+      "elevationM": 6
+    },
+    {
+      "id": "turbine_approach",
+      "label": "TURBINE APRON",
+      "kind": "junction",
+      "x": 94,
+      "z": 22,
+      "elevationM": 1
+    },
+    {
+      "id": "site_a",
+      "label": "SITE A · TURBINE HALL",
+      "kind": "objective",
+      "x": 119,
+      "z": 23,
+      "elevationM": 1
+    },
+    {
+      "id": "central_entry",
+      "label": "WEST TRANSFORMER ENTRY",
+      "kind": "junction",
+      "x": 37,
+      "z": 60,
+      "elevationM": 0
+    },
+    {
+      "id": "switch_court",
+      "label": "SWITCH COURT",
+      "kind": "control",
+      "x": 76,
+      "z": 60,
+      "elevationM": 0
+    },
+    {
+      "id": "east_switchyard",
+      "label": "EAST SWITCHYARD",
+      "kind": "junction",
+      "x": 103,
+      "z": 60,
+      "elevationM": 0
+    },
+    {
+      "id": "south_approach",
+      "label": "DRAIN APPROACH",
+      "kind": "junction",
+      "x": 34,
+      "z": 89,
+      "elevationM": -1
+    },
+    {
+      "id": "drain_trench",
+      "label": "FLOOD DRAIN",
+      "kind": "junction",
+      "x": 64,
+      "z": 104,
+      "elevationM": -3
+    },
+    {
+      "id": "sluice_approach",
+      "label": "SLUICE APRON",
+      "kind": "junction",
+      "x": 94,
+      "z": 98,
+      "elevationM": 2
+    },
+    {
+      "id": "site_b",
+      "label": "SITE B · SPILLWAY CONTROL",
+      "kind": "objective",
+      "x": 119,
+      "z": 98,
+      "elevationM": 2
+    },
+    {
+      "id": "defender_north",
+      "label": "NORTH PERIMETER",
+      "kind": "junction",
+      "x": 139,
+      "z": 35,
+      "elevationM": 1
+    },
+    {
+      "id": "defender_mid",
+      "label": "EAST ACCESS ROAD",
+      "kind": "junction",
+      "x": 148,
+      "z": 60,
+      "elevationM": 0
+    },
+    {
+      "id": "defender_south",
+      "label": "SOUTH CATWALK",
+      "kind": "junction",
+      "x": 139,
+      "z": 87,
+      "elevationM": 1
+    },
+    {
+      "id": "defender_spawn",
+      "label": "EAST CONTROL APRON",
+      "kind": "spawn",
+      "team": "defenders",
+      "x": 151,
+      "z": 60,
+      "elevationM": 0,
+      "protected": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "attacker_spawn",
+      "to": "north_approach",
+      "route": "ridge",
+      "seconds": 12
+    },
+    {
+      "from": "north_approach",
+      "to": "ridge_gantry",
+      "route": "ridge",
+      "seconds": 11
+    },
+    {
+      "from": "ridge_gantry",
+      "to": "turbine_approach",
+      "route": "ridge",
+      "seconds": 14
+    },
+    {
+      "from": "turbine_approach",
+      "to": "site_a",
+      "route": "ridge",
+      "seconds": 7
+    },
+    {
+      "from": "attacker_spawn",
+      "to": "central_entry",
+      "route": "central",
+      "seconds": 12
+    },
+    {
+      "from": "central_entry",
+      "to": "switch_court",
+      "route": "central",
+      "seconds": 11
+    },
+    {
+      "from": "switch_court",
+      "to": "turbine_approach",
+      "route": "central",
+      "seconds": 11
+    },
+    {
+      "from": "turbine_approach",
+      "to": "site_a",
+      "route": "central",
+      "seconds": 7
+    },
+    {
+      "from": "switch_court",
+      "to": "east_switchyard",
+      "route": "central",
+      "seconds": 9
+    },
+    {
+      "from": "east_switchyard",
+      "to": "sluice_approach",
+      "route": "central",
+      "seconds": 10
+    },
+    {
+      "from": "sluice_approach",
+      "to": "site_b",
+      "route": "central",
+      "seconds": 8
+    },
+    {
+      "from": "attacker_spawn",
+      "to": "south_approach",
+      "route": "drain",
+      "seconds": 13
+    },
+    {
+      "from": "south_approach",
+      "to": "drain_trench",
+      "route": "drain",
+      "seconds": 10
+    },
+    {
+      "from": "drain_trench",
+      "to": "sluice_approach",
+      "route": "drain",
+      "seconds": 12
+    },
+    {
+      "from": "sluice_approach",
+      "to": "site_b",
+      "route": "drain",
+      "seconds": 8
+    },
+    {
+      "from": "ridge_gantry",
+      "to": "switch_court",
+      "route": "service",
+      "seconds": 14
+    },
+    {
+      "from": "drain_trench",
+      "to": "switch_court",
+      "route": "service",
+      "seconds": 14
+    },
+    {
+      "from": "defender_spawn",
+      "to": "defender_north",
+      "route": "defender",
+      "seconds": 10
+    },
+    {
+      "from": "defender_north",
+      "to": "turbine_approach",
+      "route": "defender",
+      "seconds": 10
+    },
+    {
+      "from": "defender_spawn",
+      "to": "defender_mid",
+      "route": "defender",
+      "seconds": 8
+    },
+    {
+      "from": "defender_mid",
+      "to": "east_switchyard",
+      "route": "defender",
+      "seconds": 8
+    },
+    {
+      "from": "defender_spawn",
+      "to": "defender_south",
+      "route": "defender",
+      "seconds": 10
+    },
+    {
+      "from": "defender_south",
+      "to": "sluice_approach",
+      "route": "defender",
+      "seconds": 10
+    }
+  ],
+  "sites": [
+    {
+      "id": "site_a",
+      "name": "Turbine Hall",
+      "type": "indoor",
+      "footprint": {
+        "x": 101,
+        "z": 9,
+        "width": 31,
+        "depth": 29
+      },
+      "entries": [
+        "turbine_approach"
+      ],
+      "designNotes": [
+        "high roof, loud turbine machinery as a landmark",
+        "three separate playable entry corridors; no single door controls the entire site",
+        "large turbine plinth splits the objective space and breaks full-room sightlines",
+        "raised maintenance balcony is a short local position, not a map-wide sniper nest"
+      ]
+    },
+    {
+      "id": "site_b",
+      "name": "Spillway Control",
+      "type": "outdoor",
+      "footprint": {
+        "x": 101,
+        "z": 84,
+        "width": 33,
+        "depth": 29
+      },
+      "entries": [
+        "sluice_approach"
+      ],
+      "designNotes": [
+        "open spillway deck with strong vertical silhouette against the dam face",
+        "two hard cover islands and a low control kiosk; avoid a single central box",
+        "lower sluice lip offers a risky alternate retake angle",
+        "water channel is non-playable and clearly separated from walkable geometry"
+      ]
+    }
+  ],
+  "designConstraints": [
+    "No direct line of sight from either spawn to either objective.",
+    "Break long sightlines with architecture or a bend at intervals no greater than 35 m.",
+    "Keep the central court contested but never the only viable route to either site.",
+    "Provide at least two materially different attacker route families to each objective.",
+    "A and B must differ in elevation, enclosure, silhouette and cover rhythm.",
+    "All route-time figures are design estimates, not measured playtest timings."
+  ]
+}

@@ -97,6 +97,7 @@ jobs:
           google-chrome --version
           google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --disable-background-timer-throttling --disable-renderer-backgrounding --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --remote-debugging-port=9222 --remote-allow-origins='*' --user-data-dir="$RUNNER_TEMP/zero-hour-chrome" "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&scene=m09&scale=2&capture=1" > "$RUNNER_TEMP/zero-hour-chrome.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/zero-hour-chrome.pid"
+          cd zero-hour
           node scripts/browser-smoke.mjs || {
             cat "$RUNNER_TEMP/zero-hour-server.log"
             cat "$RUNNER_TEMP/zero-hour-chrome.log"

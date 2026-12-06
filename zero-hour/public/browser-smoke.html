@@ -56,12 +56,21 @@
           predictionReconciled: false,
           pendingInputsCleared: false,
           movementDistance: 0,
+          secondClientJoined: false,
+          secondClientInputAcknowledged: false,
+          secondClientMovementDistance: 0,
+          remotePlayerRendered: false,
+          remotePlayerCount: 0,
           error: null
         };
         let phase = 'waiting-for-initial-snapshot';
         let startPosition = null;
         let expectedAcknowledgement = -1;
         let pauseAcknowledgement = -1;
+        let peerSocket = null;
+        let peerPlayerId = null;
+        let peerSpawnPosition = null;
+        let peerInputSent = false;
 
         function sampleAfterFrames(attempt) {
           if (!runtime.ready && attempt < 40) {
@@ -137,6 +146,11 @@
             browserPredictionReconciled: networkSmoke.predictionReconciled,
             browserPendingInputsCleared: networkSmoke.pendingInputsCleared,
             browserMovementDistance: networkSmoke.movementDistance,
+            browserSecondClientJoined: networkSmoke.secondClientJoined,
+            browserSecondClientInputAcknowledged: networkSmoke.secondClientInputAcknowledged,
+            browserSecondClientMovementDistance: networkSmoke.secondClientMovementDistance,
+            browserRemotePlayerRendered: networkSmoke.remotePlayerRendered,
+            browserRemotePlayerCount: networkSmoke.remotePlayerCount,
             browserNetworkError: networkSmoke.error,
             networkStatusBeforeClose: networkSmoke.networkStatusBeforeClose || null,
             connectedBeforeClose: networkSmoke.connectedBeforeClose === true,
@@ -155,7 +169,7 @@
             bootError: window.__zeroHourBootError || null
           };
           const passed = Object.entries(details)
-            .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserNetworkError', 'networkStatusBeforeClose', 'connectingBeforeClose', 'socketReadyStateBeforeClose', 'receivedMessageCount', 'lastReceivedMessageType', 'lastSocketError', 'lastCloseCode', 'lastCloseReason'].includes(key))
+            .filter(([key]) => !['browserErrors', 'centerPixel', 'visibleGeometrySamples', 'runtimeProfile', 'bootError', 'browserMovementDistance', 'browserSecondClientMovementDistance', 'browserRemotePlayerCount', 'browserNetworkError', 'networkStatusBeforeClose', 'connectingBeforeClose', 'socketReadyStateBeforeClose', 'receivedMessageCount', 'lastReceivedMessageType', 'lastSocketError', 'lastCloseCode', 'lastCloseReason'].includes(key))
             .every(([, value]) => value === true);
           document.getElementById('browser-smoke-result').textContent = JSON.stringify(details);
           document.documentElement.setAttribute('data-browser-smoke', passed ? 'passed' : 'failed');
@@ -175,8 +189,82 @@
           networkSmoke.lastCloseCode = network ? network.lastCloseCode : null;
           networkSmoke.lastCloseReason = network ? network.lastCloseReason : null;
           window.removeEventListener('zero-hour-network-reconciled', onNetworkReconciled);
+          if (peerSocket && peerSocket.readyState < WebSocket.CLOSING) {
+            peerSocket.close(1000, 'Browser smoke complete');
+          }
           if (leaveSessionButton) leaveSessionButton.click();
           sampleAfterFrames(0);
+        }
+
+        function connectSecondBrowserClient() {
+          const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+          peerSocket = new WebSocket(scheme + location.host + '/ws');
+          peerSocket.addEventListener('open', () => {
+            peerSocket.send(JSON.stringify({
+              type: 'join',
+              sessionId: runtime.network.sessionId
+            }));
+          });
+          peerSocket.addEventListener('message', event => {
+            if (phase !== 'waiting-for-peer-replication') return;
+            let message;
+            try { message = JSON.parse(event.data); }
+            catch {
+              networkSmoke.error = 'second browser received malformed server JSON';
+              return;
+            }
+            if (message.type === 'joined') {
+              if (
+                message.sessionId !== runtime.network.sessionId ||
+                !/^[a-f0-9]{16}$/.test(message.playerId || '')
+              ) {
+                networkSmoke.error = 'second browser joined an unexpected session';
+                return;
+              }
+              peerPlayerId = message.playerId;
+              networkSmoke.secondClientJoined = true;
+              return;
+            }
+            if (message.type === 'error') {
+              networkSmoke.error = 'second browser join/input rejected: ' + message.code;
+              return;
+            }
+            if (message.type !== 'snapshot' || !peerPlayerId) return;
+            const player = Array.isArray(message.players)
+              ? message.players.find(item => item.id === peerPlayerId)
+              : null;
+            if (!player || !Number.isSafeInteger(player.lastProcessedInputSequence)) {
+              networkSmoke.error = 'second browser missing from authoritative snapshot';
+              return;
+            }
+            if (!peerSpawnPosition && player.lastProcessedInputSequence === 0) {
+              peerSpawnPosition = { x: player.x, z: player.z };
+              peerInputSent = true;
+              peerSocket.send(JSON.stringify({
+                type: 'input',
+                sequence: 1,
+                forward: 1,
+                strafe: 0,
+                yaw: 0
+              }));
+              return;
+            }
+            if (peerInputSent && player.lastProcessedInputSequence >= 1) {
+              networkSmoke.secondClientInputAcknowledged = true;
+              networkSmoke.secondClientMovementDistance = Math.hypot(
+                player.x - peerSpawnPosition.x,
+                player.z - peerSpawnPosition.z
+              );
+              if (player.z >= peerSpawnPosition.z || networkSmoke.secondClientMovementDistance < 0.1) {
+                networkSmoke.error = 'second browser input was acknowledged without authoritative forward movement';
+              }
+            }
+          });
+          peerSocket.addEventListener('error', () => {
+            if (phase === 'waiting-for-peer-replication') {
+              networkSmoke.error = 'second browser WebSocket connection failed';
+            }
+          });
         }
 
         function onNetworkReconciled(event) {
@@ -215,6 +303,18 @@
             if (networkSmoke.movementDistance < 0.1) {
               networkSmoke.error = 'authoritative server position did not reflect the browser W input';
             }
+            phase = 'waiting-for-peer-replication';
+            connectSecondBrowserClient();
+            return;
+          }
+
+          if (
+            phase === 'waiting-for-peer-replication' &&
+            networkSmoke.secondClientInputAcknowledged &&
+            network.remotePlayerCount >= 1
+          ) {
+            networkSmoke.remotePlayerRendered = true;
+            networkSmoke.remotePlayerCount = network.remotePlayerCount;
             window.dispatchEvent(new KeyboardEvent('keydown', {
               code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
             }));

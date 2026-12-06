@@ -111,10 +111,10 @@ try {
   }
 
   if (!latest || latest.state !== 'passed') {
-    process.stderr.write('ZERO HOUR browser smoke failed or timed out: ' + JSON.stringify(latest) + '\\n');
+    process.stderr.write('ZERO HOUR browser smoke failed or timed out: ' + JSON.stringify(latest) + '\n');
     process.exitCode = 1;
   } else {
-    process.stdout.write('ZERO HOUR browser smoke passed: ' + latest.output + '\\n');
+    process.stdout.write('ZERO HOUR browser smoke passed: ' + latest.output + '\n');
   }
 } finally {
   cdp.close();

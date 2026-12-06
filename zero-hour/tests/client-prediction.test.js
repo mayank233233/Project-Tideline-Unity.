@@ -157,7 +157,7 @@ test('server authority and client prediction match on generated Kestrel spawn ge
   const profile = createKestrelMovementProfile(surfaceData, blockerData);
 
   for (const spawn of layout.nodes.filter(node => node.kind === 'spawn')) {
-    const yaw = spawn.team === 'attackers' ? Math.PI / 2 : -Math.PI / 2;
+    const yaw = Math.PI; // Exercise the authored south-facing spawn exits on both sides.
     const initial = { x: spawn.x, y: spawn.elevationM, z: spawn.z };
     const client = new ClientPrediction({
       position: initial,

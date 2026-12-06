@@ -108,6 +108,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const createdPromise = waitMessage(a, m => m.type === 'created');
   a.send(JSON.stringify({ type: 'create' }));
   const created = await createdPromise;
+  assert.match(created.sessionId, /^[A-F0-9]{6}$/, 'session codes are six uppercase hexadecimal characters');
 
   const joinedPromise = waitMessage(b, m => m.type === 'joined');
   b.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
@@ -196,6 +197,36 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const resumedPlayer = resumedSnapshot.players.find(p => p.id === created.playerId);
   prediction.reconcile({ x: resumedPlayer.x, z: resumedPlayer.z }, resumedPlayer.lastProcessedInputSequence);
   assert.equal(prediction.pendingCount, 0);
+
+  // Session capacity is four. Invalid join codes must not consume a player slot.
+  const c = await openSocket();
+  const d = await openSocket();
+  const e = await openSocket();
+  t.after(() => { c.close(); d.close(); e.close(); });
+
+  const invalidJoinPromise = waitMessage(e, m => m.type === 'error' && m.code === 'INVALID_JOIN');
+  e.send(JSON.stringify({ type: 'join', sessionId: 'bad-code' }));
+  await invalidJoinPromise;
+
+  const fullSessionPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.length === 4);
+  const cJoinedPromise = waitMessage(c, m => m.type === 'joined');
+  c.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  await cJoinedPromise;
+  const dJoinedPromise = waitMessage(d, m => m.type === 'joined');
+  d.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  await dJoinedPromise;
+  const fullSession = await fullSessionPromise;
+  assert.equal(fullSession.players.length, 4, 'a session accepts exactly four players');
+
+  const fullErrorPromise = waitMessage(e, m => m.type === 'error' && m.code === 'SESSION_FULL');
+  e.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  await fullErrorPromise;
+
+  const restoredSessionPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.length === 2);
+  c.close();
+  d.close();
+  await restoredSessionPromise;
+  e.close();
 
   const invalidPromise = waitMessage(a, m => m.type === 'error' && m.code === 'UNKNOWN_MESSAGE');
   a.send(JSON.stringify({ type: 'set-position', x: 999, z: 999 }));

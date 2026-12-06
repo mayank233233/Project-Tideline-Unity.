@@ -1,0 +1,109 @@
+/**
+ * Kestrel-only deterministic movement profile.
+ *
+ * Uses the same authored surface and blocker indexes on server and client.
+ * The legacy 2D training-range movement module is intentionally untouched.
+ *
+ * Collision is resolved in bounded horizontal substeps, X then Z, allowing
+ * wall sliding and preventing ordinary-speed tunnelling. This is not a
+ * mathematically continuous capsule sweep; callers must use the fixed 20 Hz
+ * simulation step and the configured displacement bound.
+ */
+import {
+  sampleKestrelWalkableHeight,
+  isKestrelPlayerOverlappingBlocker
+} from './kestrel-collision.js';
+
+export const KESTREL_MOVE_SPEED = 4;
+export const KESTREL_PLAYER_RADIUS = 0.3;
+export const KESTREL_PLAYER_HEIGHT = 1.8;
+export const KESTREL_MAX_STEP_SECONDS = 0.05;
+export const KESTREL_MAX_FLOOR_DELTA = 0.65;
+const MAX_SUBSTEP_DISTANCE = 0.1;
+
+function validPosition(position) {
+  return position && typeof position === 'object' &&
+    [position.x, position.y, position.z].every(Number.isFinite);
+}
+
+function canOccupy(surfaceIndex, blockerIndex, x, referenceY, z, options) {
+  const floorY = sampleKestrelWalkableHeight(
+    surfaceIndex, x, z, referenceY, options.maxFloorDelta
+  );
+  if (floorY === null) return null;
+  if (isKestrelPlayerOverlappingBlocker(
+    blockerIndex, x, floorY, z, options.radius, options.height
+  )) return null;
+  return floorY;
+}
+
+/**
+ * Advance one fixed simulation tick. Returns null if the supplied start state
+ * is not grounded/free or if the requested step violates the fixed-step bound.
+ */
+export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
+  surfaceIndex, blockerIndex, config = {}) {
+  if (!validPosition(position)) throw new TypeError('position must contain finite x, y and z');
+  if (!movement || typeof movement !== 'object' ||
+      !Number.isFinite(movement.forward) || Math.abs(movement.forward) > 1 ||
+      !Number.isFinite(movement.strafe) || Math.abs(movement.strafe) > 1) {
+    throw new RangeError('movement axes must be finite values in [-1, 1]');
+  }
+  if (!Number.isFinite(yaw)) throw new RangeError('yaw must be finite');
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0 ||
+      deltaSeconds > KESTREL_MAX_STEP_SECONDS + 1e-9) {
+    throw new RangeError('Kestrel movement requires a fixed step from 0 to 0.05 seconds');
+  }
+  const options = {
+    radius: config.radius ?? KESTREL_PLAYER_RADIUS,
+    height: config.height ?? KESTREL_PLAYER_HEIGHT,
+    maxFloorDelta: config.maxFloorDelta ?? KESTREL_MAX_FLOOR_DELTA,
+    speed: config.speed ?? KESTREL_MOVE_SPEED
+  };
+  if (![options.radius, options.height, options.maxFloorDelta, options.speed]
+    .every(Number.isFinite) || options.radius < 0 || options.height <= 0 ||
+      options.maxFloorDelta < 0 || options.speed < 0) {
+    throw new RangeError('invalid Kestrel movement configuration');
+  }
+
+  const startY = sampleKestrelWalkableHeight(
+    surfaceIndex, position.x, position.z, position.y, options.maxFloorDelta
+  );
+  if (startY === null || isKestrelPlayerOverlappingBlocker(
+    blockerIndex, position.x, startY, position.z, options.radius, options.height
+  )) return null;
+
+  let forward = movement.forward;
+  let strafe = movement.strafe;
+  const magnitude = Math.hypot(forward, strafe);
+  if (magnitude > 1) {
+    forward /= magnitude;
+    strafe /= magnitude;
+  }
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  const dx = (forward * sin + strafe * cos) * options.speed * deltaSeconds;
+  const dz = (-forward * cos + strafe * sin) * options.speed * deltaSeconds;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / MAX_SUBSTEP_DISTANCE));
+  const stepX = dx / steps;
+  const stepZ = dz / steps;
+  let x = position.x;
+  let z = position.z;
+  let y = startY;
+
+  for (let i = 0; i < steps; i++) {
+    const nextX = x + stepX;
+    const floorX = canOccupy(surfaceIndex, blockerIndex, nextX, y, z, options);
+    if (floorX !== null) {
+      x = nextX;
+      y = floorX;
+    }
+    const nextZ = z + stepZ;
+    const floorZ = canOccupy(surfaceIndex, blockerIndex, x, y, nextZ, options);
+    if (floorZ !== null) {
+      z = nextZ;
+      y = floorZ;
+    }
+  }
+  return { x, y, z };
+}

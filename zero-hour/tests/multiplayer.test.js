@@ -5,9 +5,10 @@ import { connect } from 'node:net';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
 import { ClientPrediction } from '../public/js/client-prediction.js';
+import { consumeRateLimit } from '../public/shared/rate-limit.js';
 import {
   heartbeatAction, isAllowedWebSocketOrigin, isBackpressured,
-  isUnjoinedConnectionExpired, consumeRateLimit,
+  isUnjoinedConnectionExpired,
   MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_SESSIONS,
   UNJOINED_CONNECTION_TIMEOUT_MS
 } from '../multiplayer.js';

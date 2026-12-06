@@ -164,6 +164,19 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
       scene: runtime.environmentVersion,
       canvas: [canvas.width, canvas.height],
       renderScale: runtime.renderScale,
+      cameraPosition: [runtime.camera.position.x, runtime.camera.position.y, runtime.camera.position.z],
+      cameraRotation: [runtime.camera.rotation.x, runtime.camera.rotation.y, runtime.camera.rotation.z],
+      meshBounds: runtime.scene.meshes
+        .filter(mesh => mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0)
+        .map(mesh => {
+          mesh.computeWorldMatrix(true);
+          const bounds = mesh.getBoundingInfo().boundingBox;
+          return {
+            name: mesh.name,
+            min: bounds.minimumWorld.asArray(),
+            max: bounds.maximumWorld.asArray()
+          };
+        }),
       drawCalls,
       activeMeshes,
       visibleGeometrySamples

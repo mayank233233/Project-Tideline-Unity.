@@ -268,7 +268,7 @@ async function startGameClient() {
   };
   const network = {
     socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
-    sequence: 0, lastSend: 0, lastServerSnapshotSequence: -1,
+    sequence: 0, lastSend: 0, lastServerSnapshotSequence: -1, lastServerTime: 0,
     receivedMessageCount: 0, lastReceivedMessageType: null,
     socketOpened: false, initialMessageSent: false,
     lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
@@ -317,7 +317,7 @@ async function startGameClient() {
       !message || message.type !== 'snapshot' ||
       message.sessionId !== network.sessionId ||
       !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
-      !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 ||
+      !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 || message.serverTime <= network.lastServerTime ||
       !Array.isArray(message.players) || message.players.length < 1 || message.players.length > 4
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
@@ -384,6 +384,7 @@ async function startGameClient() {
     }
 
     network.lastServerSnapshotSequence = message.sequence;
+    network.lastServerTime = message.serverTime;
     const present = new Set();
     for (const player of message.players) {
       if (player.id === network.playerId) continue;
@@ -396,7 +397,7 @@ async function startGameClient() {
         network.remotePlayers.set(player.id, entry);
       }
       entry.snapshots.push(
-        { sequence: message.sequence, x: player.x, z: player.z, yaw: player.yaw },
+        { sequence: message.sequence, serverTime: message.serverTime, x: player.x, z: player.z, yaw: player.yaw },
         performance.now()
       );
     }
@@ -416,6 +417,7 @@ async function startGameClient() {
     network.sequence = 0;
     network.lastSend = 0;
     network.lastServerSnapshotSequence = -1;
+    network.lastServerTime = 0;
     network.receivedMessageCount = 0;
     network.lastReceivedMessageType = null;
     network.socketOpened = false;
@@ -516,6 +518,7 @@ async function startGameClient() {
       network.prediction = null;
       network.tickClock.reset();
       network.lastServerSnapshotSequence = -1;
+    network.lastServerTime = 0;
       removeRemotePlayers();
       setNetworkStatus(network.lastSessionError ? 'SESSION FAILED · ' + network.lastSessionError : 'DISCONNECTED · LOCAL PRACTICE AVAILABLE');
     });

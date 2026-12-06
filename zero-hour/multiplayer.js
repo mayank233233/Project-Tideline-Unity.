@@ -153,7 +153,7 @@ function snapshot(session) {
     type: 'snapshot',
     sessionId: session.code,
     sequence: session.sequence,
-    serverTime: Date.now(),
+    serverTime: Math.floor(performance.now()),
     players: Array.from(session.players.values(), player => ({
       id: player.id,
       x: player.x,

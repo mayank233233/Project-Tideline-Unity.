@@ -1,9 +1,9 @@
 const TAU = Math.PI * 2;
-
 function shortestAngleDelta(from, to) {
   return ((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI;
 }
 
+/** Server-time interpolation with a bounded history and no cross-machine epoch comparison. */
 export class SnapshotBuffer {
   constructor({ delayMs = 100, maxSamples = 8 } = {}) {
     if (!Number.isFinite(delayMs) || delayMs < 0) throw new TypeError('delayMs must be non-negative');
@@ -16,8 +16,14 @@ export class SnapshotBuffer {
 
   push(snapshot, receivedAt) {
     if (!snapshot || !Number.isSafeInteger(snapshot.sequence) || snapshot.sequence <= this.lastSequence) return false;
+    if (!Number.isSafeInteger(snapshot.serverTime) || snapshot.serverTime <= 0) return false;
     if (![snapshot.x, snapshot.z, snapshot.yaw, receivedAt].every(Number.isFinite)) return false;
-    this.samples.push({ sequence: snapshot.sequence, x: snapshot.x, z: snapshot.z, yaw: snapshot.yaw, receivedAt });
+    const previous = this.samples[this.samples.length - 1];
+    if (previous && snapshot.serverTime <= previous.serverTime) return false;
+    this.samples.push({
+      sequence: snapshot.sequence, serverTime: snapshot.serverTime,
+      x: snapshot.x, z: snapshot.z, yaw: snapshot.yaw, receivedAt
+    });
     this.lastSequence = snapshot.sequence;
     if (this.samples.length > this.maxSamples) this.samples.splice(0, this.samples.length - this.maxSamples);
     return true;
@@ -25,30 +31,38 @@ export class SnapshotBuffer {
 
   sample(now, out = {}) {
     if (!Number.isFinite(now) || this.samples.length === 0) return null;
-    const renderAt = now - this.delayMs;
+    const latest = this.samples[this.samples.length - 1];
+    const estimatedServerNow = latest.serverTime + Math.max(0, now - latest.receivedAt);
+    const renderAtServerTime = estimatedServerNow - this.delayMs;
     const first = this.samples[0];
-    if (renderAt <= first.receivedAt) return this.copy(first, out);
+    if (renderAtServerTime <= first.serverTime) return this.copy(first, out, renderAtServerTime, 'oldest');
 
     for (let i = 1; i < this.samples.length; i++) {
       const next = this.samples[i];
-      if (renderAt > next.receivedAt) continue;
+      if (renderAtServerTime > next.serverTime) continue;
       const previous = this.samples[i - 1];
-      const span = next.receivedAt - previous.receivedAt;
-      const alpha = span > 0 ? Math.max(0, Math.min(1, (renderAt - previous.receivedAt) / span)) : 1;
+      const span = next.serverTime - previous.serverTime;
+      const alpha = Math.max(0, Math.min(1, (renderAtServerTime - previous.serverTime) / span));
       out.sequence = next.sequence;
+      out.serverTime = renderAtServerTime;
       out.x = previous.x + (next.x - previous.x) * alpha;
       out.z = previous.z + (next.z - previous.z) * alpha;
       out.yaw = previous.yaw + shortestAngleDelta(previous.yaw, next.yaw) * alpha;
+      out.interpolationAlpha = alpha;
+      out.interpolationMode = 'interpolated';
       return out;
     }
-    return this.copy(this.samples[this.samples.length - 1], out);
+    return this.copy(latest, out, renderAtServerTime, 'latest');
   }
 
-  copy(sample, out) {
+  copy(sample, out, renderAtServerTime = sample.serverTime, mode = 'held') {
     out.sequence = sample.sequence;
+    out.serverTime = renderAtServerTime;
     out.x = sample.x;
     out.z = sample.z;
     out.yaw = sample.yaw;
+    out.interpolationAlpha = 0;
+    out.interpolationMode = mode;
     return out;
   }
 

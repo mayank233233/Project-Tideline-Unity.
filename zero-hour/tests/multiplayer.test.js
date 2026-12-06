@@ -272,6 +272,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   await joinedPromise;
 
   const first = await waitMessage(a, m => m.type === 'snapshot' && m.players.length === 2);
+  assert.ok(Number.isSafeInteger(first.serverTime) && first.serverTime > 0, 'snapshot has a positive monotonic server timestamp');
   const initialPlayer = first.players.find(p => p.id === created.playerId);
   assert.equal(initialPlayer.lastProcessedInputSequence, 0, 'new players start with an empty input acknowledgement');
   const before = first.players.find(p => p.id === created.playerId);
@@ -282,6 +283,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const diagonalPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 1));
   a.send(JSON.stringify({ type: 'input', ...diagonalCommand }));
   const diagonal = await diagonalPromise;
+  assert.ok(diagonal.serverTime > first.serverTime, 'server timestamps advance between snapshots');
   const diagonalPlayer = diagonal.players.find(p => p.id === created.playerId);
   prediction.reconcile({ x: diagonalPlayer.x, z: diagonalPlayer.z }, diagonalPlayer.lastProcessedInputSequence);
   closeTo(prediction.predictedPosition.x, diagonalPlayer.x);

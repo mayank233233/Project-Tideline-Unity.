@@ -119,7 +119,7 @@ jobs:
           test -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png"
       - name: Check matched-condition visual captures
         id: visual-captures
-        if: always()
+        if: success()
         run: |
           python - <<'PY'
           import os

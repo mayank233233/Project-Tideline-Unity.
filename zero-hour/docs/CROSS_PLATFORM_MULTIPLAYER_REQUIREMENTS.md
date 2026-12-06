@@ -10,14 +10,17 @@ ZERO HOUR must support one shared live match with a Windows desktop player using
 - The client derives the WebSocket endpoint from the page origin (`ws://` on HTTP, `wss://` on HTTPS), so a correctly deployed HTTPS origin naturally selects secure WebSockets.
 - The server owns player movement and broadcasts snapshots; client prediction/reconciliation is already present.
 - Kestrel sessions currently cap at two players.
-- InputController currently supports keyboard movement and mouse look. The game fires on mouse click.
-- There are no on-screen movement/look/fire controls, no mobile-specific input implementation, and no verified phone-browser gameplay test.
+- M1.7 initial touch-control implementation is now present on the development branch: analog movement pad, drag-look surface, and dedicated fire button. Input state is cleared on pause, pointer cancellation, and disconnect.
+- Mobile controls are enabled for coarse-pointer devices while playing; desktop retains keyboard/mouse.
+- Mobile layout has safe-area-aware controls and dynamic viewport sizing, but device-specific usability and browser compatibility remain unverified.
 - The local server defaults to `127.0.0.1`; that is suitable for same-machine development, not a remote player's connection.
 - The 12-character session code is an invite token, not account authentication.
 
 ## Required implementation
 
 ### M1.7 — Mobile input and responsive play
+
+**Implementation status:** initial controls and automated input-unit coverage are committed; real-device validation and full responsive QA remain open.
 
 1. Add a touch movement pad with normalized analog/digital forward and strafe axes.
 2. Add a right-side drag-look surface with pointer capture and stable sensitivity; prevent page scrolling/zoom gestures while actively playing.

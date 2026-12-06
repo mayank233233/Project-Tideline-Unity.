@@ -521,3 +521,96 @@ test('Kestrel sessions enforce map identity, two-player capacity and 3D authorit
   c.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock' }));
   await fullPromise;
 });
+
+
+test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
+  const contactPort = port + 2000;
+  const contactBase = 'http://127.0.0.1:' + contactPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(contactPort) },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+
+  let ready = false;
+  for (let i = 0; i < 80; i++) {
+    try {
+      const response = await fetch(contactBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel contact authority server did not start');
+
+  const connectPeer = () => new Promise((resolve, reject) => {
+    const socket = new WebSocket('ws://127.0.0.1:' + contactPort + '/ws');
+    socket.once('open', () => resolve(socket));
+    socket.once('error', reject);
+  });
+  const a = await connectPeer();
+  const b = await connectPeer();
+  t.after(() => { a.close(); b.close(); });
+
+  const createdPromise = waitMessage(a, message => message.type === 'created');
+  a.send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  const joinedPromise = waitMessage(b, message => message.type === 'joined');
+  b.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock' }));
+  await joinedPromise;
+
+  let state = await waitMessage(a, message =>
+    message.type === 'snapshot' && message.mapId === 'kestrel-lock' &&
+    message.players.length === 2
+  );
+  const idA = created.playerId;
+  const idB = state.players.find(player => player.id !== idA).id;
+  const initialA = state.players.find(player => player.id === idA);
+  const initialB = state.players.find(player => player.id === idB);
+  assert.deepEqual([initialA.x, initialA.z], [12, 60]);
+  assert.deepEqual([initialB.x, initialB.z], [151, 60]);
+
+  let sequenceA = 0;
+  let sequenceB = 0;
+  let previousDistance = Math.hypot(initialA.x - initialB.x, initialA.z - initialB.z);
+  let stableContactTicks = 0;
+  let contactReached = false;
+
+  // Both real clients send one command per authoritative tick. No state injection.
+  for (let tick = 0; tick < 390; tick++) {
+    sequenceA++;
+    sequenceB++;
+    const ackPromise = waitMessage(a, message =>
+      message.type === 'snapshot' &&
+      message.players.some(player => player.id === idA &&
+        player.lastProcessedInputSequence === sequenceA) &&
+      message.players.some(player => player.id === idB &&
+        player.lastProcessedInputSequence === sequenceB)
+    );
+    a.send(JSON.stringify({
+      type: 'input', sequence: sequenceA, forward: 1, strafe: 0, yaw: Math.PI / 2
+    }));
+    b.send(JSON.stringify({
+      type: 'input', sequence: sequenceB, forward: 1, strafe: 0, yaw: -Math.PI / 2
+    }));
+    state = await ackPromise;
+
+    const playerA = state.players.find(player => player.id === idA);
+    const playerB = state.players.find(player => player.id === idB);
+    const distance = Math.hypot(playerA.x - playerB.x, playerA.z - playerB.z);
+    assert.ok(distance >= 0.6 - 0.002,
+      'authoritative snapshots must never contain overlapping player footprints');
+
+    if (previousDistance - distance < 0.001) stableContactTicks++;
+    else stableContactTicks = 0;
+    if (stableContactTicks >= 4) {
+      contactReached = true;
+      assert.ok(distance < 0.9,
+        'players should stall near body contact, not at a distant map obstruction');
+      break;
+    }
+    previousDistance = distance;
+  }
+  assert.equal(contactReached, true,
+    'both WebSocket-controlled players should reach and sustain head-on contact through Kestrel movement');
+});

@@ -120,19 +120,22 @@ test('diagnostic: audit every authored Kestrel route polyline with the shared mo
     'every edge must receive a recognized audit status');
 });
 
-test('central route waypoints bypass the two switch-court gantry supports', t => {
+test('authored waypoints clear switch-court supports and provide an open attacker spawn exit', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
-  for (const edgeId of [
-    'central_entry -> switch_court',
-    'switch_court -> east_switchyard'
-  ]) {
+  const expectedWaypointCounts = new Map([
+    ['attacker_spawn -> central_entry', 2],
+    ['central_entry -> switch_court', 1],
+    ['switch_court -> east_switchyard', 1]
+  ]);
+  for (const [edgeId, waypointCount] of expectedWaypointCounts) {
     const edge = layout.edges.find(item => item.from + ' -> ' + item.to === edgeId);
     assert.ok(edge, edgeId + ' must exist');
-    assert.equal(edge.waypoints?.length, 1, edgeId + ' must define its bypass waypoint');
+    assert.equal(edge.waypoints?.length, waypointCount,
+      edgeId + ' must define its authored route waypoints');
     const result = auditEdge(profile, nodes, edge);
     assert.equal(result.status, 'reached',
-      edgeId + ' must be traversable through its authored waypoint; got ' +
+      edgeId + ' must be traversable through its authored waypoint path; got ' +
       JSON.stringify(result));
   }
 });

@@ -204,7 +204,8 @@
           peerSocket.addEventListener('open', () => {
             peerSocket.send(JSON.stringify({
               type: 'join',
-              sessionId: runtime.network.sessionId
+              sessionId: runtime.network.sessionId,
+              mapId: 'training-range'
             }));
           });
           peerSocket.addEventListener('message', event => {

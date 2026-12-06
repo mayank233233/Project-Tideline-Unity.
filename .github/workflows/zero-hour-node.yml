@@ -137,16 +137,20 @@ jobs:
                       if image.format != "PNG" or image.size != (1440, 900):
                           raise ValueError(f"unexpected format or dimensions: {image.format}, {image.size}")
                       rgb = image.convert("RGB")
-                      visible = 0
-                      for row in range(1, 10):
-                          for column in range(1, 12):
-                              pixel = rgb.getpixel((column * image.width // 12, row * image.height // 10))
-                              difference = sum(abs(pixel[channel] - background[channel]) for channel in range(3))
-                              if difference > 24:
-                                  visible += 1
-                      if visible < 8:
-                          raise ValueError(f"only {visible} visible samples; expected at least 8")
-                  print(f"{label} PNG verified: 1440x900; {visible} visible sample points")
+                      pixels = rgb.getdata()
+                      non_background = sum(
+                          1 for pixel in pixels
+                          if sum(abs(pixel[channel] - background[channel]) for channel in range(3)) > 24
+                      )
+                      coverage = non_background / (image.width * image.height)
+                      if coverage < 0.10:
+                          raise ValueError(
+                              f"only {coverage:.1%} non-background pixels; expected at least 10.0%"
+                          )
+                  print(
+                      f"{label} PNG verified: 1440x900; "
+                      f"{non_background} non-background pixels ({coverage:.1%})"
+                  )
               except Exception as error:
                   valid = False
                   print(f"::error::{label} screenshot failed visual validation: {error}")

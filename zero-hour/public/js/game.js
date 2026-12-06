@@ -196,7 +196,11 @@ async function startGameClient() {
   sceneInstrumentation.captureFrameTime = true;
   sceneInstrumentation.captureRenderTime = true;
   sceneInstrumentation.captureActiveMeshesEvaluationTime = true;
-  scene.clearColor = new BABYLON.Color4(0.035, 0.052, 0.054, 1);
+  // Kestrel is an exposed spillway: blend the upper scene into the same
+  // muted overcast haze used at distance instead of the indoor near-black clear.
+  scene.clearColor = isKestrel
+    ? new BABYLON.Color4(0.12, 0.16, 0.15, 1)
+    : new BABYLON.Color4(0.035, 0.052, 0.054, 1);
   scene.skipPointerMovePicking = true;
   scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
   scene.fogColor = new BABYLON.Color3(0.12, 0.16, 0.15);

@@ -127,13 +127,12 @@ jobs:
           from PIL import Image
 
           paths = [
-              ("M0.8", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.8-baseline.png")),
-              ("M0.9", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.9-preview.png")),
-              ("Kestrel Lock", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-kestrel-preview.png")),
+              ("M0.8", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.8-baseline.png"), (9, 13, 14)),
+              ("M0.9", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.9-preview.png"), (9, 13, 14)),
+              ("Kestrel Lock", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-kestrel-preview.png"), (31, 41, 38)),
           ]
           valid = True
-          background = (9, 13, 14)
-          for label, path in paths:
+          for label, path, background in paths:
               try:
                   with Image.open(path) as image:
                       if image.format != "PNG" or image.size != (1440, 900):

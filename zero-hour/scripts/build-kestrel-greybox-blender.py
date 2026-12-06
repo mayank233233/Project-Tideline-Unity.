@@ -52,18 +52,20 @@ def create_materials():
         MATERIALS[name] = material
 
 
-def add_mesh(name, vertices, faces, material):
+def add_mesh(name, vertices, faces, material, walkable=False):
     mesh = bpy.data.meshes.new(name + "_mesh")
     mesh.from_pydata([game_to_blender(v) for v in vertices], [], faces)
     mesh.materials.append(MATERIALS[material])
     mesh.update()
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
+    if walkable:
+        obj["zero_hour_walkable"] = True
     OBJECTS.append(obj)
     return obj
 
 
-def add_box(name, center, dimensions, material="Concrete", yaw=0.0):
+def add_box(name, center, dimensions, material="Concrete", yaw=0.0, walkable=False):
     cx, cy, cz = center
     dx, dy, dz = dimensions
     hx, hy, hz = dx / 2, dy / 2, dz / 2
@@ -80,7 +82,7 @@ def add_box(name, center, dimensions, material="Concrete", yaw=0.0):
         (0, 4, 5, 1), (1, 5, 7, 3),
         (3, 7, 6, 2), (2, 6, 4, 0),
     ]
-    return add_mesh(name, vertices, faces, material)
+    return add_mesh(name, vertices, faces, material, walkable=walkable)
 
 
 def add_cylinder(name, center, radius, height, material="Metal", segments=12):
@@ -124,7 +126,7 @@ def add_ramp(name, start, end, width, material, thickness=0.9):
         (0, 4, 5, 1), (1, 5, 6, 2),
         (2, 6, 7, 3), (3, 7, 4, 0),
     ]
-    return add_mesh(name, vertices, faces, material)
+    return add_mesh(name, vertices, faces, material, walkable=True)
 
 
 def add_polygon_floor(name, boundary, y, material):
@@ -243,7 +245,7 @@ def build_node_plazas(layout):
         else:
             width, depth, material = 13, 12, "Concrete"
         add_box("Node plaza " + node["id"],
-                (x, elevation - 0.55, z), (width, 1.1, depth), material)
+                (x, elevation - 0.55, z), (width, 1.1, depth), material, walkable=True)
         add_box("Node marker " + node["id"],
                 (x, elevation + 0.05, z), (3.0, 0.12, 3.0), "Signal")
 
@@ -351,6 +353,52 @@ def build_landmarks():
         add_cylinder("Machinery isolator", (x, 0.55, z), 0.42, 0.7, "Rubber", 10)
 
 
+def export_walkable_surfaces():
+    """Export collision walkable tops before render meshes are joined by material.
+
+    Coordinates in the JSON use the runtime's Y-up (x, y, z) convention.
+    Only explicitly tagged route decks and node plazas are exported. Decorative
+    geometry is never inferred to be walkable from its material or appearance.
+    """
+    triangles = []
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or not obj.get("zero_hour_walkable"):
+            continue
+        mesh = obj.data
+        mesh.update()
+        for polygon in mesh.polygons:
+            # The authored walkable tops face upward in Blender's Z-up space.
+            if polygon.normal.z < 0.70:
+                continue
+            indices = list(polygon.vertices)
+            if len(indices) < 3:
+                continue
+            # Authored top surfaces are convex quads; a fan is deterministic.
+            for index in range(1, len(indices) - 1):
+                points = [mesh.vertices[indices[k]].co for k in (0, index, index + 1)]
+                triangles.append([
+                    [round(float(point.x), 5), round(float(point.z), 5), round(float(-point.y), 5)]
+                    for point in points
+                ])
+    if not triangles:
+        raise RuntimeError("Kestrel collision export found no explicitly tagged walkable surfaces.")
+    output = {
+        "schemaVersion": 1,
+        "mapId": "kestrel-lock",
+        "coordinateSystem": "Y-up; metres; x east, z south",
+        "source": "Explicit walkable tags on original Blender route decks and node plazas",
+        "triangleCount": len(triangles),
+        "triangles": triangles,
+    }
+    path = RUNTIME_DIR / "kestrel_lock_collision.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(output, separators=(",", ":")) + "\\n", encoding="utf-8")
+    print("ZERO_HOUR_KESTREL_COLLISION " + json.dumps({
+        "file": str(path), "triangleCount": len(triangles),
+        "walkableObjects": sum(1 for obj in bpy.data.objects if obj.type == "MESH" and obj.get("zero_hour_walkable")),
+    }, sort_keys=True))
+
+
 def join_material_batches():
     batches = []
     for name in MATERIAL_SPECS:
@@ -433,7 +481,10 @@ def export_scene(layout, batches):
         "assetOrigin": "Original project-authored Blender geometry",
         "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
         "playable": False,
-        "previewOnlyReason": "Movement uses the earlier 2D training-range collision profile; 3D elevation, collision/navigation, objectives and match rules are not integrated.",
+        "collisionData": "kestrel_lock_collision.json",
+        "collisionDataSchemaVersion": 1,
+        "collisionDataIsWalkableSurfaceOnly": True,
+        "previewOnlyReason": "Walkable surface extraction is available, but wall/obstacle collision, authoritative 3D movement, objectives and match rules are not integrated.",
         "layoutFile": "maps/kestrel-lock/layout.json",
         "dimensions": layout["dimensions"],
         "routeCount": len(layout["routes"]),
@@ -465,7 +516,8 @@ def export_scene(layout, batches):
         "WebGL 1 runtime: public/assets/kestrel/kestrel_lock_greybox.gltf and its binary buffer.",
         "No third-party models, textures, AI-generated image assets or runtime CDN dependencies are used.",
         "This preview is not playable: the current player movement/collision profile is still 2D and range-specific.",
-        "Site logic, 3D collision/navigation, match rules, objective interactions and balance testing remain future work.",
+        "Explicit walkable route-deck and node-plaza triangles are exported to public/assets/kestrel/kestrel_lock_collision.json.",
+        "This is walkable-surface data only; walls/obstacles, authoritative 3D movement, navigation and match rules remain future work.",
         "",
         "Route graph nodes: " + str(len(layout["nodes"])),
         "Route graph edges: " + str(len(layout["edges"])),
@@ -501,6 +553,7 @@ def main():
     build_central_court()
     build_spawn_pockets(layout)
     build_landmarks()
+    export_walkable_surfaces()
     batches = join_material_batches()
     export_scene(layout, batches)
 

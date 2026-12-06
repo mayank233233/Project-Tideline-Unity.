@@ -1,5 +1,6 @@
 import { InputController } from './input.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
+import { stepMovement } from '../shared/movement.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -385,13 +386,6 @@ async function startGameClient() {
     get remotePlayerCount() { return network.remotePlayers.size; }
   };
 
-  const obstacles = [
-    [-4.2, -3.1, 3.4, 1.6], [3.9, -4.7, 3.2, 1.6],
-    [-7.4, 3.0, 1.7, 3.4], [7.4, 2.0, 1.7, 3.6],
-    [0, -1, 2.2, 1.25], [-9.8, -6, 2.4, 2.4], [9.8, -6, 2.4, 2.4],
-    [-7.9, -1.7, 2.6, 1.95], [7.9, -1.7, 2.6, 1.95],
-    [-3.5, 0.0, 1.95, 1.55], [3.5, 0.0, 1.4, 1.35]
-  ];
   const targetPositions = [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],
     [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
@@ -513,22 +507,16 @@ async function startGameClient() {
     });
   }
 
-  function occupied(x, z) {
-    if (x < -12.9 || x > 12.9 || z < -12.9 || z > 12.9) return false;
-    for (const b of obstacles) {
-      const nx = Math.max(b[0] - b[2] / 2, Math.min(x, b[0] + b[2] / 2));
-      const nz = Math.max(b[1] - b[3] / 2, Math.min(z, b[1] + b[3] / 2));
-      if ((x - nx) * (x - nx) + (z - nz) * (z - nz) < 0.3 * 0.3) return false;
-    }
-    return true;
-  }
   function move(dt) {
-    const v = input.getMovement();
-    const speed = 4;
-    const x = camera.position.x + v.x * speed * dt;
-    const z = camera.position.z + v.z * speed * dt;
-    if (occupied(x, camera.position.z)) camera.position.x = x;
-    if (occupied(camera.position.x, z)) camera.position.z = z;
+    const movement = input.getMovement();
+    const next = stepMovement(
+      { x: camera.position.x, z: camera.position.z },
+      movement,
+      input.yaw,
+      dt
+    );
+    camera.position.x = next.x;
+    camera.position.z = next.z;
   }
   function say(message, ms) {
     toast.textContent = message;

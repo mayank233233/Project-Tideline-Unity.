@@ -1,9 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-const TICK_MS=50,MAX_PLAYERS=4,MAX_MESSAGE_BYTES=2048,MAX_MESSAGES_PER_SECOND=30,WORLD_LIMIT=12.9,MOVE_SPEED=4.2;
+import { stepMovement } from './public/shared/movement.js';
+const TICK_MS=50,MAX_PLAYERS=4,MAX_MESSAGE_BYTES=2048,MAX_MESSAGES_PER_SECOND=30;
 const sessions=new Map();
-const OBSTACLES=[[-4.2,-3.1,3.4,1.6],[3.9,-4.7,3.2,1.6],[-7.4,3,1.7,3.4],[7.4,2,1.7,3.6],[0,-1,2.2,1.25],[-9.8,-6,2.4,2.4],[9.8,-6,2.4,2.4],[-7.9,-1.7,2.6,1.95],[7.9,-1.7,2.6,1.95],[-3.5,0,1.95,1.55],[3.5,0,1.4,1.35]];
-function occupied(x,z){if(x < -WORLD_LIMIT||x>WORLD_LIMIT||z < -WORLD_LIMIT||z>WORLD_LIMIT)return false;for(const b of OBSTACLES){const nx=Math.max(b[0]-b[2]/2,Math.min(x,b[0]+b[2]/2)),nz=Math.max(b[1]-b[3]/2,Math.min(z,b[1]+b[3]/2));if((x-nx)**2+(z-nz)**2<0.3**2)return false}return true}
 function code(){return randomBytes(3).toString('hex').toUpperCase()}
 function finiteAxis(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-1&&v<=1}
 function finiteYaw(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-Math.PI&&v<=Math.PI}
@@ -28,6 +27,6 @@ export function attachMultiplayer(server){
   socket.on('close',()=>removePlayer(p));socket.on('error',()=>removePlayer(p));
  });
  function join(p,s){p.session=s;const n=s.players.size;p.x=(n-.5)*1.5;p.z=4;s.players.set(p.id,p);for(const peer of s.players.values())if(peer!==p)send(peer.socket,{type:'player-joined',id:p.id})}
- const timer=setInterval(()=>{for(const s of sessions.values()){for(const p of s.players.values()){const active=Date.now()-p.inputAt<=250;const i=active?p.input:{forward:0,strafe:0,yaw:p.yaw};const c=Math.cos(i.yaw),sn=Math.sin(i.yaw),dx=(i.forward*sn+i.strafe*c)*MOVE_SPEED*TICK_MS/1000,dz=(-i.forward*c+i.strafe*sn)*MOVE_SPEED*TICK_MS/1000,nx=p.x+dx,nz=p.z+dz;if(occupied(nx,p.z))p.x=nx;if(occupied(p.x,nz))p.z=nz;p.yaw=i.yaw}s.sequence++;const data=snapshot(s);for(const p of s.players.values())send(p.socket,data)}},TICK_MS);timer.unref();
+ const timer=setInterval(()=>{for(const s of sessions.values()){for(const p of s.players.values()){const active=Date.now()-p.inputAt<=250;const i=active?p.input:{forward:0,strafe:0,yaw:p.yaw};const next=stepMovement({x:p.x,z:p.z},i,i.yaw,TICK_MS/1000);p.x=next.x;p.z=next.z;p.yaw=i.yaw}s.sequence++;const data=snapshot(s);for(const p of s.players.values())send(p.socket,data)}},TICK_MS);timer.unref();
  return{close(){clearInterval(timer);for(const s of sessions.values())for(const p of s.players.values())p.socket.close(1001,'Server shutdown');sessions.clear();wss.close()},getSessionCount:()=>sessions.size}
 }

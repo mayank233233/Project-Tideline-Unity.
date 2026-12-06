@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
+import { MOVE_SPEED } from '../public/shared/movement.js';
 
 const port = 19000 + Math.floor(Math.random() * 1000);
 const base = 'http://127.0.0.1:' + port;
@@ -67,6 +68,10 @@ test('two clients share authoritative state and movement input is bounded', asyn
   }
   assert.equal(ready, true, 'server did not start');
 
+  const sharedMovementResponse = await fetch(base + '/shared/movement.js');
+  assert.equal(sharedMovementResponse.status, 200, 'browser must be able to fetch the exact module used by the server');
+  assert.match(await sharedMovementResponse.text(), /export const MOVE_SPEED = 4;/);
+
   const a = await openSocket();
   const b = await openSocket();
   t.after(() => { a.close(); b.close(); });
@@ -87,7 +92,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const diagonal = await diagonalPromise;
   const diagonalPlayer = diagonal.players.find(p => p.id === created.playerId);
   const diagonalDistance = Math.hypot(diagonalPlayer.x - before.x, diagonalPlayer.z - before.z);
-  assert.ok(diagonalDistance <= 4.2 * 0.05 + 0.002, 'diagonal movement must not exceed straight-line tick speed');
+  assert.ok(diagonalDistance <= MOVE_SPEED * 0.05 + 0.002, 'diagonal movement must not exceed straight-line tick speed');
   assert.ok(diagonalPlayer.x > before.x && diagonalPlayer.z < before.z, 'diagonal forward-right movement must match the Babylon camera coordinate system');
 
   const yawPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > diagonal.sequence);

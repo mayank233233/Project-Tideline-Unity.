@@ -347,6 +347,13 @@ async function startGameClient() {
       rejectNetworkSnapshot('Local player missing from authoritative snapshot');
       return;
     }
+    if (
+      network.prediction &&
+      localPlayer.lastProcessedInputSequence < network.prediction.lastAcknowledgedSequence
+    ) {
+      rejectNetworkSnapshot('Input acknowledgement regressed');
+      return;
+    }
 
     try {
       if (!network.prediction) {
@@ -494,6 +501,7 @@ async function startGameClient() {
       }
     });
     socket.addEventListener('error', event => {
+      if (network.socket !== socket) return;
       network.lastSocketError = event && event.message ? event.message : 'WebSocket transport error';
       setNetworkStatus('CONNECTION FAILED · CHECK SERVER');
     });

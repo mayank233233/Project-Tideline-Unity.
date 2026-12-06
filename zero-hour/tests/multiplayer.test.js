@@ -94,23 +94,23 @@ function requestUpgrade(origin) {
       reject(new Error('Timed out waiting for WebSocket upgrade response'));
     }, 2000);
     socket.once('connect', () => {
-      const originHeader = origin ? 'Origin: ' + origin + '\\r\\n' : '';
+      const originHeader = origin ? 'Origin: ' + origin + '\r\n' : '';
       socket.write(
-        'GET /ws HTTP/1.1\\r\\n' +
-        'Host: 127.0.0.1:' + port + '\\r\\n' +
-        'Upgrade: websocket\\r\\n' +
-        'Connection: Upgrade\\r\\n' +
-        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\n' +
-        'Sec-WebSocket-Version: 13\\r\\n' +
+        'GET /ws HTTP/1.1\r\n' +
+        'Host: 127.0.0.1:' + port + '\r\n' +
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+        'Sec-WebSocket-Version: 13\r\n' +
         originHeader +
-        '\\r\\n'
+        '\r\n'
       );
     });
     socket.on('data', chunk => {
       response += chunk.toString();
-      if (response.includes('\\r\\n\\r\\n')) {
+      if (response.includes('\r\n\r\n')) {
         clearTimeout(timer);
-        const statusLine = response.split('\\r\\n', 1)[0];
+        const statusLine = response.split('\r\n', 1)[0];
         socket.destroy();
         resolve(statusLine);
       }

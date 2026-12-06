@@ -14,17 +14,19 @@ const closeTo = (actual, expected, epsilon = 1e-10) =>
   assert.ok(Math.abs(actual - expected) <= epsilon, `expected ${actual} to be close to ${expected}`);
 
 test('movement uses one 4-unit/s speed and the documented camera axes', () => {
-  const forward = stepMovement({ x: 0, z: 0 }, { forward: 1, strafe: 0 }, 0, 0.05);
+  // Use the actual clear spawn lane; (0, 0) is inside the central obstacle's collision radius.
+  const spawn = { x: 0, z: 8.5 };
+  const forward = stepMovement(spawn, { forward: 1, strafe: 0 }, 0, 0.05);
   closeTo(forward.x, 0);
-  closeTo(forward.z, -MOVE_SPEED * 0.05);
+  closeTo(forward.z, spawn.z - MOVE_SPEED * 0.05);
 
-  const right = stepMovement({ x: 0, z: 0 }, { forward: 0, strafe: 1 }, 0, 0.05);
+  const right = stepMovement(spawn, { forward: 0, strafe: 1 }, 0, 0.05);
   closeTo(right.x, MOVE_SPEED * 0.05);
-  closeTo(right.z, 0);
+  closeTo(right.z, spawn.z);
 
-  const turned = stepMovement({ x: 0, z: 0 }, { forward: 1, strafe: 0 }, Math.PI / 2, 0.05);
+  const turned = stepMovement(spawn, { forward: 1, strafe: 0 }, Math.PI / 2, 0.05);
   closeTo(turned.x, MOVE_SPEED * 0.05);
-  closeTo(turned.z, 0);
+  closeTo(turned.z, spawn.z);
 });
 
 test('diagonal input is normalized and never exceeds straight-line speed', () => {

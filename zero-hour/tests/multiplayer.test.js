@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
+import { ClientPrediction } from '../public/js/client-prediction.js';
 import { isBackpressured, MAX_BUFFERED_BYTES } from '../multiplayer.js';
 
 const port = 19000 + Math.floor(Math.random() * 1000);
@@ -100,40 +101,64 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const initialPlayer = first.players.find(p => p.id === created.playerId);
   assert.equal(initialPlayer.lastProcessedInputSequence, 0, 'new players start with an empty input acknowledgement');
   const before = first.players.find(p => p.id === created.playerId);
+  const prediction = new ClientPrediction({ position: { x: before.x, z: before.z } });
 
+  const diagonalCommand = { sequence: 1, forward: 1, strafe: 1, yaw: 0 };
+  prediction.predict(diagonalCommand);
   const diagonalPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 1));
-  a.send(JSON.stringify({ type: 'input', sequence: 1, forward: 1, strafe: 1, yaw: 0 }));
+  a.send(JSON.stringify({ type: 'input', ...diagonalCommand }));
   const diagonal = await diagonalPromise;
   const diagonalPlayer = diagonal.players.find(p => p.id === created.playerId);
+  prediction.reconcile({ x: diagonalPlayer.x, z: diagonalPlayer.z }, diagonalPlayer.lastProcessedInputSequence);
+  closeTo(prediction.predictedPosition.x, diagonalPlayer.x);
+  closeTo(prediction.predictedPosition.z, diagonalPlayer.z);
+  assert.equal(prediction.pendingCount, 0, 'processed input is removed from client prediction history');
   const diagonalDistance = Math.hypot(diagonalPlayer.x - before.x, diagonalPlayer.z - before.z);
   assert.ok(diagonalDistance <= MOVE_SPEED * 0.05 + 0.002, 'diagonal movement must not exceed straight-line tick speed');
   assert.ok(diagonalPlayer.x > before.x && diagonalPlayer.z < before.z, 'diagonal forward-right movement must match the Babylon camera coordinate system');
 
+  const yawCommand = { sequence: 2, forward: 0, strafe: 0, yaw: 2.5 };
+  prediction.predict(yawCommand);
   const yawPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 2));
-  a.send(JSON.stringify({ type: 'input', sequence: 2, forward: 0, strafe: 0, yaw: 2.5 }));
+  a.send(JSON.stringify({ type: 'input', ...yawCommand }));
   const yawSnapshot = await yawPromise;
-  assert.ok(Math.abs(yawSnapshot.players.find(p => p.id === created.playerId).yaw - 2.5) < 0.001, 'yaw must support angles beyond the previous ±1 radian limit');
+  const yawPlayer = yawSnapshot.players.find(p => p.id === created.playerId);
+  prediction.reconcile({ x: yawPlayer.x, z: yawPlayer.z }, yawPlayer.lastProcessedInputSequence);
+  assert.ok(Math.abs(yawPlayer.yaw - 2.5) < 0.001, 'yaw must support angles beyond the previous ±1 radian limit');
+  assert.equal(prediction.pendingCount, 0);
 
+  const forwardCommand = { sequence: 3, forward: 1, strafe: 0, yaw: 0 };
+  prediction.predict(forwardCommand);
   const forwardPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 3));
-  a.send(JSON.stringify({ type: 'input', sequence: 3, forward: 1, strafe: 0, yaw: 0 }));
+  a.send(JSON.stringify({ type: 'input', ...forwardCommand }));
   const moving = await forwardPromise;
   const movingPlayer = moving.players.find(p => p.id === created.playerId);
+  prediction.reconcile({ x: movingPlayer.x, z: movingPlayer.z }, movingPlayer.lastProcessedInputSequence);
   assert.ok(movingPlayer.z < diagonalPlayer.z, 'forward movement must follow the negative-Z camera direction');
+  assert.equal(prediction.pendingCount, 0);
 
   // A command represents one tick only; the server must not repeat a held state.
   await delay(300);
   const stationary = await waitMessage(a, m => m.type === 'snapshot' && m.sequence > moving.sequence);
   const stationaryPlayer = stationary.players.find(p => p.id === created.playerId);
+  prediction.reconcile({ x: stationaryPlayer.x, z: stationaryPlayer.z }, stationaryPlayer.lastProcessedInputSequence);
   closeTo(stationaryPlayer.x, movingPlayer.x);
   closeTo(stationaryPlayer.z, movingPlayer.z);
+  assert.equal(prediction.pendingCount, 0);
 
   // Burst eight commands. The server consumes them in order but drops queued commands older than 250 ms.
   const burstStart = { x: stationaryPlayer.x, z: stationaryPlayer.z };
   for (let sequence = 4; sequence <= 11; sequence++) {
-    a.send(JSON.stringify({ type: 'input', sequence, forward: 1, strafe: 0, yaw: 0 }));
+    const command = { sequence, forward: 1, strafe: 0, yaw: 0 };
+    prediction.predict(command);
+    a.send(JSON.stringify({ type: 'input', ...command }));
   }
   const burstComplete = await waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 11));
   const burstPlayer = burstComplete.players.find(p => p.id === created.playerId);
+  prediction.reconcile({ x: burstPlayer.x, z: burstPlayer.z }, burstPlayer.lastProcessedInputSequence);
+  assert.equal(prediction.pendingCount, 0, 'applied and expired commands are removed after terminal acknowledgement');
+  closeTo(prediction.predictedPosition.x, burstPlayer.x);
+  closeTo(prediction.predictedPosition.z, burstPlayer.z);
   const burstDistance = Math.hypot(burstPlayer.x - burstStart.x, burstPlayer.z - burstStart.z);
   assert.ok(burstDistance < MOVE_SPEED * 0.05 * 8 - 0.2,
     'commands that age in the server queue must be acknowledged without applying stale movement');
@@ -147,9 +172,14 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const gapPromise = waitMessage(a, m => m.type === 'error' && m.code === 'INVALID_INPUT_SEQUENCE');
   a.send(JSON.stringify({ type: 'input', sequence: 13, forward: 1, strafe: 0, yaw: 0 }));
   await gapPromise;
+  const resumedCommand = { sequence: 12, forward: 0, strafe: 0, yaw: 0 };
+  prediction.predict(resumedCommand);
   const resumedPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 12));
-  a.send(JSON.stringify({ type: 'input', sequence: 12, forward: 0, strafe: 0, yaw: 0 }));
-  await resumedPromise;
+  a.send(JSON.stringify({ type: 'input', ...resumedCommand }));
+  const resumedSnapshot = await resumedPromise;
+  const resumedPlayer = resumedSnapshot.players.find(p => p.id === created.playerId);
+  prediction.reconcile({ x: resumedPlayer.x, z: resumedPlayer.z }, resumedPlayer.lastProcessedInputSequence);
+  assert.equal(prediction.pendingCount, 0);
 
   const invalidPromise = waitMessage(a, m => m.type === 'error' && m.code === 'UNKNOWN_MESSAGE');
   a.send(JSON.stringify({ type: 'set-position', x: 999, z: 999 }));

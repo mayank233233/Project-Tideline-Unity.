@@ -12,7 +12,7 @@
   "blockerData": "kestrel_lock_blockers.json",
   "blockerDataSchemaVersion": 1,
   "blockerDataShape": "oriented-boxes",
-  "previewOnlyReason": "Authored walkable surfaces and explicitly tagged blockers feed shared server-authoritative 3D movement and client prediction for a two-player test; complete obstacle coverage, continuous collision, teams, objectives, weapons, damage and round rules are not integrated.",
+  "previewOnlyReason": "Kestrel has an implemented 10-player team-assigned 5v5 session roster with shared server-authoritative 3D movement and client prediction, but complete obstacle coverage, continuous collision, objective interactions, weapons, damage, rounds and scoring are not integrated.",
   "layoutFile": "maps/kestrel-lock/layout.json",
   "dimensions": {
     "width": 160,

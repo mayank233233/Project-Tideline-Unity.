@@ -31,6 +31,10 @@ test('browser WebSocket origins must match the request host and use HTTP or HTTP
   assert.equal(isAllowedWebSocketOrigin('https://game.example', 'game.example'), true);
   assert.equal(isAllowedWebSocketOrigin('https://attacker.example', 'game.example'), false);
   assert.equal(isAllowedWebSocketOrigin('file://game.example', 'game.example'), false);
+  assert.equal(isAllowedWebSocketOrigin('https://user@game.example', 'game.example'), false);
+  assert.equal(isAllowedWebSocketOrigin('https://game.example/path', 'game.example'), false);
+  assert.equal(isAllowedWebSocketOrigin('https://game.example/?x=1', 'game.example'), false);
+  assert.equal(isAllowedWebSocketOrigin('https://game.example/#fragment', 'game.example'), false);
   assert.equal(isAllowedWebSocketOrigin('not-a-url', 'game.example'), false);
   assert.equal(isAllowedWebSocketOrigin('https://game.example', ''), false);
 });

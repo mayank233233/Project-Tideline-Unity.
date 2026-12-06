@@ -16,7 +16,10 @@ export function isAllowedWebSocketOrigin(origin,host){
  if(typeof origin!=='string'||typeof host!=='string'||!host)return false;
  try{
   const parsed=new URL(origin);
-  return (parsed.protocol==='http:'||parsed.protocol==='https:')&&parsed.host.toLowerCase()===host.toLowerCase();
+  return (parsed.protocol==='http:'||parsed.protocol==='https:')&&
+   parsed.username===''&&parsed.password===''&&
+   parsed.pathname==='/'&&parsed.search===''&&parsed.hash===''&&
+   parsed.host.toLowerCase()===host.toLowerCase();
  }catch{return false}
 }
 function send(ws,p){if(ws.readyState!==WebSocket.OPEN)return false;if(isBackpressured(ws.bufferedAmount)){ws.close(1013,'Slow client');return false}try{ws.send(JSON.stringify(p));return true}catch{ws.close(1011,'Send failed');return false}}

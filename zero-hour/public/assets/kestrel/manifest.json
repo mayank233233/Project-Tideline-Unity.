@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M1.4",
+  "mapId": "kestrel-lock",
+  "name": "Kestrel Lock \u2014 competitive-map greybox",
+  "assetOrigin": "Original project-authored Blender geometry",
+  "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+  "playable": false,
+  "previewOnlyReason": "Movement uses the earlier 2D training-range collision profile; 3D elevation, collision/navigation, objectives and match rules are not integrated.",
+  "layoutFile": "maps/kestrel-lock/layout.json",
+  "dimensions": {
+    "width": 160,
+    "depth": 120,
+    "units": "metres",
+    "axis": "x east, z south"
+  },
+  "routeCount": 5,
+  "routeEdgeCount": 29,
+  "nodeCount": 22,
+  "siteCount": 2,
+  "entryCount": 6,
+  "assets": [
+    {
+      "name": "Kestrel Lock greybox",
+      "gltfFile": "kestrel_lock_greybox.gltf",
+      "blendSource": "kestrel_lock_greybox.blend",
+      "meshCount": 8,
+      "primitiveDrawCalls": 8,
+      "triangleCount": 2642,
+      "materialNames": [
+        "Concrete",
+        "Floor",
+        "Metal",
+        "PaintedMetal",
+        "Rubber",
+        "Warning",
+        "Signal",
+        "DarkMetal"
+      ],
+      "moduleCount": 8,
+      "routeNodeCount": 22,
+      "routeEdgeCount": 29,
+      "referencedImages": 0,
+      "license": "Original project-authored geometry; no third-party models or image assets"
+    }
+  ]
+}

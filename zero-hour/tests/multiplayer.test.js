@@ -619,4 +619,68 @@ test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movemen
   }
   assert.equal(contactReached, true,
     'both WebSocket-controlled players should reach and sustain head-on contact through Kestrel movement');
+
+  // Now verify a single moving peer cannot push or displace a stationary peer.
+  const contactSnapshot = state.players.find(player => player.id === idB);
+  const stationaryPosition = { x: contactSnapshot.x, y: contactSnapshot.y, z: contactSnapshot.z };
+  for (let tick = 0; tick < 8; tick++) {
+    sequenceA++;
+    const awayPromise = waitMessage(a, message =>
+      message.type === 'snapshot' &&
+      message.players.some(player => player.id === idA &&
+        player.lastProcessedInputSequence === sequenceA)
+    );
+    a.send(JSON.stringify({
+      type: 'input', sequence: sequenceA, forward: 1, strafe: 0, yaw: -Math.PI / 2
+    }));
+    state = await awayPromise;
+    const moving = state.players.find(player => player.id === idA);
+    const stationary = state.players.find(player => player.id === idB);
+    assert.deepEqual(
+      { x: stationary.x, y: stationary.y, z: stationary.z },
+      stationaryPosition,
+      'the non-moving peer must remain at its authoritative position'
+    );
+    assert.ok(Math.hypot(moving.x - stationary.x, moving.z - stationary.z) >= 0.6 - 0.002);
+  }
+
+  let stationaryContactTicks = 0;
+  let stationaryPreviousDistance = Math.hypot(
+    state.players.find(player => player.id === idA).x - stationaryPosition.x,
+    state.players.find(player => player.id === idA).z - stationaryPosition.z
+  );
+  let stationaryContactReached = false;
+  for (let tick = 0; tick < 24; tick++) {
+    sequenceA++;
+    const approachPromise = waitMessage(a, message =>
+      message.type === 'snapshot' &&
+      message.players.some(player => player.id === idA &&
+        player.lastProcessedInputSequence === sequenceA)
+    );
+    a.send(JSON.stringify({
+      type: 'input', sequence: sequenceA, forward: 1, strafe: 0, yaw: Math.PI / 2
+    }));
+    state = await approachPromise;
+    const moving = state.players.find(player => player.id === idA);
+    const stationary = state.players.find(player => player.id === idB);
+    assert.deepEqual(
+      { x: stationary.x, y: stationary.y, z: stationary.z },
+      stationaryPosition,
+      'contact resolution must never move the stationary peer'
+    );
+    const distance = Math.hypot(moving.x - stationary.x, moving.z - stationary.z);
+    assert.ok(distance >= 0.6 - 0.002,
+      'single-peer approach must not create overlapping authoritative footprints');
+    if (stationaryPreviousDistance - distance < 0.001) stationaryContactTicks++;
+    else stationaryContactTicks = 0;
+    if (stationaryContactTicks >= 4) {
+      stationaryContactReached = true;
+      assert.ok(distance < 0.9,
+        'moving peer should stall at contact with the stationary peer');
+      break;
+    }
+    stationaryPreviousDistance = distance;
+  }
+  assert.equal(stationaryContactReached, true,
+    'a moving WebSocket peer should reach and sustain contact with a stationary peer');
 });

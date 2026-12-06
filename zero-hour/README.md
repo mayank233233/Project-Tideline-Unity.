@@ -180,7 +180,4 @@ Automated tests cover prediction, correction/replay, monotonic acknowledgement b
 
 ## M1.3 — Connection health and slow-consumer bounds
 
-The WebSocket server sends ping heartbeats every 30 seconds and terminates connections that fail to answer the prior heartbeat. Server-to-client buffered output is capped at 64 KiB per connection; when a client falls behind, the server closes it with a retry-later status rather than allowing an unbounded snapshot backlog. The pure backpressure threshold is unit-tested. This is connection hygiene for the local prototype, not production authentication, internet-scale capacity or anti-cheat.
-
-
-The connection-health checks include deterministic unit coverage for the heartbeat decision (ping a live socket, terminate a missed-pong socket, ignore closed sockets) and for the 64 KiB slow-consumer threshold. The actual 30-second interval is kept out of unit-test timing to avoid a slow/flaky suite.
+The WebSocket server sends ping heartbeats every 30 seconds and terminates connections that fail to answer the prior heartbeat. Server-to-client buffered output is capped at 64 KiB per connection; a slow consumer is closed with a retry-later status instead of accumulating an unbounded snapshot backlog. Deterministic tests cover the heartbeat decision and backpressure threshold. See [M1.3 connection-health design](docs/M1.3_CONNECTION_HEALTH.md). This remains prototype connection hygiene, not production authentication, internet-scale capacity or anti-cheat.

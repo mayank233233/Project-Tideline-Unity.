@@ -1,54 +1,386 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { stepMovement } from './public/shared/movement.js';
-const TICK_MS=50,MAX_PLAYERS=4,MAX_MESSAGE_BYTES=2048,MAX_MESSAGES_PER_SECOND=30,MAX_PENDING_INPUTS=128,INPUT_MAX_AGE_MS=250,HEARTBEAT_INTERVAL_MS=30000;
-export const MAX_BUFFERED_BYTES=64*1024;
-const sessions=new Map();
-const TRACE_WS=process.env.ZERO_HOUR_TRACE_WS==='1';
-function traceWebSocket(...parts){if(TRACE_WS)console.log('[ZERO HOUR WS]',...parts)}
-function code(){return randomBytes(3).toString('hex').toUpperCase()}
-function finiteAxis(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-1&&v<=1}
-function finiteYaw(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-Math.PI&&v<=Math.PI}
-export function isBackpressured(bufferedAmount){return typeof bufferedAmount!=='number'||!Number.isFinite(bufferedAmount)||bufferedAmount<0||bufferedAmount>MAX_BUFFERED_BYTES}
-export function heartbeatAction(client){if(!client||client.readyState!==WebSocket.OPEN)return'skip';if(client.isAlive===false)return'terminate';client.isAlive=false;return'ping'}
-export function isAllowedWebSocketOrigin(origin,host){
- if(origin===undefined||origin===null||origin==='')return true;
- if(typeof origin!=='string'||typeof host!=='string'||!host)return false;
- try{
-  const parsed=new URL(origin);
-  return (parsed.protocol==='http:'||parsed.protocol==='https:')&&
-   parsed.username===''&&parsed.password===''&&
-   parsed.pathname==='/'&&parsed.search===''&&parsed.hash===''&&
-   parsed.host.toLowerCase()===host.toLowerCase();
- }catch{return false}
+import { consumeRateLimit } from './public/shared/rate-limit.js';
+import { isBackpressured, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
+
+export { isBackpressured, MAX_BUFFERED_BYTES };
+
+export const TICK_MS = 50;
+export const MAX_PLAYERS = 4;
+export const MAX_CONNECTIONS = 64;
+export const MAX_SESSIONS = 16;
+export const MAX_MESSAGE_BYTES = 2048;
+export const MAX_MESSAGES_PER_SECOND = 30;
+export const MAX_PENDING_INPUTS = 128;
+export const INPUT_MAX_AGE_MS = 250;
+export const UNJOINED_CONNECTION_TIMEOUT_MS = 10000;
+export const HEARTBEAT_INTERVAL_MS = 30000;
+
+const sessions = new Map();
+const TRACE_WS = process.env.ZERO_HOUR_TRACE_WS === '1';
+
+function traceWebSocket(...parts) {
+  if (TRACE_WS) console.log('[ZERO HOUR WS]', ...parts);
 }
-function send(ws,p){if(ws.readyState!==WebSocket.OPEN)return false;if(isBackpressured(ws.bufferedAmount)){ws.close(1013,'Slow client');return false}try{ws.send(JSON.stringify(p));return true}catch{ws.close(1011,'Send failed');return false}}
-function removePlayer(p){const s=p.session;if(!s||!s.players.has(p.id))return;s.players.delete(p.id);p.session=null;if(!s.players.size)sessions.delete(s.code);else for(const peer of s.players.values())send(peer.socket,{type:'player-left',id:p.id})}
-function snapshot(s){return{type:'snapshot',sessionId:s.code,sequence:s.sequence,serverTime:Date.now(),players:Array.from(s.players.values(),p=>({id:p.id,x:p.x,z:p.z,yaw:p.yaw,lastProcessedInputSequence:p.lastProcessedInputSequence}))}}
-export function attachMultiplayer(server){
- const wss=new WebSocketServer({noServer:true,maxPayload:MAX_MESSAGE_BYTES,perMessageDeflate:false});
- server.on('upgrade',(req,socket,head)=>{traceWebSocket('upgrade-request',req.url,'host='+req.headers.host,'origin='+(req.headers.origin||'<none>'));let pathname;try{pathname=new URL(req.url,'http://localhost').pathname}catch{traceWebSocket('reject-malformed-url');socket.destroy();return}if(pathname!=='/ws'){traceWebSocket('reject-path',pathname);socket.destroy();return}if(!isAllowedWebSocketOrigin(req.headers.origin,req.headers.host)){traceWebSocket('reject-origin');socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');return}traceWebSocket('upgrade-accepted');wss.handleUpgrade(req,socket,head,ws=>{traceWebSocket('connection-established');wss.emit('connection',ws,req)})});
- wss.on('connection',socket=>{
-  traceWebSocket('connection-handler-started');
-  socket.on('close',(code,reason)=>traceWebSocket('socket-closed','code='+code,'reason='+reason.toString()));
-  socket.isAlive=true;
-  socket.on('pong',()=>{socket.isAlive=true});
-  const p={id:randomBytes(8).toString('hex'),socket,session:null,x:0,z:0,yaw:0,inputQueue:[],lastReceivedInputSequence:0,lastProcessedInputSequence:0,windowAt:performance.now(),count:0};
-  socket.on('message',raw=>{
-   if(raw.length>MAX_MESSAGE_BYTES){socket.close(1009,'Message too large');return}
-   const now=performance.now();if(now-p.windowAt>=1000){p.windowAt=now;p.count=0}if(++p.count>MAX_MESSAGES_PER_SECOND){socket.close(1008,'Rate limit exceeded');return}
-   let m;try{m=JSON.parse(raw.toString())}catch{traceWebSocket('invalid-json');socket.close(1007,'Invalid JSON');return}
-   if(!m||typeof m!=='object'||Array.isArray(m)){traceWebSocket('invalid-message-shape');socket.close(1008,'Invalid message');return}
-   traceWebSocket('message-received','type='+String(m.type||'<missing>'));
-   if(m.type==='create'){if(p.session||Object.keys(m).length!==1){send(socket,{type:'error',code:'INVALID_CREATE'});return}let id;do{id=randomBytes(3).toString('hex').toUpperCase()}while(sessions.has(id));const s={code:id,players:new Map(),sequence:0};sessions.set(id,s);join(p,s);send(socket,{type:'created',sessionId:id,playerId:p.id});return}
-   if(m.type==='join'){if(p.session||typeof m.sessionId!=='string'||!/^[A-F0-9]{6}$/.test(m.sessionId)||Object.keys(m).length!==2){send(socket,{type:'error',code:'INVALID_JOIN'});return}const s=sessions.get(m.sessionId);if(!s){send(socket,{type:'error',code:'SESSION_NOT_FOUND'});return}if(s.players.size>=MAX_PLAYERS){send(socket,{type:'error',code:'SESSION_FULL'});return}join(p,s);send(socket,{type:'joined',sessionId:s.code,playerId:p.id});return}
-   if(m.type==='input'){if(!p.session||!Number.isSafeInteger(m.sequence)||!finiteAxis(m.forward)||!finiteAxis(m.strafe)||!finiteYaw(m.yaw)||Object.keys(m).length!==5){send(socket,{type:'error',code:'INVALID_INPUT'});return}if(m.sequence!==p.lastReceivedInputSequence+1){send(socket,{type:'error',code:'INVALID_INPUT_SEQUENCE'});return}if(p.inputQueue.length>=MAX_PENDING_INPUTS){send(socket,{type:'error',code:'INPUT_QUEUE_FULL'});socket.close(1008,'Input queue full');return}p.lastReceivedInputSequence=m.sequence;p.inputQueue.push({sequence:m.sequence,forward:m.forward,strafe:m.strafe,yaw:m.yaw,receivedAt:now});return}
-   send(socket,{type:'error',code:'UNKNOWN_MESSAGE'});
+
+function finiteAxis(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= -1 && value <= 1;
+}
+
+function finiteYaw(value) {
+  return typeof value === 'number' && Number.isFinite(value) &&
+    value >= -Math.PI && value <= Math.PI;
+}
+
+export function heartbeatAction(client) {
+  if (!client || client.readyState !== WebSocket.OPEN) return 'skip';
+  if (client.isAlive === false) return 'terminate';
+  client.isAlive = false;
+  return 'ping';
+}
+
+export function isUnjoinedConnectionExpired(player, now, timeoutMs = UNJOINED_CONNECTION_TIMEOUT_MS) {
+  return Boolean(
+    player && !player.session &&
+    Number.isFinite(player.connectedAt) &&
+    Number.isFinite(now) &&
+    Number.isFinite(timeoutMs) && timeoutMs >= 0 &&
+    now >= player.connectedAt &&
+    now - player.connectedAt >= timeoutMs
+  );
+}
+
+export function isAllowedWebSocketOrigin(origin, host) {
+  // Origin-less clients are allowed for local Node integration and trusted tools.
+  if (origin === undefined || origin === null || origin === '') return true;
+  if (typeof origin !== 'string' || typeof host !== 'string' || !host) return false;
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.username === '' && parsed.password === '' &&
+      parsed.pathname === '/' && parsed.search === '' && parsed.hash === '' &&
+      parsed.host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+function send(socket, payload) {
+  if (socket.readyState !== WebSocket.OPEN) return false;
+  if (isBackpressured(socket.bufferedAmount)) {
+    socket.close(1013, 'Slow client');
+    return false;
+  }
+  try {
+    socket.send(JSON.stringify(payload));
+    return true;
+  } catch {
+    socket.close(1011, 'Send failed');
+    return false;
+  }
+}
+
+function snapshot(session) {
+  return {
+    type: 'snapshot',
+    sessionId: session.code,
+    sequence: session.sequence,
+    serverTime: Date.now(),
+    players: Array.from(session.players.values(), player => ({
+      id: player.id,
+      x: player.x,
+      z: player.z,
+      yaw: player.yaw,
+      lastProcessedInputSequence: player.lastProcessedInputSequence
+    }))
+  };
+}
+
+function removePlayer(player) {
+  const session = player.session;
+  if (!session || !session.players.has(player.id)) return;
+  session.players.delete(player.id);
+  player.session = null;
+  if (session.players.size === 0) {
+    sessions.delete(session.code);
+    return;
+  }
+  for (const peer of session.players.values()) {
+    send(peer.socket, { type: 'player-left', id: player.id });
+  }
+}
+
+export function attachMultiplayer(server) {
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_MESSAGE_BYTES,
+    perMessageDeflate: false
   });
-  socket.on('close',()=>removePlayer(p));socket.on('error',()=>removePlayer(p));
- });
- const heartbeat=setInterval(()=>{for(const client of wss.clients){const action=heartbeatAction(client);if(action==='terminate')client.terminate();else if(action==='ping')client.ping()}},HEARTBEAT_INTERVAL_MS);heartbeat.unref();
- function join(p,s){p.session=s;const n=s.players.size;p.x=(n-.5)*1.5;p.z=4;s.players.set(p.id,p);for(const peer of s.players.values())if(peer!==p)send(peer.socket,{type:'player-joined',id:p.id})}
- const timer=setInterval(()=>{const now=performance.now();for(const s of sessions.values()){for(const p of s.players.values()){const command=p.inputQueue.shift();if(command){p.lastProcessedInputSequence=command.sequence;if(now-command.receivedAt<=INPUT_MAX_AGE_MS){const next=stepMovement({x:p.x,z:p.z},command,command.yaw,TICK_MS/1000);p.x=next.x;p.z=next.z;p.yaw=command.yaw}}}s.sequence++;const data=snapshot(s);for(const p of s.players.values())send(p.socket,data)}},TICK_MS);timer.unref();
- return{close(){clearInterval(timer);clearInterval(heartbeat);for(const s of sessions.values())for(const p of s.players.values())p.socket.close(1001,'Server shutdown');sessions.clear();wss.close()},getSessionCount:()=>sessions.size}
+
+  server.on('upgrade', (request, socket, head) => {
+    traceWebSocket(
+      'upgrade-request',
+      request.url,
+      'host=' + request.headers.host,
+      'origin=' + (request.headers.origin || '<none>')
+    );
+
+    let pathname;
+    try {
+      pathname = new URL(request.url, 'http://localhost').pathname;
+    } catch {
+      traceWebSocket('reject-malformed-url');
+      socket.destroy();
+      return;
+    }
+    if (pathname !== '/ws') {
+      traceWebSocket('reject-path', pathname);
+      socket.destroy();
+      return;
+    }
+    if (!isAllowedWebSocketOrigin(request.headers.origin, request.headers.host)) {
+      traceWebSocket('reject-origin');
+      socket.end(
+        'HTTP/1.1 403 Forbidden\r\n' +
+        'Connection: close\r\n' +
+        'Content-Length: 0\r\n\r\n'
+      );
+      return;
+    }
+    if (wss.clients.size >= MAX_CONNECTIONS) {
+      traceWebSocket('reject-connection-capacity');
+      socket.end(
+        'HTTP/1.1 503 Service Unavailable\r\n' +
+        'Connection: close\r\n' +
+        'Retry-After: 5\r\n' +
+        'Content-Length: 0\r\n\r\n'
+      );
+      return;
+    }
+
+    traceWebSocket('upgrade-accepted');
+    wss.handleUpgrade(request, socket, head, client => {
+      traceWebSocket('connection-established');
+      wss.emit('connection', client, request);
+    });
+  });
+
+  function join(player, session) {
+    clearTimeout(player.connectionTimeout);
+    player.session = session;
+    const slot = session.players.size;
+    player.x = (slot - 0.5) * 1.5;
+    player.z = 4;
+    session.players.set(player.id, player);
+    for (const peer of session.players.values()) {
+      if (peer !== player) send(peer.socket, { type: 'player-joined', id: player.id });
+    }
+  }
+
+  wss.on('connection', socket => {
+    traceWebSocket('connection-handler-started');
+    socket.isAlive = true;
+    socket.on('pong', () => { socket.isAlive = true; });
+    socket.on('close', (closeCode, reason) => {
+      traceWebSocket('socket-closed', 'code=' + closeCode, 'reason=' + reason.toString());
+    });
+
+    const connectedAt = performance.now();
+    const player = {
+      id: randomBytes(8).toString('hex'),
+      socket,
+      session: null,
+      x: 0,
+      z: 0,
+      yaw: 0,
+      inputQueue: [],
+      lastReceivedInputSequence: 0,
+      lastProcessedInputSequence: 0,
+      connectedAt,
+      rateLimit: { tokens: MAX_MESSAGES_PER_SECOND, updatedAt: connectedAt },
+      connectionTimeout: null
+    };
+    socket.playerState = player;
+
+    player.connectionTimeout = setTimeout(() => {
+      if (!isUnjoinedConnectionExpired(player, performance.now())) return;
+      send(socket, { type: 'error', code: 'SESSION_REQUEST_TIMEOUT' });
+      socket.close(1008, 'Session request timed out');
+    }, UNJOINED_CONNECTION_TIMEOUT_MS);
+    player.connectionTimeout.unref();
+
+    socket.on('message', raw => {
+      if (raw.length > MAX_MESSAGE_BYTES) {
+        socket.close(1009, 'Message too large');
+        return;
+      }
+      const now = performance.now();
+      if (!consumeRateLimit(player.rateLimit, now, MAX_MESSAGES_PER_SECOND, 1000)) {
+        socket.close(1008, 'Rate limit exceeded');
+        return;
+      }
+
+      let message;
+      try {
+        message = JSON.parse(raw.toString());
+      } catch {
+        traceWebSocket('invalid-json');
+        socket.close(1007, 'Invalid JSON');
+        return;
+      }
+      if (!message || typeof message !== 'object' || Array.isArray(message)) {
+        traceWebSocket('invalid-message-shape');
+        socket.close(1008, 'Invalid message');
+        return;
+      }
+
+      traceWebSocket('message-received', 'type=' + String(message.type || '<missing>'));
+
+      if (message.type === 'create') {
+        if (player.session || Object.keys(message).length !== 1) {
+          send(socket, { type: 'error', code: 'INVALID_CREATE' });
+          return;
+        }
+        if (sessions.size >= MAX_SESSIONS) {
+          send(socket, { type: 'error', code: 'SESSION_LIMIT' });
+          return;
+        }
+
+        let sessionCode;
+        do {
+          sessionCode = randomBytes(3).toString('hex').toUpperCase();
+        } while (sessions.has(sessionCode));
+        const session = { code: sessionCode, players: new Map(), sequence: 0 };
+        sessions.set(sessionCode, session);
+        join(player, session);
+        send(socket, { type: 'created', sessionId: sessionCode, playerId: player.id });
+        return;
+      }
+
+      if (message.type === 'join') {
+        if (
+          player.session ||
+          typeof message.sessionId !== 'string' ||
+          !/^[A-F0-9]{6}$/.test(message.sessionId) ||
+          Object.keys(message).length !== 2
+        ) {
+          send(socket, { type: 'error', code: 'INVALID_JOIN' });
+          return;
+        }
+        const session = sessions.get(message.sessionId);
+        if (!session) {
+          send(socket, { type: 'error', code: 'SESSION_NOT_FOUND' });
+          return;
+        }
+        if (session.players.size >= MAX_PLAYERS) {
+          send(socket, { type: 'error', code: 'SESSION_FULL' });
+          return;
+        }
+        join(player, session);
+        send(socket, { type: 'joined', sessionId: session.code, playerId: player.id });
+        return;
+      }
+
+      if (message.type === 'input') {
+        if (
+          !player.session ||
+          !Number.isSafeInteger(message.sequence) ||
+          !finiteAxis(message.forward) ||
+          !finiteAxis(message.strafe) ||
+          !finiteYaw(message.yaw) ||
+          Object.keys(message).length !== 5
+        ) {
+          send(socket, { type: 'error', code: 'INVALID_INPUT' });
+          return;
+        }
+        if (message.sequence !== player.lastReceivedInputSequence + 1) {
+          send(socket, {
+            type: 'error',
+            code: 'INVALID_INPUT_SEQUENCE',
+            expectedSequence: player.lastReceivedInputSequence + 1
+          });
+          return;
+        }
+        if (player.inputQueue.length >= MAX_PENDING_INPUTS) {
+          send(socket, { type: 'error', code: 'INPUT_QUEUE_FULL' });
+          socket.close(1008, 'Input queue full');
+          return;
+        }
+        player.lastReceivedInputSequence = message.sequence;
+        player.inputQueue.push({
+          sequence: message.sequence,
+          forward: message.forward,
+          strafe: message.strafe,
+          yaw: message.yaw,
+          receivedAt: now
+        });
+        return;
+      }
+
+      send(socket, { type: 'error', code: 'UNKNOWN_MESSAGE' });
+    });
+
+    socket.on('close', () => {
+      clearTimeout(player.connectionTimeout);
+      removePlayer(player);
+    });
+    socket.on('error', () => {
+      clearTimeout(player.connectionTimeout);
+      removePlayer(player);
+    });
+  });
+
+  const heartbeat = setInterval(() => {
+    for (const client of wss.clients) {
+      const action = heartbeatAction(client);
+      if (action === 'terminate') client.terminate();
+      else if (action === 'ping') client.ping();
+    }
+  }, HEARTBEAT_INTERVAL_MS);
+  heartbeat.unref();
+
+  const timer = setInterval(() => {
+    const now = performance.now();
+    for (const session of sessions.values()) {
+      for (const player of session.players.values()) {
+        const command = player.inputQueue.shift();
+        if (!command) continue;
+
+        // Commands are terminally acknowledged whether applied or expired.
+        player.lastProcessedInputSequence = command.sequence;
+        if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
+
+        const next = stepMovement(
+          { x: player.x, z: player.z },
+          command,
+          command.yaw,
+          TICK_MS / 1000
+        );
+        player.x = next.x;
+        player.z = next.z;
+        player.yaw = command.yaw;
+      }
+
+      session.sequence++;
+      const state = snapshot(session);
+      for (const player of session.players.values()) send(player.socket, state);
+    }
+  }, TICK_MS);
+  timer.unref();
+
+  return {
+    close() {
+      clearInterval(timer);
+      clearInterval(heartbeat);
+      for (const client of wss.clients) {
+        if (client.playerState) clearTimeout(client.playerState.connectionTimeout);
+        client.close(1001, 'Server shutdown');
+      }
+      sessions.clear();
+      wss.close();
+    },
+    getSessionCount: () => sessions.size,
+    getConnectionCount: () => wss.clients.size
+  };
 }

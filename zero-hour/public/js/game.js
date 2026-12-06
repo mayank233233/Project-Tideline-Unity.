@@ -2,6 +2,7 @@ import { InputController } from './input.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
 import { FixedStepClock } from './fixed-step-clock.js';
+import { isBackpressured, MAX_BUFFERED_BYTES } from '../shared/network-limits.js';
 import { stepMovement } from '../shared/movement.js';
 
 const $ = id => document.getElementById(id);
@@ -269,7 +270,7 @@ async function startGameClient() {
     sequence: 0, lastSend: 0, lastServerSnapshotSequence: -1,
     receivedMessageCount: 0, lastReceivedMessageType: null,
     socketOpened: false, initialMessageSent: false,
-    lastSocketError: null, lastCloseCode: null, lastCloseReason: null,
+    lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
@@ -305,46 +306,78 @@ async function startGameClient() {
     head.isPickable = false;
     return { root, snapshots: new SnapshotBuffer({ delayMs: 100, maxSamples: 8 }), sample: {} };
   }
+  function rejectNetworkSnapshot(reason) {
+    setNetworkStatus('INVALID SERVER SNAPSHOT · RECONNECTING');
+    network.socket?.close(1002, reason);
+  }
+
   function applyNetworkSnapshot(message) {
-    if (!Number.isSafeInteger(message.sequence) || message.sequence <= network.lastServerSnapshotSequence) return;
+    if (
+      !message || message.type !== 'snapshot' ||
+      message.sessionId !== network.sessionId ||
+      !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
+      !Array.isArray(message.players) || message.players.length < 1 || message.players.length > 4
+    ) {
+      rejectNetworkSnapshot('Invalid snapshot envelope');
+      return;
+    }
+    if (message.sequence <= network.lastServerSnapshotSequence) return;
+
+    const ids = new Set();
+    let localPlayer = null;
+    for (const player of message.players) {
+      if (
+        !player || typeof player.id !== 'string' ||
+        !/^[a-f0-9]{16}$/.test(player.id) || ids.has(player.id) ||
+        !Number.isFinite(player.x) || Math.abs(player.x) > 12.9 ||
+        !Number.isFinite(player.z) || Math.abs(player.z) > 12.9 ||
+        !Number.isFinite(player.yaw) || player.yaw < -Math.PI || player.yaw > Math.PI ||
+        !Number.isSafeInteger(player.lastProcessedInputSequence) ||
+        player.lastProcessedInputSequence < 0
+      ) {
+        rejectNetworkSnapshot('Invalid player state in snapshot');
+        return;
+      }
+      ids.add(player.id);
+      if (player.id === network.playerId) localPlayer = player;
+    }
+    if (!localPlayer) {
+      rejectNetworkSnapshot('Local player missing from authoritative snapshot');
+      return;
+    }
+
+    try {
+      if (!network.prediction) {
+        network.prediction = new ClientPrediction({
+          position: { x: localPlayer.x, z: localPlayer.z }
+        });
+      }
+      network.prediction.reconcile(
+        { x: localPlayer.x, z: localPlayer.z },
+        localPlayer.lastProcessedInputSequence
+      );
+      if (ciSmokeMode) {
+        window.dispatchEvent(new CustomEvent('zero-hour-network-reconciled', {
+          detail: {
+            snapshotSequence: message.sequence,
+            acknowledgement: localPlayer.lastProcessedInputSequence,
+            pendingInputCount: network.prediction.pendingInputs.length,
+            x: localPlayer.x,
+            z: localPlayer.z
+          }
+        }));
+      }
+    } catch (error) {
+      setNetworkStatus('PREDICTION RECONCILIATION FAILED');
+      network.socket?.close(1002, 'Prediction reconciliation failed');
+      console.error('ZERO HOUR prediction:', error);
+      return;
+    }
+
     network.lastServerSnapshotSequence = message.sequence;
     const present = new Set();
-    for (const player of message.players || []) {
-      if (player.id === network.playerId) {
-        if (
-          !Number.isFinite(player.x) || !Number.isFinite(player.z) ||
-          !Number.isFinite(player.yaw) || !Number.isSafeInteger(player.lastProcessedInputSequence)
-        ) {
-          network.socket?.close(1002, 'Invalid authoritative player state');
-          return;
-        }
-        try {
-          if (!network.prediction) {
-            network.prediction = new ClientPrediction({ position: { x: player.x, z: player.z } });
-          }
-          network.prediction.reconcile(
-            { x: player.x, z: player.z },
-            player.lastProcessedInputSequence
-          );
-          if (ciSmokeMode) {
-            window.dispatchEvent(new CustomEvent('zero-hour-network-reconciled', {
-              detail: {
-                snapshotSequence: message.sequence,
-                acknowledgement: player.lastProcessedInputSequence,
-                pendingInputCount: network.prediction.pendingInputs.length,
-                x: player.x,
-                z: player.z
-              }
-            }));
-          }
-        } catch (error) {
-          setNetworkStatus('PREDICTION RECONCILIATION FAILED');
-          network.socket?.close(1011, 'Prediction reconciliation failed');
-          console.error('ZERO HOUR prediction:', error);
-          return;
-        }
-        continue;
-      }
+    for (const player of message.players) {
+      if (player.id === network.playerId) continue;
       present.add(player.id);
       let entry = network.remotePlayers.get(player.id);
       if (!entry) {
@@ -353,7 +386,10 @@ async function startGameClient() {
         entry.root.rotation.y = player.yaw;
         network.remotePlayers.set(player.id, entry);
       }
-      entry.snapshots.push({ sequence: message.sequence, x: player.x, z: player.z, yaw: player.yaw }, performance.now());
+      entry.snapshots.push(
+        { sequence: message.sequence, x: player.x, z: player.z, yaw: player.yaw },
+        performance.now()
+      );
     }
     for (const [id, entry] of network.remotePlayers) {
       if (!present.has(id)) {
@@ -378,6 +414,7 @@ async function startGameClient() {
     network.lastSocketError = null;
     network.lastCloseCode = null;
     network.lastCloseReason = null;
+    network.lastSessionError = null;
     network.tickClock.reset();
     network.prediction = null;
     removeRemotePlayers();
@@ -405,10 +442,19 @@ async function startGameClient() {
     socket.addEventListener('message', event => {
       if (network.socket !== socket) return;
       let message;
-      try { message = JSON.parse(event.data); } catch { return; }
+      try { message = JSON.parse(event.data); }
+      catch { socket.close(1007, 'Invalid server JSON'); return; }
       network.receivedMessageCount++;
       network.lastReceivedMessageType = message && message.type ? message.type : 'unknown';
       if (message.type === 'created' || message.type === 'joined') {
+        if (
+          !/^[A-F0-9]{6}$/.test(message.sessionId || '') ||
+          !/^[a-f0-9]{16}$/.test(message.playerId || '') ||
+          network.connected
+        ) {
+          socket.close(1002, 'Invalid session response');
+          return;
+        }
         network.connected = true;
         network.connecting = false;
         network.playerId = message.playerId;
@@ -419,7 +465,19 @@ async function startGameClient() {
       } else if (message.type === 'snapshot') {
         applyNetworkSnapshot(message);
       } else if (message.type === 'error') {
-        setNetworkStatus('SESSION ERROR · ' + message.code);
+        const code = typeof message.code === 'string' ? message.code : 'UNKNOWN';
+        network.lastSessionError = code;
+        if (!network.connected) {
+          network.connecting = false;
+          setNetworkStatus('SESSION ERROR · ' + code);
+        } else if (['INVALID_INPUT', 'INVALID_INPUT_SEQUENCE', 'INPUT_QUEUE_FULL'].includes(code)) {
+          setNetworkStatus('INPUT PROTOCOL ERROR · DISCONNECTING');
+          socket.close(1002, 'Input protocol error: ' + code);
+        } else {
+          setNetworkStatus('SERVER ERROR · ' + code);
+        }
+      } else if (message.type !== 'player-joined' && message.type !== 'player-left') {
+        socket.close(1002, 'Unknown server message');
       }
     });
     socket.addEventListener('error', event => {
@@ -438,7 +496,7 @@ async function startGameClient() {
       network.tickClock.reset();
       network.lastServerSnapshotSequence = -1;
       removeRemotePlayers();
-      setNetworkStatus('DISCONNECTED · LOCAL PRACTICE AVAILABLE');
+      setNetworkStatus(network.lastSessionError ? 'SESSION FAILED · ' + network.lastSessionError : 'DISCONNECTED · LOCAL PRACTICE AVAILABLE');
     });
   }
   function sendNetworkInput(now, force = false) {
@@ -447,6 +505,11 @@ async function startGameClient() {
       !network.connected || !network.prediction ||
       !socket || socket.readyState !== WebSocket.OPEN
     ) return;
+    if (isBackpressured(socket.bufferedAmount)) {
+      setNetworkStatus('CLIENT SEND BUFFER EXCEEDED · DISCONNECTING');
+      socket.close(1013, 'Client send buffer exceeded ' + MAX_BUFFERED_BYTES + ' bytes');
+      return;
+    }
     if (!force && now - network.lastSend < 50) return;
     network.lastSend = now;
     const movement = state.playing && !state.paused ? input.getMovement() : { forward: 0, strafe: 0 };

@@ -5,7 +5,12 @@ import { connect } from 'node:net';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
 import { ClientPrediction } from '../public/js/client-prediction.js';
-import { heartbeatAction, isAllowedWebSocketOrigin, isBackpressured, MAX_BUFFERED_BYTES } from '../multiplayer.js';
+import {
+  heartbeatAction, isAllowedWebSocketOrigin, isBackpressured,
+  isUnjoinedConnectionExpired, consumeRateLimit,
+  MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_SESSIONS,
+  UNJOINED_CONNECTION_TIMEOUT_MS
+} from '../multiplayer.js';
 
 const port = 19000 + Math.floor(Math.random() * 1000);
 const base = 'http://127.0.0.1:' + port;
@@ -37,6 +42,29 @@ test('browser WebSocket origins must match the request host and use HTTP or HTTP
   assert.equal(isAllowedWebSocketOrigin('https://game.example/#fragment', 'game.example'), false);
   assert.equal(isAllowedWebSocketOrigin('not-a-url', 'game.example'), false);
   assert.equal(isAllowedWebSocketOrigin('https://game.example', ''), false);
+});
+
+
+test('inbound message limiting uses a refillable token bucket without fixed-window bursts', () => {
+  const limiter = { tokens: 30, updatedAt: 0 };
+  for (let i = 0; i < 30; i++) assert.equal(consumeRateLimit(limiter, 999), true);
+  assert.equal(consumeRateLimit(limiter, 1000), false,
+    'crossing a wall-clock second must not restore a full burst');
+  assert.equal(consumeRateLimit(limiter, 1033.34), true,
+    'one token is restored after approximately 1/30 second');
+  assert.equal(consumeRateLimit(limiter, 1033.34), false);
+  assert.equal(consumeRateLimit(limiter, 900), false, 'non-monotonic timestamps are rejected');
+});
+
+test('unjoined connections have a bounded lifetime and admission has explicit caps', () => {
+  const player = { session: null, connectedAt: 1000 };
+  assert.equal(UNJOINED_CONNECTION_TIMEOUT_MS, 10000);
+  assert.equal(MAX_CONNECTIONS, 64);
+  assert.equal(MAX_SESSIONS, 16);
+  assert.equal(isUnjoinedConnectionExpired(player, 10999), false);
+  assert.equal(isUnjoinedConnectionExpired(player, 11000), true);
+  player.session = { code: 'ABCDEF' };
+  assert.equal(isUnjoinedConnectionExpired(player, 12000), false);
 });
 
 test('heartbeat pings live clients and terminates clients that missed a pong', () => {

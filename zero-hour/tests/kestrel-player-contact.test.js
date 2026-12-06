@@ -46,3 +46,23 @@ test('invalid rollback inputs are rejected', () => {
   assert.throws(() => findKestrelContactRollbacks(null, new Map()), TypeError);
   assert.throws(() => findKestrelContactRollbacks([], []), TypeError);
 });
+
+test('a player can escape a pre-existing overlap without being pinned in place', () => {
+  const before = new Map([['a', pos(0)], ['b', pos(0.2)]]);
+  const after = [{ id: 'a', ...pos(-0.1) }, { id: 'b', ...pos(0.2) }];
+  assert.deepEqual(findKestrelContactRollbacks(after, before), []);
+});
+
+test('a player cannot deepen a pre-existing overlap', () => {
+  const before = new Map([['a', pos(0)], ['b', pos(0.2)]]);
+  const after = [{ id: 'a', ...pos(0.05) }, { id: 'b', ...pos(0.2) }];
+  assert.deepEqual(findKestrelContactRollbacks(after, before), [
+    { id: 'a', x: 0, y: 0, z: 0 }
+  ]);
+});
+
+test('missing pre-tick player positions are rejected', () => {
+  assert.throws(() => findKestrelContactRollbacks(
+    [{ id: 'a', ...pos(0) }], new Map()
+  ), TypeError);
+});

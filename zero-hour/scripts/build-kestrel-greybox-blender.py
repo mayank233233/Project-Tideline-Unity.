@@ -341,6 +341,23 @@ def build_central_court():
             add_box("Transformer cooling fin",
                     (x + offset, y + 0.25, z - depth / 2 - 0.12),
                     (0.22, height * 0.72, 0.32), "Metal")
+            # Matching rear fins give the bank a readable industrial profile from either route.
+            add_box("Transformer rear cooling fin",
+                    (x + offset, y + 0.25, z + depth / 2 + 0.12),
+                    (0.22, height * 0.72, 0.32), "Metal")
+        # High-voltage insulator stacks and bus rails are visual-only details.
+        # They remain untagged so they cannot silently enter player collision exports.
+        for offset in (-width * 0.28, 0.0, width * 0.28):
+            add_cylinder("Transformer ceramic insulator base",
+                         (x + offset, y + height + 0.34, z), 0.34, 0.68, "PaintedMetal", 8)
+            add_cylinder("Transformer ceramic insulator crown",
+                         (x + offset, y + height + 0.78, z), 0.22, 0.24, "Rubber", 8)
+        add_box("Transformer busbar front",
+                (x, y + height + 0.94, z - depth * 0.20),
+                (width * 0.78, 0.18, 0.22), "Warning")
+        add_box("Transformer busbar rear",
+                (x, y + height + 0.94, z + depth * 0.20),
+                (width * 0.78, 0.18, 0.22), "Warning")
     add_box("Switch court overhead gantry", (76, 9.0, 60), (26, 0.7, 1.2), "Metal")
     for x in (64, 88):
         add_box("Switch court gantry support", (x, 4.5, 60), (0.9, 9, 0.9), "DarkMetal", blocker=True)

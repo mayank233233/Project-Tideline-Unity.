@@ -5,6 +5,7 @@ import { FixedStepClock } from './fixed-step-clock.js';
 import { parseServerMessage } from './server-message.js';
 import { wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from '../shared/network-limits.js';
 import { stepMovement } from '../shared/movement.js';
+import { createKestrelMovementProfile } from '../shared/kestrel-movement.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -162,12 +163,14 @@ async function startGameClient() {
   const previewMode = urlParams.get('autostart') === '1';
   const captureMode = previewMode || urlParams.get('capture') === '1';
   const ciSmokeMode = urlParams.get('ci-smoke') === '1';
-  const environmentVersion = urlParams.get('scene') === 'm08' ? 'm08' : 'm09';
-  const sceneLabel = environmentVersion.toUpperCase();
+  const selectedMapId = urlParams.get('map') === 'kestrel-lock' ? 'kestrel-lock' : 'training-range';
+  const isKestrel = selectedMapId === 'kestrel-lock';
+  const environmentVersion = isKestrel ? 'kestrel' : (urlParams.get('scene') === 'm08' ? 'm08' : 'm09');
+  const sceneLabel = isKestrel ? 'KESTREL LOCK' : environmentVersion.toUpperCase();
   const brandSubtitle = document.querySelector('.brand small');
-  if (brandSubtitle) brandSubtitle.textContent = 'INDUSTRIAL RANGE // ' + sceneLabel;
+  if (brandSubtitle) brandSubtitle.textContent = isKestrel ? 'KESTREL LOCK // COMPETITIVE GREYBOX' : 'INDUSTRIAL RANGE // ' + sceneLabel;
   const footerLabel = document.querySelector('.footer span:last-child');
-  if (footerLabel) footerLabel.textContent = 'LOCAL PRACTICE BUILD · ORIGINAL ' + sceneLabel + ' BLENDER ASSETS';
+  if (footerLabel) footerLabel.textContent = isKestrel ? 'MAP MOVEMENT TEST · ORIGINAL BLENDER GEOMETRY' : 'LOCAL PRACTICE BUILD · ORIGINAL ' + sceneLabel + ' BLENDER ASSETS';
   const allowedScales = [1, 1.5, 2, 2.5, 3];
   let savedScale = 2;
   try {
@@ -200,7 +203,7 @@ async function startGameClient() {
   scene.fogStart = 23;
   scene.fogEnd = 62;
 
-  const camera = new BABYLON.UniversalCamera('player-camera', new BABYLON.Vector3(0, 1.65, 8.5), scene);
+  const camera = new BABYLON.UniversalCamera('player-camera', isKestrel ? new BABYLON.Vector3(12, 1.65, 60) : new BABYLON.Vector3(0, 1.65, 8.5), scene);
   camera.inputs.clear();
   camera.fov = 1.08;
   camera.minZ = 0.08;
@@ -231,13 +234,43 @@ async function startGameClient() {
     captureContract: { scene: environmentVersion, cameraPosition: [0, 1.65, 8.5], cameraFov: 1.08, renderScale }
   };
 
-  const surfaceMaps = await loadSurfaceMaps(scene, environmentVersion);
+  const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'm09' : environmentVersion);
   let m08;
   try {
     m08 = await loadEnvironmentAssets(scene, surfaceMaps, environmentVersion);
   } catch (error) {
     engine.dispose();
     throw new Error(environmentVersion.toUpperCase() + ' environment import failed: ' + (error && error.message ? error.message : error));
+  }
+  let kestrelMovementProfile = null;
+  if (isKestrel) {
+    const [surfaceResponse, blockerResponse] = await Promise.all([
+      fetch('./assets/kestrel/kestrel_lock_collision.json', { cache: 'no-cache' }),
+      fetch('./assets/kestrel/kestrel_lock_blockers.json', { cache: 'no-cache' })
+    ]);
+    if (!surfaceResponse.ok || !blockerResponse.ok) {
+      engine.dispose();
+      throw new Error('Kestrel collision payloads failed to load.');
+    }
+    const [surfaceData, blockerData] = await Promise.all([
+      surfaceResponse.json(), blockerResponse.json()
+    ]);
+    kestrelMovementProfile = createKestrelMovementProfile(surfaceData, blockerData);
+  }
+  if (isKestrel) {
+    const eyebrow = menu?.querySelector('.panel-eyebrow');
+    const heading = menu?.querySelector('h1');
+    const subtitle = menu?.querySelector('.subtitle');
+    const copy = menu?.querySelector('.panel-copy');
+    if (eyebrow) eyebrow.textContent = 'KESTREL LOCK // MAP TEST';
+    if (heading) heading.innerHTML = 'KESTREL <span>LOCK</span>';
+    if (subtitle) subtitle.textContent = 'Competitive map greybox with server-authoritative 3D movement.';
+    if (copy) copy.textContent = 'Two-player movement validation on authored routes, ramps and cover. Objectives, weapons and round rules are not implemented yet.';
+    if (startButton) startButton.textContent = 'ENTER KESTREL LOCK';
+    const mission = document.querySelector('.mission-label');
+    if (mission) mission.textContent = 'MAP TEST / KESTREL LOCK';
+    const objective = document.querySelector('.objective');
+    if (objective) objective.firstChild.textContent = 'Validate routes and movement ';
   }
   window.__zeroHour.assetLoaded = true;
   window.__zeroHour.environmentMeshCount = m08.meshCount;
@@ -316,6 +349,7 @@ async function startGameClient() {
     if (
       !message || message.type !== 'snapshot' ||
       message.sessionId !== network.sessionId ||
+      message.mapId !== selectedMapId ||
       !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
       !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 || message.serverTime <= network.lastServerTime ||
       !Array.isArray(message.players) || message.players.length < 1 || message.players.length > 4
@@ -329,10 +363,12 @@ async function startGameClient() {
     let localPlayer = null;
     for (const player of message.players) {
       if (
-        !player || typeof player.id !== 'string' || Object.keys(player).length !== 5 ||
+        !player || typeof player.id !== 'string' ||
+        Object.keys(player).length !== (isKestrel ? 6 : 5) ||
         !/^[a-f0-9]{16}$/.test(player.id) || ids.has(player.id) ||
-        !Number.isFinite(player.x) || Math.abs(player.x) > 12.9 ||
-        !Number.isFinite(player.z) || Math.abs(player.z) > 12.9 ||
+        !Number.isFinite(player.x) || (isKestrel ? (player.x < 0 || player.x > 160) : Math.abs(player.x) > 12.9) ||
+        !Number.isFinite(player.z) || (isKestrel ? (player.z < 0 || player.z > 120) : Math.abs(player.z) > 12.9) ||
+        (isKestrel && (!Number.isFinite(player.y) || player.y < -4 || player.y > 8)) ||
         !Number.isFinite(player.yaw) || player.yaw < -Math.PI || player.yaw > Math.PI ||
         !Number.isSafeInteger(player.lastProcessedInputSequence) ||
         player.lastProcessedInputSequence < 0
@@ -358,11 +394,14 @@ async function startGameClient() {
     try {
       if (!network.prediction) {
         network.prediction = new ClientPrediction({
-          position: { x: localPlayer.x, z: localPlayer.z }
+          position: isKestrel
+            ? { x: localPlayer.x, y: localPlayer.y, z: localPlayer.z }
+            : { x: localPlayer.x, z: localPlayer.z },
+          movementStep: isKestrel ? kestrelMovementProfile.step : null
         });
       }
       network.prediction.reconcile(
-        { x: localPlayer.x, z: localPlayer.z },
+        isKestrel ? { x: localPlayer.x, y: localPlayer.y, z: localPlayer.z } : { x: localPlayer.x, z: localPlayer.z },
         localPlayer.lastProcessedInputSequence
       );
       if (ciSmokeMode) {
@@ -392,12 +431,12 @@ async function startGameClient() {
       let entry = network.remotePlayers.get(player.id);
       if (!entry) {
         entry = createRemotePlayer(player.id);
-        entry.root.position.set(player.x, 0, player.z);
+        entry.root.position.set(player.x, isKestrel ? player.y : 0, player.z);
         entry.root.rotation.y = player.yaw;
         network.remotePlayers.set(player.id, entry);
       }
       entry.snapshots.push(
-        { sequence: message.sequence, serverTime: message.serverTime, x: player.x, z: player.z, yaw: player.yaw },
+        { sequence: message.sequence, serverTime: message.serverTime, x: player.x, ...(isKestrel ? { y: player.y } : {}), z: player.z, yaw: player.yaw },
         performance.now()
       );
     }
@@ -440,8 +479,8 @@ async function startGameClient() {
       network.initialMessageSent = true;
       try {
         socket.send(JSON.stringify(mode === 'create'
-          ? { type: 'create' }
-          : { type: 'join', sessionId: code }));
+          ? { type: 'create', mapId: selectedMapId }
+          : { type: 'join', sessionId: code, mapId: selectedMapId }));
       } catch (error) {
         network.lastSocketError = String(error && error.message ? error.message : error);
         setNetworkStatus('SESSION REQUEST SEND FAILED');
@@ -461,7 +500,8 @@ async function startGameClient() {
       if (message.type === 'created' || message.type === 'joined') {
         if (
           message.type !== (mode === 'create' ? 'created' : 'joined') ||
-          Object.keys(message).length !== 3 ||
+          Object.keys(message).length !== 4 ||
+          message.mapId !== selectedMapId ||
           !/^[A-F0-9]{12}$/.test(message.sessionId || '') ||
           (mode === 'join' && message.sessionId !== code) ||
           !/^[a-f0-9]{16}$/.test(message.playerId || '') ||
@@ -594,7 +634,7 @@ async function startGameClient() {
     return ticks;
   }
 
-  const targetPositions = [
+  const targetPositions = isKestrel ? [] : [
     [-5.7, 1.55, -8.4], [0, 1.9, -11], [5.7, 1.55, -8.4],
     [-9, 1.5, -1.2], [9, 1.5, -1.2], [0, 1.55, -2.2]
   ];
@@ -717,13 +757,21 @@ async function startGameClient() {
 
   function move(dt) {
     const movement = input.getMovement();
-    const next = stepMovement(
-      { x: camera.position.x, z: camera.position.z },
-      movement,
-      input.yaw,
-      dt
-    );
+    const next = isKestrel
+      ? kestrelMovementProfile.step(
+        { x: camera.position.x, y: camera.position.y - 1.65, z: camera.position.z },
+        { ...movement, yaw: input.yaw },
+        dt
+      )
+      : stepMovement(
+        { x: camera.position.x, z: camera.position.z },
+        movement,
+        input.yaw,
+        dt
+      );
+    if (!next) return;
     camera.position.x = next.x;
+    if (isKestrel) camera.position.y = next.y + 1.65;
     camera.position.z = next.z;
   }
   function say(message, ms) {
@@ -881,6 +929,7 @@ async function startGameClient() {
         if (!ciSmokeMode) advanceNetworkSimulation(frameElapsedMs / 1000, now);
         const predicted = network.prediction.predictedPosition;
         camera.position.x = predicted.x;
+        if (isKestrel) camera.position.y = predicted.y + 1.65;
         camera.position.z = predicted.z;
       }
     } else if (state.playing && !state.paused) {
@@ -890,6 +939,7 @@ async function startGameClient() {
       const sample = entry.snapshots.sample(now, entry.sample);
       if (!sample) continue;
       entry.root.position.x = sample.x;
+      if (isKestrel && Number.isFinite(sample.y)) entry.root.position.y = sample.y;
       entry.root.position.z = sample.z;
       entry.root.rotation.y = sample.yaw;
     }

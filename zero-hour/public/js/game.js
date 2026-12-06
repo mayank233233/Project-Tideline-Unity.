@@ -2,6 +2,7 @@ import { InputController } from './input.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
 import { FixedStepClock } from './fixed-step-clock.js';
+import { parseServerMessage } from './server-message.js';
 import { isBackpressured, MAX_BUFFERED_BYTES } from '../shared/network-limits.js';
 import { stepMovement } from '../shared/movement.js';
 
@@ -316,6 +317,7 @@ async function startGameClient() {
       !message || message.type !== 'snapshot' ||
       message.sessionId !== network.sessionId ||
       !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
+      !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 ||
       !Array.isArray(message.players) || message.players.length < 1 || message.players.length > 4
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
@@ -327,7 +329,7 @@ async function startGameClient() {
     let localPlayer = null;
     for (const player of message.players) {
       if (
-        !player || typeof player.id !== 'string' ||
+        !player || typeof player.id !== 'string' || Object.keys(player).length !== 5 ||
         !/^[a-f0-9]{16}$/.test(player.id) || ids.has(player.id) ||
         !Number.isFinite(player.x) || Math.abs(player.x) > 12.9 ||
         !Number.isFinite(player.z) || Math.abs(player.z) > 12.9 ||
@@ -442,13 +444,16 @@ async function startGameClient() {
     socket.addEventListener('message', event => {
       if (network.socket !== socket) return;
       let message;
-      try { message = JSON.parse(event.data); }
-      catch { socket.close(1007, 'Invalid server JSON'); return; }
+      try { message = parseServerMessage(event.data); }
+      catch { socket.close(1007, 'Invalid server message'); return; }
       network.receivedMessageCount++;
       network.lastReceivedMessageType = message && message.type ? message.type : 'unknown';
       if (message.type === 'created' || message.type === 'joined') {
         if (
+          message.type !== (mode === 'create' ? 'created' : 'joined') ||
+          Object.keys(message).length !== 3 ||
           !/^[A-F0-9]{6}$/.test(message.sessionId || '') ||
+          (mode === 'join' && message.sessionId !== code) ||
           !/^[a-f0-9]{16}$/.test(message.playerId || '') ||
           network.connected
         ) {
@@ -476,7 +481,11 @@ async function startGameClient() {
         } else {
           setNetworkStatus('SERVER ERROR · ' + code);
         }
-      } else if (message.type !== 'player-joined' && message.type !== 'player-left') {
+      } else if (message.type === 'player-joined' || message.type === 'player-left') {
+        if (Object.keys(message).length !== 2 || !/^[a-f0-9]{16}$/.test(message.id || '')) {
+          socket.close(1002, 'Invalid player event');
+        }
+      } else {
         socket.close(1002, 'Unknown server message');
       }
     });

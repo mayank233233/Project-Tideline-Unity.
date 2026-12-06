@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
+  buildKestrelBlockerIndex,
   buildKestrelSurfaceIndex,
   isKestrelPlayerOverlappingBlocker,
   sampleKestrelWalkableHeight,
@@ -63,6 +64,7 @@ test('collision export rejects malformed and degenerate data', () => {
 
 test('Kestrel structural and cover blockers are exported as explicit oriented boxes', () => {
   assert.equal(validateKestrelBlockerData(blockerData), blockerData);
+  assert.equal(buildKestrelBlockerIndex(blockerData).boxCount, blockerData.boxCount);
   assert.ok(blockerData.boxCount >= 20);
   assert.equal(blockerData.boxCount, blockerData.boxes.length);
   assert.ok(blockerData.boxes.some(box => Math.abs(box.yaw) > 0.01),
@@ -77,10 +79,11 @@ test('player capsule overlap respects blocker height and horizontal radius', () 
     boxCount: 1,
     boxes: [{ name: 'test wall', center: [0, 1, 0], halfExtents: [2, 1, 0.2], yaw: 0 }]
   };
-  assert.equal(isKestrelPlayerOverlappingBlocker(data, 0, 0, 0, 0.3, 1.8), true);
-  assert.equal(isKestrelPlayerOverlappingBlocker(data, 0, 2.1, 0, 0.3, 1.8), false);
-  assert.equal(isKestrelPlayerOverlappingBlocker(data, 0, 0, 0.6, 0.3, 1.8), false);
-  assert.equal(isKestrelPlayerOverlappingBlocker(data, 2.25, 0, 0, 0.3, 1.8), true);
+  const index = buildKestrelBlockerIndex(data);
+  assert.equal(isKestrelPlayerOverlappingBlocker(index, 0, 0, 0, 0.3, 1.8), true);
+  assert.equal(isKestrelPlayerOverlappingBlocker(index, 0, 2.1, 0, 0.3, 1.8), false);
+  assert.equal(isKestrelPlayerOverlappingBlocker(index, 0, 0, 0.6, 0.3, 1.8), false);
+  assert.equal(isKestrelPlayerOverlappingBlocker(index, 2.25, 0, 0, 0.3, 1.8), true);
 });
 
 test('rotated blocker boxes transform player positions into authored local space', () => {
@@ -91,8 +94,9 @@ test('rotated blocker boxes transform player positions into authored local space
     boxCount: 1,
     boxes: [{ name: 'rotated wall', center: [10, 1, 10], halfExtents: [2, 1, 0.2], yaw: Math.PI / 2 }]
   };
-  assert.equal(isKestrelPlayerOverlappingBlocker(data, 10, 0, 11.9, 0.3, 1.8), true);
-  assert.equal(isKestrelPlayerOverlappingBlocker(data, 11.9, 0, 10, 0.3, 1.8), false);
+  const index = buildKestrelBlockerIndex(data);
+  assert.equal(isKestrelPlayerOverlappingBlocker(index, 10, 0, 11.9, 0.3, 1.8), true);
+  assert.equal(isKestrelPlayerOverlappingBlocker(index, 11.9, 0, 10, 0.3, 1.8), false);
 });
 
 test('blocker validation rejects non-finite and non-positive extents', () => {

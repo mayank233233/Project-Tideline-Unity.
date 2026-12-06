@@ -117,16 +117,16 @@ function requestUpgrade(origin) {
         'Sec-WebSocket-Version: 13'
       ];
       if (origin) headers.push('Origin: ' + origin);
-      socket.write(headers.join('\\r\\n') + '\\r\\n\\r\\n');
+      socket.write(headers.join('\r\n') + '\r\n\r\n');
     });
 
     socket.on('data', chunk => {
       response += chunk.toString();
-      const headerEnd = response.indexOf('\\r\\n\\r\\n');
+      const headerEnd = response.indexOf('\r\n\r\n');
       if (headerEnd === -1 || settled) return;
       settled = true;
       clearTimeout(timer);
-      const statusLine = response.slice(0, headerEnd).split('\\r\\n', 1)[0];
+      const statusLine = response.slice(0, headerEnd).split('\r\n', 1)[0];
       socket.destroy();
       resolve(statusLine);
     });

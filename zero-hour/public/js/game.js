@@ -439,20 +439,34 @@ async function startGameClient() {
         : objective.siteId === 'site_b'
           ? 'SITE B · SPILLWAY CONTROL'
           : null;
-      let objectiveText = 'RESTORE A RELAY · HOLD E';
+      const localTeam = message.players.find(player => player.id === network.playerId)?.team ?? network.team;
+      const isAttacker = localTeam === 'attackers';
+      let objectiveText = isAttacker
+        ? 'RESTORE A RELAY · HOLD INTERACT'
+        : 'WAIT FOR AN ATTACKER TO RESTORE A RELAY';
       let progressText = 'CHOOSE EITHER RELAY';
       let progressPercent = 0;
       if (objective.phase === 'arming') {
-        objectiveText = 'RESTORING ' + siteLabel + ' · HOLD E';
+        objectiveText = isAttacker
+          ? 'RESTORING ' + siteLabel + ' · HOLD INTERACT'
+          : 'INTERRUPT ATTACKER AT ' + siteLabel;
         progressText = (objective.progressMs / 1000).toFixed(1) + ' / 4.0 SEC';
         progressPercent = objective.progressMs / 4000 * 100;
       } else if (objective.phase === 'active') {
         const remainingMs = Math.max(0, objective.deadlineAt - message.serverTime);
-        objectiveText = siteLabel + ' RESTORED · DEFEND THE RELAY';
-        progressText = 'STABILIZING · ' + Math.ceil(remainingMs / 1000) + ' SEC';
-        progressPercent = (1 - remainingMs / 35000) * 100;
+        objectiveText = isAttacker
+          ? siteLabel + ' RESTORED · DEFEND THE RELAY'
+          : 'ISOLATE ' + siteLabel + ' · HOLD INTERACT';
+        progressText = isAttacker
+          ? 'STABILIZING · ' + Math.ceil(remainingMs / 1000) + ' SEC'
+          : '0.0 / 4.0 SEC · CONTEST IF ATTACKERS APPROACH';
+        progressPercent = isAttacker
+          ? (1 - remainingMs / 35000) * 100
+          : 0;
       } else if (objective.phase === 'disarming') {
-        objectiveText = 'ISOLATING ' + siteLabel + ' · HOLD E';
+        objectiveText = isAttacker
+          ? 'CONTEST ' + siteLabel + ' TO INTERRUPT ISOLATION'
+          : 'ISOLATING ' + siteLabel + ' · HOLD INTERACT';
         progressText = (objective.progressMs / 1000).toFixed(1) + ' / 4.0 SEC';
         progressPercent = objective.progressMs / 4000 * 100;
       } else if (objective.phase === 'complete') {

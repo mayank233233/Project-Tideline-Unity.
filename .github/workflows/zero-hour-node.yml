@@ -1,5 +1,9 @@
 name: ZERO HOUR automated and browser tests
 
+concurrency:
+  group: zero-hour-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -23,6 +27,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Node.js 18
         uses: actions/setup-node@v4
         with:
@@ -126,7 +132,22 @@ jobs:
             echo "Artist assets already committed."
           else
             git commit -m "Persist generated ZERO HOUR M0.9 Blender environment assets"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            # Rebase generated outputs onto the latest branch tip rather than
+            # failing when a source commit lands while the asset job is running.
+            for attempt in 1 2 3; do
+              git fetch origin "${GITHUB_REF_NAME}"
+              if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${GITHUB_REF_NAME}"; then
+                echo "Remote branch no longer contains the workflow source commit; refusing to overwrite it."
+                exit 1
+              fi
+              git rebase "origin/${GITHUB_REF_NAME}"
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                exit 0
+              fi
+              echo "Branch advanced during asset push (attempt ${attempt}/3); retrying against its latest tip."
+            done
+            echo "Could not persist generated assets after three fast-forward-safe attempts."
+            exit 1
           fi
       - name: Stop local ZERO HOUR server
         if: always()

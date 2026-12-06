@@ -35,15 +35,15 @@ test('Kestrel movement advances on authored ground and normalizes diagonal input
 test('Kestrel movement slides along a blocker instead of stopping both axes', () => {
   const surface = flatSurface();
   const block = blockers([{
-    name: 'test wall', center: [0, 0.9, 0], halfExtents: [0.2, 0.9, 1], yaw: 0
+    name: 'test wall', center: [0, 0.9, 0], halfExtents: [0.2, 0.9, 3], yaw: 0
   }]);
   const result = stepKestrelMovement(
-    { x: -0.55, y: 0, z: 1.2 },
+    { x: -0.55, y: 0, z: 0.5 },
     { forward: 1, strafe: 1 }, 0, 0.05, surface, block
   );
   assert.ok(result);
   assert.ok(result.x < -0.3, 'wall should block X movement');
-  assert.ok(result.z < 1.2, 'unblocked Z movement should slide');
+  assert.ok(result.z < 0.5, 'unblocked Z movement should slide');
 });
 
 test('Kestrel movement rejects voids, excessive floor changes and invalid fixed steps', () => {

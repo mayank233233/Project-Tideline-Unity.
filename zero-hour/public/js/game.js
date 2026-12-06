@@ -265,7 +265,7 @@ async function startGameClient() {
   const network = {
     socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
     sequence: 0, lastSend: 0, lastServerSnapshotSequence: -1,
-    prediction: null, remotePlayers: new Map()
+    tickAccumulator: 0, prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
   remoteBodyMaterial.diffuseColor = new BABYLON.Color3(0.22, 0.48, 0.43);
@@ -355,6 +355,7 @@ async function startGameClient() {
     network.sequence = 0;
     network.lastSend = 0;
     network.lastServerSnapshotSequence = -1;
+    network.tickAccumulator = 0;
     network.prediction = null;
     removeRemotePlayers();
     setNetworkStatus('CONNECTING TO SESSION SERVER…');
@@ -367,6 +368,7 @@ async function startGameClient() {
         : { type: 'join', sessionId: code }));
     });
     socket.addEventListener('message', event => {
+      if (network.socket !== socket) return;
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
       if (message.type === 'created' || message.type === 'joined') {
@@ -391,6 +393,7 @@ async function startGameClient() {
       network.playerId = null;
       network.sessionId = null;
       network.prediction = null;
+      network.tickAccumulator = 0;
       network.lastServerSnapshotSequence = -1;
       removeRemotePlayers();
       setNetworkStatus('DISCONNECTED · LOCAL PRACTICE AVAILABLE');
@@ -709,8 +712,16 @@ async function startGameClient() {
       if (state.frameSamples.length > 300) state.frameSamples.shift();
     }
     if (network.connected) {
-      sendNetworkInput(now);
       if (network.prediction) {
+        // Accumulate wall-clock frame time, but simulate only fixed 50 ms commands.
+        // A four-tick cap bounds catch-up bursts and stays below the 30 msg/s guard.
+        network.tickAccumulator += Math.min(0.2, frameElapsedMs / 1000);
+        let simulatedTicks = 0;
+        while (network.tickAccumulator >= 0.05 && simulatedTicks < 4) {
+          sendNetworkInput(now, true);
+          network.tickAccumulator -= 0.05;
+          simulatedTicks++;
+        }
         const predicted = network.prediction.predictedPosition;
         camera.position.x = predicted.x;
         camera.position.z = predicted.z;

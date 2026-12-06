@@ -1,6 +1,6 @@
 # ZERO HOUR — Competitive multiplayer FPS (project status)
 
-ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build contains an early authoritative multiplayer session service and a separate network-test page alongside the Babylon.js WebGL 1 environment renderer. It is **not** yet a complete competitive shooter: the 3D renderer is not network-integrated, and matchmaking, teams, rounds, objectives, production maps, and the final visual standard are not implemented. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md) and [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md).
+ZERO HOUR is being developed as a competitive multiplayer first-person shooter. The industrial shooting range is a development and testing environment, not the intended game. The current browser build connects the Babylon.js WebGL 1 renderer to an early authoritative WebSocket session service, with server-owned movement, remote snapshot interpolation, client prediction and input-acknowledged reconciliation. The current slice is still a prototype: production character models, animation, matchmaking, teams, rounds, objectives, competitive maps, combat replication and public-server security are not implemented. See [the project charter](docs/ZERO_HOUR_PROJECT_CHARTER.md), [M1.0 multiplayer foundation plan](docs/M1.0_MULTIPLAYER_FOUNDATION.md), and [M1.2 prediction/reconciliation design](docs/M1.2_PREDICTION_RECONCILIATION.md).
 
 M0.3–M0.9 are historical renderer and environment-prototype milestones. They do not constitute acceptance of the final game.
 
@@ -84,7 +84,7 @@ A passing SwiftShader check is not a GMA 3100 test. Windows 8.1 browser compatib
 
 ## Current implementation boundary
 
-The browser runtime has an authoritative WebSocket session service and a separate two-client network-test page. The Babylon.js practice scene is still a local environment and is not integrated with replicated player entities. Matchmaking, teams, rounds, objectives, production maps, and production-ready character/network replication remain unimplemented. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
+The main Babylon.js practice scene is connected to the authoritative WebSocket session service. It predicts the local player's fixed-step movement, replays unacknowledged inputs after server snapshots, and interpolates remote-player snapshots. The separate two-client network-test page remains a protocol utility. Matchmaking, teams, rounds, objectives, production maps, combat replication, lag compensation, production-ready character/animation replication, and public-server security remain unimplemented. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
 
 
 ## M0.7 — Environment art overhaul (focused service-bay section)
@@ -162,8 +162,17 @@ Automated tests cover two-client session creation/join, server-side movement int
 
 ## M1.1 — Babylon.js networked player prototype
 
-The main Babylon.js page now exposes create/join/leave controls for private six-character sessions. Once connected, the browser sends sequenced movement intent at 20 Hz; it does not submit player positions. The server integrates movement in the same forward-negative-Z coordinate convention as the existing camera and applies the practice-range boundary/obstacle checks. The local camera follows its authoritative server position with smoothing. Other session members appear as low-cost capsule placeholders and interpolate toward 20 Hz server snapshots.
+The main Babylon.js page exposes create/join/leave controls for private six-character sessions. The browser sends one sequenced movement command per 50 ms simulation tick; it does not submit player positions. The server integrates one queued command per tick using the shared movement/collision module and publishes the last processed input sequence in each player's snapshot. The client predicts the local position immediately, drops acknowledged commands on snapshots, and replays the remaining commands from the authoritative position. Other session members appear as low-cost capsule placeholders and interpolate toward 20 Hz server snapshots.
 
 The existing offline practice mode remains available when no session is connected. The separate `/multiplayer-test.html` page remains a protocol test utility. This milestone proves basic shared player presence and movement in the 3D renderer only; it does not implement production character models, animation, weapons, teams, rounds, objectives, matchmaking, lag compensation, prediction/reconciliation, or secure public hosting.
 
 To test locally, open the main game in two tabs. In the first, choose CREATE SESSION; copy the six-character code into the second tab and choose JOIN. Press ENTER TRAINING BAY in both tabs and move with WASD. The server is currently bound to localhost by default, so this is a same-machine test unless the host is deliberately configured for a trusted LAN.
+
+
+## M1.2 — Fixed-step client prediction and reconciliation
+
+Client and server now share the same pure movement/collision implementation. The browser simulates one 50 ms command immediately and retains it in a bounded pending-input history. A bounded frame-time accumulator keeps the local simulation at 20 Hz even when rendering does not line up exactly with 50 ms intervals; catch-up is limited to four ticks per frame. Every command has a strictly increasing sequence number.
+
+The server accepts strictly consecutive commands into a bounded FIFO, consumes at most one command per 20 Hz tick, and publishes `lastProcessedInputSequence` in that player's snapshots. Commands that remain queued for more than 250 ms are consumed and acknowledged without applying movement. This prevents stale bursts from moving a player after a long stall. The client reconciles to the authoritative snapshot, removes commands through the acknowledgement, then replays all still-pending commands with the same shared movement function. Stale acknowledgements are ignored; acknowledgements for unsent commands are rejected.
+
+Automated tests cover prediction, correction/replay, monotonic acknowledgement behavior, future acknowledgements, sequence gaps, bounded pending history, FIFO server processing, one-tick movement semantics, stale queued-command expiry, duplicate sequence rejection, two-client replication, and existing browser smoke checks. CI results use SwiftShader and do not demonstrate hardware frame rate or internet latency performance.

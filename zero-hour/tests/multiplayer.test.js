@@ -837,6 +837,95 @@ test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respaw
   }
 });
 
+
+test('Kestrel 5v5 server requires an in-range active hold to restore Site A', async t => {
+  const objectivePort = port + 8000;
+  const objectiveBase = 'http://127.0.0.1:' + objectivePort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...process.env, NODE_ENV: 'test', ZERO_HOUR_TEST_OBJECTIVE: '1',
+      HOST: '127.0.0.1', PORT: String(objectivePort)
+    },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(objectiveBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel objective authority server did not start');
+  const clients = await Promise.all(Array.from({ length: 11 }, () =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket('ws://127.0.0.1:' + objectivePort + '/ws');
+      socket.once('open', () => resolve(socket));
+      socket.once('error', reject);
+    })
+  ));
+  t.after(() => { for (const socket of clients) socket.close(); });
+
+  const createdPromise = waitMessage(clients[0], message => message.type === 'created');
+  clients[0].send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  for (let index = 1; index < 10; index++) {
+    const joinedPromise = waitMessage(clients[index], message => message.type === 'joined');
+    clients[index].send(JSON.stringify({
+      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+    }));
+    await joinedPromise;
+  }
+
+  const firstLive = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.round?.phase === 'live' && message.objective?.phase === 'idle'
+  );
+  const attacker = firstLive.players.find(player => player.id === created.playerId);
+  assert.equal(attacker.team, 'attackers');
+  assert.deepEqual([attacker.x, attacker.y, attacker.z], [116.5, 1, 23]);
+
+  let latest = firstLive;
+  let sequence = 0;
+  for (let tick = 0; tick < 110 && latest.objective.phase !== 'active'; tick++) {
+    sequence++;
+    const ack = waitMessage(clients[1], message =>
+      message.type === 'snapshot' &&
+      message.players.some(player => player.id === created.playerId &&
+        player.lastProcessedInputSequence === sequence),
+      1200
+    );
+    clients[0].send(JSON.stringify({
+      type: 'input', sequence, forward: 0, strafe: 0, yaw: 0,
+      pitch: 0, interact: true
+    }));
+    latest = await ack;
+  }
+
+  assert.equal(latest.objective.phase, 'active');
+  assert.equal(latest.objective.siteId, 'site_a');
+  assert.equal(latest.objective.result, null);
+  assert.ok(latest.objective.deadlineAt > latest.serverTime);
+  assert.equal(latest.round.phase, 'live');
+
+  sequence++;
+  const releaseAck = waitMessage(clients[1], message =>
+    message.type === 'snapshot' &&
+    message.players.some(player => player.id === created.playerId &&
+      player.lastProcessedInputSequence === sequence),
+    1200
+  );
+  clients[0].send(JSON.stringify({
+    type: 'input', sequence, forward: 0, strafe: 0, yaw: 0,
+    pitch: 0, interact: false
+  }));
+  const released = await releaseAck;
+  assert.equal(released.objective.phase, 'active',
+    'releasing the interaction does not undo an already restored relay');
+});
+
 test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
   const contactPort = port + 2000;
   const contactBase = 'http://127.0.0.1:' + contactPort;

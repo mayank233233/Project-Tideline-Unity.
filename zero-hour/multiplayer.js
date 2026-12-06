@@ -10,6 +10,11 @@ import {
   advanceKestrelRound,
   finishKestrelRound
 } from './public/shared/kestrel-rounds.js';
+import {
+  KESTREL_OBJECTIVE_RULES,
+  createKestrelObjectiveState,
+  advanceKestrelObjective
+} from './public/shared/kestrel-objectives.js';
 import { consumeRateLimit } from './public/shared/rate-limit.js';
 import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
 
@@ -22,6 +27,15 @@ export const TICK_MS = 50;
 const KESTREL_LAYOUT = JSON.parse(readFileSync(
   new URL('./maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
 ));
+const KESTREL_OBJECTIVE_SITES = Object.freeze(['site_a', 'site_b'].map(id => {
+  const site = KESTREL_LAYOUT.sites.find(entry => entry.id === id);
+  const node = KESTREL_LAYOUT.nodes.find(entry => entry.id === id);
+  if (!site || !node ||
+      ![node.x, node.elevationM, node.z].every(Number.isFinite)) {
+    throw new TypeError('Kestrel objective layout must define finite authored coordinates for ' + id);
+  }
+  return Object.freeze({ id, x: node.x, y: node.elevationM, z: node.z });
+}));
 const KESTREL_TEAM_NAMES = Object.freeze(['attackers', 'defenders']);
 const AUTHORED_KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team => {
   const points = KESTREL_LAYOUT.teamSpawns?.[team];
@@ -41,6 +55,15 @@ const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
       ? [
         Object.freeze({ team: 'attackers', x: 80, y: 0, z: 60 }),
         Object.freeze({ team: 'defenders', x: 80, y: 0, z: 50 })
+      ]
+      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE === '1'
+      ? [
+        ...[116.5, 118, 119.5, 121, 122.5].map(x =>
+          Object.freeze({ team: 'attackers', x, y: 1, z: 23 })
+        ),
+        ...[120, 121.5, 123, 124.5, 126].map(x =>
+          Object.freeze({ team: 'defenders', x, y: 2, z: 98 })
+        )
       ]
       : null;
 const KESTREL_SPAWNS = Object.freeze(TEST_KESTREL_SPAWNS ?? AUTHORED_KESTREL_SPAWNS);
@@ -230,7 +253,9 @@ function snapshot(session) {
     sequence: session.sequence,
     serverTime: Math.floor(performance.now()),
     mapId: session.mapId,
-    ...(session.mapId === 'kestrel-lock' ? { round: session.round } : {}),
+    ...(session.mapId === 'kestrel-lock'
+      ? { round: session.round, objective: session.objective }
+      : {}),
     players: Array.from(session.players.values(), player => ({
       id: player.id,
       x: player.x,
@@ -252,11 +277,13 @@ function isCompetitiveKestrelSession(session) {
 function removePlayer(player) {
   const session = player.session;
   if (!session || !session.players.has(player.id)) return;
+  const departingSquad = player.squad;
   session.players.delete(player.id);
   if (Number.isSafeInteger(player.spawnSlot)) session.spawnSlots.delete(player.spawnSlot);
   player.spawnSlot = null;
   player.team = null;
   player.squad = null;
+  player.interactUntil = 0;
   player.session = null;
   if (session.players.size === 0) {
     sessions.delete(session.code);
@@ -268,7 +295,8 @@ function removePlayer(player) {
       session.round,
       Array.from(session.players.values()),
       performance.now(),
-      'forfeit'
+      'forfeit',
+      departingSquad === 'alpha' ? 'bravo' : 'alpha'
     );
   }
   for (const peer of session.players.values()) {
@@ -347,6 +375,7 @@ export function attachMultiplayer(server) {
       player.pitch = 0;
       player.lastFireSequence = 0;
       player.lastFireAt = Number.NEGATIVE_INFINITY;
+      player.interactUntil = 0;
       const spawn = KESTREL_SPAWNS[slot];
       const alphaTeam = session.round?.sidesSwapped ? 'defenders' : 'attackers';
       player.team = spawn.team;
@@ -392,6 +421,7 @@ export function attachMultiplayer(server) {
       alive: true,
       lastFireSequence: 0,
       lastFireAt: Number.NEGATIVE_INFINITY,
+      interactUntil: 0,
       inputQueue: [],
       spawnSlot: null,
       lastReceivedInputSequence: 0,
@@ -459,7 +489,8 @@ export function attachMultiplayer(server) {
         const session = {
           code: sessionCode, mapId, maxPlayers,
           players: new Map(), spawnSlots: new Set(), sequence: 0,
-          round: mapId === 'kestrel-lock' ? createKestrelRoundState() : null
+          round: mapId === 'kestrel-lock' ? createKestrelRoundState() : null,
+          objective: mapId === 'kestrel-lock' ? createKestrelObjectiveState() : null
         };
         sessions.set(sessionCode, session);
         join(player, session);
@@ -567,14 +598,19 @@ export function attachMultiplayer(server) {
       }
 
       if (message.type === 'input') {
+        const hasPitch = Object.hasOwn(message, 'pitch');
+        const hasInteract = Object.hasOwn(message, 'interact');
         if (
           !player.session ||
           !Number.isSafeInteger(message.sequence) ||
           !finiteAxis(message.forward) ||
           !finiteAxis(message.strafe) ||
           !finiteYaw(message.yaw) ||
-          (Object.hasOwn(message, 'pitch') && !finitePitch(message.pitch)) ||
-          Object.keys(message).length !== (Object.hasOwn(message, 'pitch') ? 6 : 5)
+          (hasPitch && !finitePitch(message.pitch)) ||
+          (hasInteract && (
+            player.session.mapId !== 'kestrel-lock' || typeof message.interact !== 'boolean'
+          )) ||
+          Object.keys(message).length !== 5 + (hasPitch ? 1 : 0) + (hasInteract ? 1 : 0)
         ) {
           send(socket, { type: 'error', code: 'INVALID_INPUT' });
           return;
@@ -598,7 +634,8 @@ export function attachMultiplayer(server) {
           forward: message.forward,
           strafe: message.strafe,
           yaw: message.yaw,
-          pitch: Object.hasOwn(message, 'pitch') ? message.pitch : player.pitch,
+          pitch: hasPitch ? message.pitch : player.pitch,
+          interact: hasInteract && message.interact,
           receivedAt: now
         });
         return;
@@ -659,8 +696,17 @@ export function attachMultiplayer(server) {
             if (!command) continue;
             player.lastProcessedInputSequence = command.sequence;
             if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
-            if (!player.alive) continue;
-            if (isCompetitiveKestrelSession(session) && session.round.phase !== 'live') continue;
+            if (!player.alive) {
+              player.interactUntil = 0;
+              continue;
+            }
+            if (isCompetitiveKestrelSession(session) && session.round.phase !== 'live') {
+              player.interactUntil = 0;
+              continue;
+            }
+            player.interactUntil = isCompetitiveKestrelSession(session) && command.interact
+              ? command.receivedAt + KESTREL_OBJECTIVE_RULES.interactionFreshnessMs
+              : 0;
             player.yaw = command.yaw;
             if (session.mapId === 'kestrel-lock') player.pitch = command.pitch;
 
@@ -697,12 +743,43 @@ export function attachMultiplayer(server) {
         }
 
         if (isCompetitiveKestrelSession(session)) {
-          session.round = advanceKestrelRound(
-            session.round,
-            Array.from(session.players.values()),
-            KESTREL_SPAWNS,
-            now
-          );
+          const players = Array.from(session.players.values());
+          const previousRoundNumber = session.round.number;
+          if (session.round.phase === 'live') {
+            const attackersAlive = players.some(player => player.team === 'attackers' && player.alive);
+            const defendersAlive = players.some(player => player.team === 'defenders' && player.alive);
+            if (!attackersAlive || !defendersAlive || players.length < session.maxPlayers) {
+              session.round = advanceKestrelRound(session.round, players, KESTREL_SPAWNS, now);
+            } else {
+              session.objective = advanceKestrelObjective(
+                session.objective, players, KESTREL_OBJECTIVE_SITES, now
+              );
+              if (session.objective.phase === 'complete') {
+                const objectiveSquadWinner = session.objective.result === 'attackers'
+                  ? (session.round.sidesSwapped ? 'bravo' : 'alpha')
+                  : (session.round.sidesSwapped ? 'alpha' : 'bravo');
+                session.round = finishKestrelRound(
+                  session.round, players, now, 'objective', objectiveSquadWinner
+                );
+              } else if (
+                session.objective.phase === 'active' ||
+                session.objective.phase === 'disarming'
+              ) {
+                session.round = { ...session.round, endsAt: session.objective.deadlineAt };
+              } else if (Number.isFinite(session.round.endsAt) && now >= session.round.endsAt) {
+                const defenderSquadWinner = session.round.sidesSwapped ? 'alpha' : 'bravo';
+                session.round = finishKestrelRound(
+                  session.round, players, now, 'time', defenderSquadWinner
+                );
+              }
+            }
+          } else {
+            session.round = advanceKestrelRound(session.round, players, KESTREL_SPAWNS, now);
+          }
+          if (session.round.number > previousRoundNumber) {
+            session.objective = createKestrelObjectiveState();
+            for (const player of players) player.interactUntil = 0;
+          }
         }
 
         // Count every elapsed deadline, including skipped work after a long stall.

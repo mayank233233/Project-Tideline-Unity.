@@ -116,6 +116,7 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
     player.alive = true;
     player.lastFireAt = Number.NEGATIVE_INFINITY;
     player.inputQueue.length = 0;
+    player.interactUntil = 0;
     player.lastProcessedInputSequence = player.lastReceivedInputSequence;
   }
 

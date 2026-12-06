@@ -231,7 +231,7 @@ async function startGameClient() {
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
     renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
-    captureContract: { scene: environmentVersion, cameraPosition: [0, 1.65, 8.5], cameraFov: 1.08, renderScale }
+    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? [12, 1.65, 60] : [0, 1.65, 8.5], cameraFov: 1.08, renderScale }
   };
 
   const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'm09' : environmentVersion);
@@ -352,7 +352,8 @@ async function startGameClient() {
       message.mapId !== selectedMapId ||
       !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
       !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 || message.serverTime <= network.lastServerTime ||
-      !Array.isArray(message.players) || message.players.length < 1 || message.players.length > 4
+      !Array.isArray(message.players) || message.players.length < 1 ||
+      message.players.length > (isKestrel ? 2 : 4)
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
       return;

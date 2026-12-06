@@ -17,12 +17,14 @@ export class SnapshotBuffer {
   push(snapshot, receivedAt) {
     if (!snapshot || !Number.isSafeInteger(snapshot.sequence) || snapshot.sequence <= this.lastSequence) return false;
     if (!Number.isSafeInteger(snapshot.serverTime) || snapshot.serverTime <= 0) return false;
-    if (![snapshot.x, snapshot.z, snapshot.yaw, receivedAt].every(Number.isFinite)) return false;
+    if (![snapshot.x, snapshot.z, snapshot.yaw, receivedAt].every(Number.isFinite) ||
+        (Object.prototype.hasOwnProperty.call(snapshot, 'y') && !Number.isFinite(snapshot.y))) return false;
     const previous = this.samples[this.samples.length - 1];
     if (previous && snapshot.serverTime <= previous.serverTime) return false;
     this.samples.push({
       sequence: snapshot.sequence, serverTime: snapshot.serverTime,
-      x: snapshot.x, z: snapshot.z, yaw: snapshot.yaw, receivedAt
+      x: snapshot.x, ...(Object.prototype.hasOwnProperty.call(snapshot, 'y') ? { y: snapshot.y } : {}),
+      z: snapshot.z, yaw: snapshot.yaw, receivedAt
     });
     this.lastSequence = snapshot.sequence;
     if (this.samples.length > this.maxSamples) this.samples.splice(0, this.samples.length - this.maxSamples);
@@ -46,6 +48,9 @@ export class SnapshotBuffer {
       out.sequence = next.sequence;
       out.serverTime = renderAtServerTime;
       out.x = previous.x + (next.x - previous.x) * alpha;
+      if (Number.isFinite(previous.y) && Number.isFinite(next.y)) {
+        out.y = previous.y + (next.y - previous.y) * alpha;
+      }
       out.z = previous.z + (next.z - previous.z) * alpha;
       out.yaw = previous.yaw + shortestAngleDelta(previous.yaw, next.yaw) * alpha;
       out.interpolationAlpha = alpha;
@@ -59,6 +64,8 @@ export class SnapshotBuffer {
     out.sequence = sample.sequence;
     out.serverTime = renderAtServerTime;
     out.x = sample.x;
+    if (Number.isFinite(sample.y)) out.y = sample.y;
+    else delete out.y;
     out.z = sample.z;
     out.yaw = sample.yaw;
     out.interpolationAlpha = 0;

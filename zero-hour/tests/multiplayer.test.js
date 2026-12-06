@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { connect } from 'node:net';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
 import { ClientPrediction } from '../public/js/client-prediction.js';
@@ -84,6 +85,43 @@ function openSocket() {
   });
 }
 
+function requestUpgrade(origin) {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1');
+    let response = '';
+    const timer = setTimeout(() => {
+      socket.destroy();
+      reject(new Error('Timed out waiting for WebSocket upgrade response'));
+    }, 2000);
+    socket.once('connect', () => {
+      const originHeader = origin ? 'Origin: ' + origin + '\\r\\n' : '';
+      socket.write(
+        'GET /ws HTTP/1.1\\r\\n' +
+        'Host: 127.0.0.1:' + port + '\\r\\n' +
+        'Upgrade: websocket\\r\\n' +
+        'Connection: Upgrade\\r\\n' +
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\n' +
+        'Sec-WebSocket-Version: 13\\r\\n' +
+        originHeader +
+        '\\r\\n'
+      );
+    });
+    socket.on('data', chunk => {
+      response += chunk.toString();
+      if (response.includes('\\r\\n\\r\\n')) {
+        clearTimeout(timer);
+        const statusLine = response.split('\\r\\n', 1)[0];
+        socket.destroy();
+        resolve(statusLine);
+      }
+    });
+    socket.once('error', error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
+
 test('two clients share authoritative state and movement input is bounded', async t => {
   const child = spawn(process.execPath, ['server.js'], {
     cwd: new URL('..', import.meta.url),
@@ -110,6 +148,11 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const sharedMovementResponse = await fetch(base + '/shared/movement.js');
   assert.equal(sharedMovementResponse.status, 200, 'browser must be able to fetch the exact module used by the server');
   assert.match(await sharedMovementResponse.text(), /export const MOVE_SPEED = 4;/);
+
+  const sameOriginStatus = await requestUpgrade('http://127.0.0.1:' + port);
+  assert.match(sameOriginStatus, /^HTTP\\/1\\.1 101 /, 'same-host browser origins must be allowed');
+  const foreignOriginStatus = await requestUpgrade('https://attacker.example');
+  assert.equal(foreignOriginStatus, 'HTTP/1.1 403 Forbidden', 'foreign browser origins must be rejected before WebSocket upgrade');
 
   const a = await openSocket();
   const b = await openSocket();

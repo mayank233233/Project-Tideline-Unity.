@@ -173,7 +173,11 @@
       "kind": "junction",
       "x": 64,
       "z": 104,
-      "elevationM": -3
+      "elevationM": -3,
+      "plazaFootprint": {
+        "width": 7.6,
+        "depth": 12
+      }
     },
     {
       "id": "sluice_approach",

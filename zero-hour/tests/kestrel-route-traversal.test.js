@@ -151,6 +151,14 @@ test('ridge gantry plaza does not mask descending route ramps', t => {
 test('authored waypoints clear switch-court supports and provide an open attacker spawn exit', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+
+  const drainNode = layout.nodes.find(node => node.id === 'drain_trench');
+  assert.deepEqual(drainNode?.plazaFootprint, { width: 7.6, depth: 12 },
+    'the drain trench plaza must end before the rising sluice ramp exceeds the shared floor-step limit');
+  const drainExit = layout.edges.find(edge =>
+    edge.from === 'drain_trench' && edge.to === 'sluice_approach');
+  assert.equal(auditEdge(profile, nodes, drainExit).status, 'reached',
+    'the drain trench to sluice ramp must be directly traversable with the shared solver');
   const spawnDrain = layout.edges.find(item =>
     item.from === 'attacker_spawn' && item.to === 'south_approach');
   assert.deepEqual(spawnDrain?.drainRailGap, {

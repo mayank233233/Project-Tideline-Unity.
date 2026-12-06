@@ -113,8 +113,8 @@ test('estimated approach times stay within the intended first-pass design bands'
 
   assert.ok(attackerA >= 35 && attackerA <= 50, 'attacker Site A estimate: ' + attackerA);
   assert.ok(attackerB >= 35 && attackerB <= 55, 'attacker Site B estimate: ' + attackerB);
-  assert.ok(defenderA >= 20 && defenderA <= 40, 'defender Site A estimate: ' + defenderA);
-  assert.ok(defenderB >= 20 && defenderB <= 40, 'defender Site B estimate: ' + defenderB);
+  assert.ok(defenderA >= 27 && defenderA <= 29, 'defender Site A estimate should remain in the 27–29 s band: ' + defenderA);
+  assert.ok(defenderB >= 27 && defenderB <= 29, 'defender Site B estimate should remain in the 27–29 s band: ' + defenderB);
   assert.ok(Math.abs(attackerA - attackerB) <= 10, 'attacker site approaches should not be grossly uneven');
   assert.ok(Math.abs(defenderA - defenderB) <= 10, 'defender rotations should not be grossly uneven');
 });

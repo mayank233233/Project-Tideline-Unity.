@@ -144,30 +144,15 @@ CI captures M0.8 and M0.9 in the same browser run at 1440×900 output, device sc
 - Static M0.9 environment profile: 22,896 triangles, 8 mesh batches, 8 materials, one 1024×512 atlas.
 - E5200/Intel GMA 3100 FPS, frame pacing, memory and driver compatibility: unverified; CI uses SwiftShader and is not hardware performance acceptance.
 
-## M1.0 — Authoritative session prototype (implementation in progress)
+## M1.0 — Authoritative multiplayer session foundation
 
-The Node server exposes `/ws` using pinned `ws` 8.18.3. Clients can create a private six-character session or join an existing session. The server owns player IDs, positions, yaw, movement integration, session membership, and sequenced 20 Hz snapshots. Clients send bounded movement intent only; client-supplied positions and unknown message types are rejected. Sessions support up to four players, message-size limits, basic per-connection rate limiting, and disconnect cleanup.
+The Node server exposes `/ws` using pinned `ws` 8.18.3. It owns session membership, player IDs, canonical positions and yaw, accepts bounded movement commands, and publishes 20 Hz snapshots. Private sessions use six-character codes, are limited to four players, and clean up disconnected clients. Client-supplied positions and unknown message types are rejected.
 
-Open `/multiplayer-test.html` in two independent browser tabs. Create a session in one tab, enter its code in the other, and use WASD in either tab. This is a network demonstration, not the final gameplay map. The Babylon.js range renderer is not yet wired to network player entities.
+The main Babylon.js page exposes CREATE/JOIN/LEAVE controls and renders networked player placeholders. The separate `/multiplayer-test.html` page remains a lower-level protocol utility. Automated Node integration tests exercise two independent WebSocket clients; the CI browser smoke test additionally opens the actual Babylon.js client, creates a session, sends movement input, checks the authoritative acknowledgement/reconciliation path, and verifies pause/neutral input. This is a prototype session slice, not a public matchmaking or competitive match service.
 
-Automated tests cover two-client session creation/join, server-side movement integration, rejection of client position mutation, and disconnect cleanup. M1.0 acceptance remains pending CI and real-browser inspection. Public matchmaking, ranked queues, teams, rounds, objectives, combat state, and anti-cheat are not implemented.
+## M1.1 — Networked 3D player integration
 
-## M1.0 — Authoritative multiplayer session prototype
-
-The Node server exposes `/ws` using the pinned `ws` 8.18.3 dependency. Clients can create a private six-character session or join an existing session. The server owns player IDs, positions, yaw, movement integration, session membership and sequenced 20 Hz snapshots. Clients send movement intent rather than positions. The server normalizes diagonal input to prevent a speed advantage, accepts full-turn yaw values, expires stale movement input after 250 ms, limits sessions to four players, bounds message size and per-connection message rate, and removes disconnected players.
-
-Open `/multiplayer-test.html` in two independent browser tabs. Create a session in one tab, enter its code in the other, and use WASD in either tab. This is a network demonstration, not the final gameplay map. The Babylon.js range renderer is not yet wired to network player entities.
-
-Automated tests cover two-client session creation/join, server-side movement integration, normalized diagonal speed, full-turn yaw, stale-input expiry, rejection of client position mutation, health status and disconnect cleanup. CI success does not establish performance on the E5200/GMA 3100. Public matchmaking, ranked queues, teams, rounds, objectives, combat state and anti-cheat are not implemented.
-
-## M1.1 — Babylon.js networked player prototype
-
-The main Babylon.js page exposes create/join/leave controls for private six-character sessions. The browser sends one sequenced movement command per 50 ms simulation tick; it does not submit player positions. The server integrates one queued command per tick using the shared movement/collision module and publishes the last processed input sequence in each player's snapshot. The client predicts the local position immediately, drops acknowledged commands on snapshots, and replays the remaining commands from the authoritative position. Other session members appear as low-cost capsule placeholders and interpolate toward 20 Hz server snapshots.
-
-The existing offline practice mode remains available when no session is connected. The separate `/multiplayer-test.html` page remains a protocol test utility. This milestone proves basic shared player presence and movement in the 3D renderer only; it does not implement production character models, animation, weapons, teams, rounds, objectives, matchmaking, lag compensation, prediction/reconciliation, or secure public hosting.
-
-To test locally, open the main game in two tabs. In the first, choose CREATE SESSION; copy the six-character code into the second tab and choose JOIN. Press ENTER TRAINING BAY in both tabs and move with WASD. The server is currently bound to localhost by default, so this is a same-machine test unless the host is deliberately configured for a trusted LAN.
-
+The main scene uses the authoritative session service. Remote players appear as low-cost capsule placeholders and interpolate 20 Hz snapshots. The local player's movement is predicted against the same shared movement/collision function used by the server. This improves local responsiveness but does not yet add production character models, animation, weapons, teams, rounds, objectives, or a playable competitive map. The fixed-step scheduling and acknowledgement/replay contract are documented in M1.2 below.
 
 ## M1.2 — Fixed-step client prediction and reconciliation
 

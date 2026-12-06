@@ -162,7 +162,14 @@ jobs:
                 echo "Remote branch no longer contains the workflow source commit; refusing to overwrite it."
                 exit 1
               fi
-              git rebase "origin/${GITHUB_REF_NAME}"
+              # Rebase the generated-asset commit onto the current branch.
+              # This commit only contains the allowlisted generated assets/profiles;
+              # prefer this run's freshly regenerated outputs for any binary conflicts.
+              if ! git rebase --strategy-option=theirs "origin/${GITHUB_REF_NAME}"; then
+                echo "Generated-asset rebase failed; aborting without changing the remote branch."
+                git rebase --abort || true
+                exit 1
+              fi
               if git push origin "HEAD:${GITHUB_REF_NAME}"; then
                 exit 0
               fi

@@ -117,6 +117,7 @@ jobs:
         run: |
           test -s "$RUNNER_TEMP/zero-hour-m0.8-baseline.png"
           test -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png"
+          test -s "$RUNNER_TEMP/zero-hour-kestrel-preview.png"
       - name: Check matched-condition visual captures
         id: visual-captures
         if: success()
@@ -128,6 +129,7 @@ jobs:
           paths = [
               ("M0.8", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.8-baseline.png")),
               ("M0.9", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.9-preview.png")),
+              ("Kestrel Lock", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-kestrel-preview.png")),
           ]
           valid = True
           background = (9, 13, 14)
@@ -168,6 +170,7 @@ jobs:
           path: |
             ${{ runner.temp }}/zero-hour-m0.8-baseline.png
             ${{ runner.temp }}/zero-hour-m0.9-preview.png
+            ${{ runner.temp }}/zero-hour-kestrel-preview.png
           if-no-files-found: error
           retention-days: 7
       - name: Commit downloaded artist source and runtime assets

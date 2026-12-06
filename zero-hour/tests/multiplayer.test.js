@@ -10,6 +10,7 @@ import {
   heartbeatAction, isAllowedWebSocketOrigin, isBackpressured, wouldExceedBufferedLimit,
   discardExpiredInputPrefix, isUnjoinedConnectionExpired, planServerTickCatchUp,
   MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_SESSIONS, MAX_SERVER_CATCHUP_TICKS, TICK_MS,
+  stepKestrelAuthority,
   UNJOINED_CONNECTION_TIMEOUT_MS
 } from '../multiplayer.js';
 
@@ -268,7 +269,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   assert.match(created.sessionId, /^[A-F0-9]{12}$/, 'session codes are twelve uppercase hexadecimal characters');
 
   const joinedPromise = waitMessage(b, m => m.type === 'joined');
-  b.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  b.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'training-range' }));
   await joinedPromise;
 
   const first = await waitMessage(a, m => m.type === 'snapshot' && m.players.length === 2);
@@ -369,10 +370,10 @@ test('two clients share authoritative state and movement input is bounded', asyn
 
   const fullSessionPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.length === 4);
   const cJoinedPromise = waitMessage(c, m => m.type === 'joined');
-  c.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  c.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'training-range' }));
   await cJoinedPromise;
   const dJoinedPromise = waitMessage(d, m => m.type === 'joined');
-  d.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  d.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'training-range' }));
   await dJoinedPromise;
   const fullSession = await fullSessionPromise;
   assert.equal(fullSession.players.length, 4, 'a session accepts exactly four players');
@@ -384,7 +385,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   }
 
   const fullErrorPromise = waitMessage(e, m => m.type === 'error' && m.code === 'SESSION_FULL');
-  e.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  e.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'training-range' }));
   await fullErrorPromise;
 
   // Removing a non-tail player must release that exact slot rather than reusing
@@ -415,4 +416,91 @@ test('two clients share authoritative state and movement input is bounded', asyn
   a.close();
   const afterLeave = await leftPromise;
   assert.equal(afterLeave.players.length, 1, 'disconnect must remove player from snapshots');
+});
+
+
+test('Kestrel sessions enforce map identity, two-player capacity and 3D authoritative movement', async t => {
+  const kestrelPort = port + 1000;
+  const kestrelBase = 'http://127.0.0.1:' + kestrelPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(kestrelPort) },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(kestrelBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel authority server did not start');
+
+  const a = await new Promise((resolve, reject) => {
+    const socket = new WebSocket('ws://127.0.0.1:' + kestrelPort + '/ws');
+    socket.once('open', () => resolve(socket));
+    socket.once('error', reject);
+  });
+  const b = await new Promise((resolve, reject) => {
+    const socket = new WebSocket('ws://127.0.0.1:' + kestrelPort + '/ws');
+    socket.once('open', () => resolve(socket));
+    socket.once('error', reject);
+  });
+  const c = await new Promise((resolve, reject) => {
+    const socket = new WebSocket('ws://127.0.0.1:' + kestrelPort + '/ws');
+    socket.once('open', () => resolve(socket));
+    socket.once('error', reject);
+  });
+  t.after(() => { a.close(); b.close(); c.close(); });
+
+  const createdPromise = waitMessage(a, m => m.type === 'created');
+  a.send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  assert.equal(created.mapId, 'kestrel-lock');
+
+  const joinedPromise = waitMessage(b, m => m.type === 'joined');
+  b.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock' }));
+  const joined = await joinedPromise;
+  assert.equal(joined.mapId, 'kestrel-lock');
+
+  const mismatchPromise = waitMessage(c, m => m.type === 'error' && m.code === 'SESSION_MAP_MISMATCH');
+  c.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'training-range' }));
+  await mismatchPromise;
+
+  const initial = await waitMessage(a, m =>
+    m.type === 'snapshot' && m.mapId === 'kestrel-lock' && m.players.length === 2
+  );
+  const local = initial.players.find(player => player.id === created.playerId);
+  const remote = initial.players.find(player => player.id !== created.playerId);
+  assert.deepEqual([local.x, local.y, local.z], [12, 0, 60]);
+  assert.deepEqual([remote.x, remote.y, remote.z], [151, 0, 60]);
+
+  const prediction = new ClientPrediction({
+    position: { x: local.x, y: local.y, z: local.z },
+    movementStep: (position, command) => stepKestrelAuthority(position, command)
+  });
+  const command = { sequence: 1, forward: 1, strafe: 0, yaw: Math.PI / 2 };
+  const predicted = prediction.predict(command);
+  const movedPromise = waitMessage(a, m =>
+    m.type === 'snapshot' && m.mapId === 'kestrel-lock' &&
+    m.players.some(player => player.id === created.playerId &&
+      player.lastProcessedInputSequence === 1)
+  );
+  a.send(JSON.stringify({ type: 'input', ...command }));
+  const moved = await movedPromise;
+  const authoritative = moved.players.find(player => player.id === created.playerId);
+  assert.ok(authoritative.x > local.x, 'server should move east on the authored spawn deck');
+  assert.equal(authoritative.y, 0);
+  assert.deepEqual(predicted, { x: authoritative.x, y: authoritative.y, z: authoritative.z });
+  assert.equal(prediction.reconcile(
+    { x: authoritative.x, y: authoritative.y, z: authoritative.z }, 1
+  ), true);
+  assert.equal(prediction.pendingCount, 0);
+
+  const fullPromise = waitMessage(c, m => m.type === 'error' && m.code === 'SESSION_FULL');
+  c.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock' }));
+  await fullPromise;
 });

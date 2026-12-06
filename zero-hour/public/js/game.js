@@ -574,6 +574,10 @@ async function startGameClient() {
   };
   if (ciSmokeMode) {
     networkApi.advanceSimulationForTest = seconds => advanceNetworkSimulation(seconds, performance.now());
+    networkApi.remotePlayerPositionsForTest = () => Array.from(
+      network.remotePlayers.values(),
+      entry => ({ x: entry.root.position.x, z: entry.root.position.z })
+    );
   }
   window.__zeroHour.network = networkApi;
 

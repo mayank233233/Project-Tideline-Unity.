@@ -60,6 +60,7 @@
           secondClientInputAcknowledged: false,
           secondClientMovementDistance: 0,
           remotePlayerRendered: false,
+          remotePlayerMovementRendered: false,
           remotePlayerCount: 0,
           error: null
         };
@@ -150,6 +151,7 @@
             browserSecondClientInputAcknowledged: networkSmoke.secondClientInputAcknowledged,
             browserSecondClientMovementDistance: networkSmoke.secondClientMovementDistance,
             browserRemotePlayerRendered: networkSmoke.remotePlayerRendered,
+            browserRemotePlayerMovementRendered: networkSmoke.remotePlayerMovementRendered,
             browserRemotePlayerCount: networkSmoke.remotePlayerCount,
             browserNetworkError: networkSmoke.error,
             networkStatusBeforeClose: networkSmoke.networkStatusBeforeClose || null,
@@ -315,12 +317,22 @@
           ) {
             networkSmoke.remotePlayerRendered = true;
             networkSmoke.remotePlayerCount = network.remotePlayerCount;
-            window.dispatchEvent(new KeyboardEvent('keydown', {
-              code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
-            }));
-            pauseAcknowledgement = network.lastSentInputSequence;
-            phase = 'waiting-for-pause-acknowledgement';
-            return;
+            const remotePositions = network.remotePlayerPositionsForTest
+              ? network.remotePlayerPositionsForTest()
+              : [];
+            if (
+              remotePositions.length === 1 &&
+              peerSpawnPosition &&
+              remotePositions[0].z < peerSpawnPosition.z - 0.05
+            ) {
+              networkSmoke.remotePlayerMovementRendered = true;
+              window.dispatchEvent(new KeyboardEvent('keydown', {
+                code: 'Escape', key: 'Escape', bubbles: true, cancelable: true
+              }));
+              pauseAcknowledgement = network.lastSentInputSequence;
+              phase = 'waiting-for-pause-acknowledgement';
+              return;
+            }
           }
 
           if (phase === 'waiting-for-pause-acknowledgement' &&

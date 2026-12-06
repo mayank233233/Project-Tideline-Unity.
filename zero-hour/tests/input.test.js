@@ -107,3 +107,30 @@ test('pitch is clamped at both camera limits', () => {
   input.mouseMove({ movementY: 200000, movementX: 0 });
   closeTo(input.pitch, -input.pitchLimit);
 });
+
+
+test('touch movement is clamped and combined with keyboard movement', () => {
+  const input = new InputController();
+  input.setTouchMovement(2, -2);
+  let movement = input.getMovement();
+  closeTo(movement.forward, 1 / Math.sqrt(2));
+  closeTo(movement.strafe, -1 / Math.sqrt(2));
+  input.setKey('KeyW', true);
+  movement = input.getMovement();
+  closeTo(Math.hypot(movement.forward, movement.strafe), 1);
+});
+
+test('touch look shares mouse sensitivity and vertical convention', () => {
+  const input = new InputController();
+  input.applyTouchLook(20, -10);
+  closeTo(input.yaw, 20 * input.sensitivity);
+  closeTo(input.pitch, 10 * input.sensitivity);
+});
+
+test('clear resets touch movement', () => {
+  const input = new InputController();
+  input.setTouchMovement(1, 0.5);
+  input.clear();
+  closeTo(input.getMovement().forward, 0);
+  closeTo(input.getMovement().strafe, 0);
+});

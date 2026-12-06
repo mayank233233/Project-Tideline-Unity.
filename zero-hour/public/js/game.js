@@ -239,7 +239,7 @@ async function startGameClient() {
     captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (captureMode ? [-37, 1.65, 60] : [-12, 1.65, 60]) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (captureMode ? Math.PI / 2 : Math.PI) : 0, cameraFov: 1.08, renderScale }
   };
 
-  const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'm09' : environmentVersion);
+  const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'kestrel' : environmentVersion);
   let m08;
   try {
     m08 = await loadEnvironmentAssets(scene, surfaceMaps, environmentVersion);

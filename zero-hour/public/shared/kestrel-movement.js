@@ -10,6 +10,8 @@
  * simulation step and the configured displacement bound.
  */
 import {
+  buildKestrelSurfaceIndex,
+  buildKestrelBlockerIndex,
   sampleKestrelWalkableHeight,
   isKestrelPlayerOverlappingBlocker
 } from './kestrel-collision.js';
@@ -106,4 +108,20 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
     }
   }
   return { x, y, z };
+}
+
+
+/**
+ * Build one immutable map-profile interface from the generated collision
+ * payloads. Server authority and browser prediction must construct this from
+ * the same versioned data, then call the same step function.
+ */
+export function createKestrelMovementProfile(surfaceData, blockerData, config = {}) {
+  const surfaceIndex = buildKestrelSurfaceIndex(surfaceData);
+  const blockerIndex = buildKestrelBlockerIndex(blockerData);
+  const step = (position, command, deltaSeconds) => stepKestrelMovement(
+    position, command, command.yaw, deltaSeconds,
+    surfaceIndex, blockerIndex, config
+  );
+  return Object.freeze({ mapId: 'kestrel-lock', step });
 }

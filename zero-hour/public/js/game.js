@@ -205,7 +205,7 @@ async function startGameClient() {
 
   const camera = new BABYLON.UniversalCamera('player-camera',
     isKestrel
-      ? (captureMode ? new BABYLON.Vector3(37, 1.65, 60) : new BABYLON.Vector3(12, 1.65, 60))
+      ? (captureMode ? new BABYLON.Vector3(-37, 1.65, 60) : new BABYLON.Vector3(-12, 1.65, 60))
       : new BABYLON.Vector3(0, 1.65, 8.5), scene);
   camera.inputs.clear();
   camera.fov = 1.08;
@@ -214,7 +214,9 @@ async function startGameClient() {
   camera.inertia = 0;
   camera.rotation.set(0, 0, 0);
   // Babylon cameras face +Z by default; aim explicitly along the game's original -Z forward axis.
-  camera.setTarget(new BABYLON.Vector3(0, 1.65, 7.5));
+  camera.setTarget(isKestrel
+    ? new BABYLON.Vector3(camera.position.x, 1.65, camera.position.z + 1)
+    : new BABYLON.Vector3(0, 1.65, 7.5));
   scene.activeCamera = camera;
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
@@ -234,7 +236,7 @@ async function startGameClient() {
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
     renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
-    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (captureMode ? [37, 1.65, 60] : [12, 1.65, 60]) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (captureMode ? Math.PI / 2 : Math.PI) : 0, cameraFov: 1.08, renderScale }
+    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (captureMode ? [-37, 1.65, 60] : [-12, 1.65, 60]) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (captureMode ? -Math.PI / 2 : Math.PI) : 0, cameraFov: 1.08, renderScale }
   };
 
   const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'm09' : environmentVersion);
@@ -292,7 +294,7 @@ async function startGameClient() {
 
   const input = new InputController({ sensitivity: 0.0025 });
   // Kestrel spawn compounds open south; face the usable exit before the first input.
-  if (isKestrel) input.yaw = captureMode ? Math.PI / 2 : Math.PI;
+  if (isKestrel) input.yaw = captureMode ? -Math.PI / 2 : Math.PI;
   const state = {
     score: 0,
     playing: false,
@@ -437,8 +439,8 @@ async function startGameClient() {
       let entry = network.remotePlayers.get(player.id);
       if (!entry) {
         entry = createRemotePlayer(player.id);
-        entry.root.position.set(player.x, isKestrel ? player.y : 0, player.z);
-        entry.root.rotation.y = player.yaw;
+        entry.root.position.set(isKestrel ? -player.x : player.x, isKestrel ? player.y : 0, player.z);
+        entry.root.rotation.y = isKestrel ? -player.yaw : player.yaw;
         network.remotePlayers.set(player.id, entry);
       }
       entry.snapshots.push(
@@ -635,7 +637,7 @@ async function startGameClient() {
     const ticks = network.tickClock.advance(elapsedSeconds);
     for (let tick = 0; tick < ticks; tick++) sendNetworkInput(now, true);
     const predicted = network.prediction.predictedPosition;
-    camera.position.x = predicted.x;
+    camera.position.x = isKestrel ? -predicted.x : predicted.x;
     if (isKestrel) camera.position.y = predicted.y + 1.65;
     camera.position.z = predicted.z;
     return ticks;
@@ -935,7 +937,7 @@ async function startGameClient() {
         // Bounded catch-up prevents a suspended tab from producing an input burst.
         if (!ciSmokeMode) advanceNetworkSimulation(frameElapsedMs / 1000, now);
         const predicted = network.prediction.predictedPosition;
-        camera.position.x = predicted.x;
+        camera.position.x = isKestrel ? -predicted.x : predicted.x;
         if (isKestrel) camera.position.y = predicted.y + 1.65;
         camera.position.z = predicted.z;
       }
@@ -945,14 +947,14 @@ async function startGameClient() {
     for (const entry of network.remotePlayers.values()) {
       const sample = entry.snapshots.sample(now, entry.sample);
       if (!sample) continue;
-      entry.root.position.x = sample.x;
+      entry.root.position.x = isKestrel ? -sample.x : sample.x;
       if (isKestrel && Number.isFinite(sample.y)) entry.root.position.y = sample.y;
       entry.root.position.z = sample.z;
-      entry.root.rotation.y = sample.yaw;
+      entry.root.rotation.y = isKestrel ? -sample.yaw : sample.yaw;
     }
     const pitchCos = Math.cos(input.pitch);
     const lookDirection = new BABYLON.Vector3(
-      Math.sin(input.yaw) * pitchCos,
+      (isKestrel ? -1 : 1) * Math.sin(input.yaw) * pitchCos,
       Math.sin(input.pitch),
       -Math.cos(input.yaw) * pitchCos
     );

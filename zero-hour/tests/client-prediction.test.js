@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ClientPrediction } from '../public/js/client-prediction.js';
 import { stepMovement } from '../public/shared/movement.js';
+import { buildKestrelSurfaceIndex, buildKestrelBlockerIndex } from '../public/shared/kestrel-collision.js';
+import { stepKestrelMovement } from '../public/shared/kestrel-movement.js';
 
 const closeTo = (actual, expected, epsilon = 1e-10) =>
   assert.ok(Math.abs(actual - expected) <= epsilon, `expected ${actual} to be close to ${expected}`);
@@ -75,4 +77,52 @@ test('bounds pending prediction history', () => {
     () => prediction.predict({ sequence: 3, forward: 0, strafe: 0, yaw: 0 }),
     /pending input limit/
   );
+});
+
+
+test('Kestrel prediction and authoritative replay share the same deterministic movement profile', () => {
+  const surfaceIndex = buildKestrelSurfaceIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    triangleCount: 2,
+    triangles: [
+      [[-5,0,-5],[5,0,-5],[5,0,5]],
+      [[-5,0,-5],[5,0,5],[-5,0,5]]
+    ]
+  });
+  const blockerIndex = buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{
+      name: 'parity wall', center: [0,0.9,0],
+      halfExtents: [0.2,0.9,2], yaw: 0
+    }]
+  });
+  const serverStep = (position, command, seconds) =>
+    stepKestrelMovement(position, command, command.yaw, seconds, surfaceIndex, blockerIndex);
+  const client = new ClientPrediction({
+    position: { x: -0.55, y: 0, z: 1 },
+    movementStep: serverStep
+  });
+  const commands = [
+    { sequence: 1, forward: 1, strafe: 1, yaw: 0 },
+    { sequence: 2, forward: 1, strafe: 0, yaw: 0 },
+    { sequence: 3, forward: 0, strafe: 1, yaw: Math.PI / 2 },
+    { sequence: 4, forward: -1, strafe: 0, yaw: 0 }
+  ];
+  let authoritative = { x: -0.55, y: 0, z: 1 };
+  for (const command of commands) {
+    authoritative = serverStep(authoritative, command, 0.05);
+    client.predict(command);
+  }
+  assert.deepEqual(client.predictedPosition, authoritative);
+
+  const acknowledged = serverStep(
+    serverStep({ x: -0.55, y: 0, z: 1 }, commands[0], 0.05),
+    commands[1], 0.05
+  );
+  assert.equal(client.reconcile(acknowledged, 2), true);
+  assert.deepEqual(client.predictedPosition, authoritative);
+  assert.deepEqual(client.pendingInputs.map(input => input.sequence), [3, 4]);
 });

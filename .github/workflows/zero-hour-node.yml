@@ -128,12 +128,31 @@ jobs:
         id: visual-captures
         if: always()
         run: |
-          if [ -s "$RUNNER_TEMP/zero-hour-m0.8-baseline.png" ] && [ -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Matched-condition screenshots were not both available; skipping optional visual artifact."
-          fi
+          python - <<'PY'
+          import os
+          import sys
+          from PIL import Image
+
+          paths = [
+              ("M0.8", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.8-baseline.png")),
+              ("M0.9", os.path.join(os.environ["RUNNER_TEMP"], "zero-hour-m0.9-preview.png")),
+          ]
+          valid = True
+          for label, path in paths:
+              try:
+                  with Image.open(path) as image:
+                      if image.format != "PNG" or image.size != (1440, 900):
+                          raise ValueError(f"unexpected format or dimensions: {image.format}, {image.size}")
+                      image.verify()
+                  print(f"{label} PNG verified: 1440x900")
+              except Exception as error:
+                  valid = False
+                  print(f"::warning::{label} screenshot is missing or invalid: {error}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("available=" + ("true" if valid else "false") + "\\n")
+          if not valid:
+              print("::warning::Matched-condition screenshots were not both valid; skipping optional visual artifact.")
+          PY
       - name: Upload matched-condition visual comparison
         if: success() && steps.visual-captures.outputs.available == 'true'
         uses: actions/upload-artifact@v4

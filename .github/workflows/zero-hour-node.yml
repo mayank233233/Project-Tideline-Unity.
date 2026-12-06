@@ -130,7 +130,6 @@ jobs:
         run: |
           python - <<'PY'
           import os
-          import sys
           from PIL import Image
 
           paths = [

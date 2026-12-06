@@ -94,6 +94,151 @@ async function evaluate(cdp, expression) {
   return response.result?.result?.value;
 }
 
+async function waitForValue(cdp, expression, predicate, label, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  let value = null;
+  while (Date.now() < deadline) {
+    value = await evaluate(cdp, expression);
+    if (predicate(value)) return value;
+    await sleep(100);
+  }
+  throw new Error(label + ' timed out: ' + JSON.stringify(value));
+}
+
+async function runMobileClientSmoke(cdp) {
+  await cdp.command('Emulation.setDeviceMetricsOverride', {
+    width: 390, height: 844, deviceScaleFactor: 1, mobile: true
+  });
+  await cdp.command('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await cdp.command('Page.navigate', { url: baseUrl + '/?map=kestrel-lock&ci-smoke=1' });
+
+  await waitForValue(cdp,
+    '(() => { const r = window.__zeroHour; return r && { ready:r.ready, scene:r.environmentVersion, loaded:r.assetLoaded }; })()',
+    value => value && value.ready && value.scene === 'kestrel' && value.loaded,
+    'Mobile Kestrel client boot'
+  );
+
+  await evaluate(cdp, "document.getElementById('create-session-button').click()");
+  const created = await waitForValue(cdp,
+    '(() => { const n = window.__zeroHour && window.__zeroHour.network; return n && n.connected ? { sessionId:n.sessionId, playerId:n.playerId || null } : null; })()',
+    value => value && /^[A-F0-9]{12}$/.test(value.sessionId || ''),
+    'Mobile client session creation'
+  );
+
+  const peerSocket = new WebSocket(baseUrl.replace(/^http/, 'ws') + '/ws');
+  let latestPeerSnapshot = null;
+  const peerJoined = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Desktop protocol peer join timed out')), 10000);
+    peerSocket.once('open', () => peerSocket.send(JSON.stringify({
+      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+    })));
+    peerSocket.on('message', raw => {
+      let message;
+      try { message = JSON.parse(raw.toString()); }
+      catch { reject(new Error('Desktop protocol peer received malformed JSON')); return; }
+      if (message.type === 'joined') {
+        clearTimeout(timer);
+        resolve(message);
+      } else if (message.type === 'error') {
+        clearTimeout(timer);
+        reject(new Error('Desktop protocol peer rejected: ' + message.code));
+      } else if (message.type === 'snapshot') {
+        latestPeerSnapshot = message;
+      }
+    });
+    peerSocket.once('error', reject);
+  });
+
+  try {
+    const joined = await peerJoined;
+    if (joined.sessionId !== created.sessionId || joined.mapId !== 'kestrel-lock') {
+      throw new Error('Desktop protocol peer joined a different map/session');
+    }
+
+    await evaluate(cdp, "document.getElementById('start-button').click()");
+    const controls = await waitForValue(cdp,
+      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition }; })()',
+      value => value && value.playing && value.coarse && value.visible &&
+        value.remote === 1 && value.predicted,
+      'Mobile controls and shared-session visibility'
+    );
+
+    const movePoint = await evaluate(cdp,
+      '(() => { const r=document.getElementById("touch-move-zone").getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()');
+    const beforeMove = controls.predicted;
+    await cdp.command('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: movePoint.x, y: movePoint.y, id: 1 }]
+    });
+    await cdp.command('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: movePoint.x, y: movePoint.y - 32, id: 1 }]
+    });
+    for (let tick = 0; tick < 3; tick++) {
+      await evaluate(cdp, 'window.__zeroHour.network.advanceSimulationForTest(0.05)');
+    }
+    const moved = await waitForValue(cdp,
+      'window.__zeroHour.network.predictedPosition',
+      value => value && Math.hypot(value.x-beforeMove.x, value.z-beforeMove.z) > 0.05,
+      'Touch joystick prediction'
+    );
+    await cdp.command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    const lookPoint = await evaluate(cdp,
+      '(() => { const r=document.getElementById("touch-look-zone").getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()');
+    const yawBefore = await evaluate(cdp, 'window.__zeroHour.camera.rotation.y');
+    await cdp.command('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: lookPoint.x, y: lookPoint.y, id: 2 }]
+    });
+    await cdp.command('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: lookPoint.x + 24, y: lookPoint.y, id: 2 }]
+    });
+    await sleep(100);
+    const yawAfter = await evaluate(cdp, 'window.__zeroHour.camera.rotation.y');
+    await cdp.command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    if (!Number.isFinite(yawAfter) || Math.abs(yawAfter - yawBefore) < 0.01) {
+      throw new Error('Touch drag-look did not rotate the Kestrel camera');
+    }
+
+    const firePoint = await evaluate(cdp,
+      '(() => { const r=document.getElementById("touch-fire").getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()');
+    await cdp.command('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: firePoint.x, y: firePoint.y, id: 3 }]
+    });
+    await cdp.command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await cdp.command('Emulation.setDeviceMetricsOverride', {
+      width: 844, height: 390, deviceScaleFactor: 1, mobile: true
+    });
+    await sleep(150);
+    const landscape = await evaluate(cdp,
+      '(() => { const ids=["touch-move-zone","touch-look-zone","touch-fire"]; const rects=ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}); return { width:innerWidth,height:innerHeight,visible:ids.every(id=>getComputedStyle(document.getElementById(id)).display!=="none"),inside:rects.every(r=>r[0]>=0&&r[1]>=0&&r[2]<=innerWidth&&r[3]<=innerHeight),rects }; })()');
+    if (!landscape.visible || !landscape.inside) {
+      throw new Error('Mobile landscape controls overflowed the viewport: ' + JSON.stringify(landscape));
+    }
+
+    const authoritative = await waitForValue(cdp,
+      'window.__zeroHour.network.predictedPosition',
+      value => latestPeerSnapshot && latestPeerSnapshot.players &&
+        latestPeerSnapshot.players.some(player => player.lastProcessedInputSequence >= 1 &&
+          player.z > 60.05 && Math.hypot(player.x-beforeMove.x, player.z-beforeMove.z) > 0.05),
+      'Server-authoritative mobile movement replication'
+    );
+    process.stdout.write('Mobile cross-platform smoke passed: ' + JSON.stringify({
+      sessionId: created.sessionId,
+      mapId: 'kestrel-lock',
+      remotePlayerCount: controls.remote,
+      portraitControlsVisible: controls.visible,
+      joystickPredictedPosition: moved,
+      lookYawDelta: yawAfter - yawBefore,
+      authoritativePosition: authoritative,
+      landscape
+    }) + '\n');
+  } finally {
+    if (peerSocket.readyState < WebSocket.CLOSING) peerSocket.close(1000, 'Mobile smoke complete');
+    await cdp.command('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await cdp.command('Emulation.clearDeviceMetricsOverride');
+  }
+}
+
 async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) {
   const mapQuery = mapId ? '&map=' + encodeURIComponent(mapId) : '';
   const url = baseUrl + '/?scene=' + sceneName + mapQuery + '&autostart=1&capture=1&scale=2';
@@ -233,6 +378,7 @@ try {
   }
   process.stdout.write('ZERO HOUR browser smoke passed: ' + latest.output + '\n');
 
+  await runMobileClientSmoke(cdp);
   await cdp.command('Emulation.setDeviceMetricsOverride', {
     width: 1440, height: 900, deviceScaleFactor: 1, mobile: false
   });

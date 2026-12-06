@@ -349,14 +349,32 @@ def build_spawn_pockets(layout):
 
 
 def build_landmarks():
+    # The dam is the map's dominant silhouette. Its service details are visual-only:
+    # none of these thin panels are exported as walkable surfaces or blockers.
     add_box("Kestrel dam face", (147, 9, 62), (3.0, 19.0, 48.0), "Concrete", blocker=True)
     for z in (43, 54, 66, 78):
         add_box("Dam buttress", (144.6, 5.5, z), (4.0, 11.0, 2.4), "DarkMetal", blocker=True)
+    # West-facing flood-level gauge: a readable landmark from the lower deck.
+    add_box("Dam flood gauge backplate", (145.32, 9.0, 42.8), (0.14, 10.8, 2.0), "DarkMetal")
+    add_box("Dam flood gauge signal column", (145.20, 8.6, 42.8), (0.10, 7.2, 0.34), "Signal")
+    for y in (4.0, 5.5, 7.0, 8.5, 10.0, 11.5, 13.0, 14.5):
+        add_box("Dam flood gauge tick", (145.17, y, 43.55), (0.12, 0.10, 0.72), "Warning")
+    # Repeated maintenance status plates establish scale and give the dam a human-built rhythm.
+    for z in (55.0, 69.0):
+        add_box("Dam maintenance plate", (145.30, 13.0, z), (0.16, 2.2, 3.8), "PaintedMetal")
+        add_box("Dam maintenance plate signal", (145.18, 13.0, z - 1.25), (0.10, 1.15, 0.22), "Signal")
+        for y in (12.25, 13.0, 13.75):
+            add_box("Dam maintenance plate marking", (145.17, y, z + 0.35), (0.10, 0.09, 1.45), "Warning")
     add_box("High ridge service mast foot", (60, 7.2, 14), (4.5, 2.4, 4.5), "DarkMetal")
     add_box("High ridge service mast", (60, 13.5, 14), (0.9, 12.5, 0.9), "Metal")
     for y in (10.0, 14.5, 18.0):
         add_box("Ridge mast crossbar", (60, y, 14), (5.5, 0.35, 0.35), "Warning")
     add_box("Flood drain overhead lintel", (64, -0.1, 104), (18, 0.6, 2.2), "DarkMetal")
+    # The sluice kiosk receives a compact instrument fascia; the existing kiosk remains cover.
+    add_box("Sluice kiosk instrument fascia", (118, 4.25, 100.58), (3.4, 1.25, 0.12), "DarkMetal")
+    add_box("Sluice kiosk status strip", (118, 4.18, 100.49), (2.6, 0.16, 0.08), "Signal")
+    for x in (117.0, 117.6, 118.2, 118.8, 119.4):
+        add_box("Sluice kiosk instrument mark", (x, 4.55, 100.48), (0.10, 0.22, 0.08), "Warning")
     for x, z in ((61, 52), (65, 52), (85, 65), (89, 65)):
         add_cylinder("Machinery isolator", (x, 0.55, z), 0.42, 0.7, "Rubber", 10)
 

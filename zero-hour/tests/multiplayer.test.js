@@ -150,7 +150,7 @@ test('two clients share authoritative state and movement input is bounded', asyn
   assert.match(await sharedMovementResponse.text(), /export const MOVE_SPEED = 4;/);
 
   const sameOriginStatus = await requestUpgrade('http://127.0.0.1:' + port);
-  assert.match(sameOriginStatus, /^HTTP\\/1\\.1 101 /, 'same-host browser origins must be allowed');
+  assert.match(sameOriginStatus, /^HTTP\/1\.1 101 /, 'same-host browser origins must be allowed');
   const foreignOriginStatus = await requestUpgrade('https://attacker.example');
   assert.equal(foreignOriginStatus, 'HTTP/1.1 403 Forbidden', 'foreign browser origins must be rejected before WebSocket upgrade');
 

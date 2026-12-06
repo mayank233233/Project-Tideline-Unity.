@@ -170,7 +170,7 @@ def add_gate(name, position, base_y, span_axis="x", width=8.0, height=5.0):
         add_box(name + "_lintel", (x, base_y + height - 0.35, z),
                 (width + 0.5, 0.7, 1.5), "Warning", blocker=True)
         add_box(name + "_threshold", (x, base_y + 0.08, z),
-                (width, 0.16, 1.8), "Signal", blocker=True)
+                (width, 0.16, 1.8), "Signal")
     else:
         for side in (-1, 1):
             add_box(name + "_pillar", (x, base_y + height / 2, z + side * width / 2),
@@ -178,7 +178,7 @@ def add_gate(name, position, base_y, span_axis="x", width=8.0, height=5.0):
         add_box(name + "_lintel", (x, base_y + height - 0.35, z),
                 (1.5, 0.7, width + 0.5), "Warning", blocker=True)
         add_box(name + "_threshold", (x, base_y + 0.08, z),
-                (1.8, 0.16, width), "Signal", blocker=True)
+                (1.8, 0.16, width), "Signal")
 
 
 def add_rail_along(name, start, end, offset, base_y, height, material):

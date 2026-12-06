@@ -1,0 +1,96 @@
+/**
+ * Kestrel Lock walkable-surface query.
+ *
+ * This deliberately does not claim wall/obstacle collision. It samples only
+ * explicitly authored Blender top-surface triangles from the map collision
+ * export. Server and client can share this deterministic geometry contract.
+ */
+export function validateKestrelCollisionData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      data.schemaVersion !== 1 || data.mapId !== 'kestrel-lock' ||
+      data.coordinateSystem !== 'Y-up; metres; x east, z south' ||
+      !Array.isArray(data.triangles) || data.triangles.length === 0 ||
+      data.triangleCount !== data.triangles.length) {
+    throw new TypeError('invalid Kestrel Lock collision data header');
+  }
+  for (const triangle of data.triangles) {
+    if (!Array.isArray(triangle) || triangle.length !== 3 ||
+        triangle.some(point => !Array.isArray(point) || point.length !== 3 ||
+          point.some(value => typeof value !== 'number' || !Number.isFinite(value)))) {
+      throw new TypeError('collision triangles must contain three finite Y-up points');
+    }
+  }
+  return data;
+}
+
+function cellKey(x, z) {
+  return x + ',' + z;
+}
+
+export function buildKestrelSurfaceIndex(data, cellSize = 4) {
+  validateKestrelCollisionData(data);
+  if (typeof cellSize !== 'number' || !Number.isFinite(cellSize) || cellSize <= 0) {
+    throw new RangeError('cellSize must be positive and finite');
+  }
+  const cells = new Map();
+  const triangles = data.triangles.map((points, index) => {
+    const [a, b, c] = points;
+    const minX = Math.min(a[0], b[0], c[0]);
+    const maxX = Math.max(a[0], b[0], c[0]);
+    const minZ = Math.min(a[2], b[2], c[2]);
+    const maxZ = Math.max(a[2], b[2], c[2]);
+    const area = (b[0] - a[0]) * (c[2] - a[2]) -
+      (c[0] - a[0]) * (b[2] - a[2]);
+    if (Math.abs(area) < 1e-8) throw new TypeError('degenerate walkable triangle at index ' + index);
+    const triangle = { points, minX, maxX, minZ, maxZ, area };
+    const x0 = Math.floor(minX / cellSize), x1 = Math.floor(maxX / cellSize);
+    const z0 = Math.floor(minZ / cellSize), z1 = Math.floor(maxZ / cellSize);
+    for (let x = x0; x <= x1; x++) {
+      for (let z = z0; z <= z1; z++) {
+        const key = cellKey(x, z);
+        let bucket = cells.get(key);
+        if (!bucket) cells.set(key, bucket = []);
+        bucket.push(triangle);
+      }
+    }
+    return triangle;
+  });
+  return Object.freeze({ cellSize, cells, triangleCount: triangles.length });
+}
+
+/**
+ * Return the authored floor height at X/Z, or null outside all walkable tops.
+ * When floors overlap vertically, referenceY chooses the nearest deck.
+ */
+export function sampleKestrelWalkableHeight(index, x, z, referenceY = 0, maxVerticalDelta = Infinity) {
+  if (!index || !(index.cells instanceof Map) ||
+      !Number.isFinite(x) || !Number.isFinite(z) ||
+      !Number.isFinite(referenceY) ||
+      !(maxVerticalDelta === Infinity || (Number.isFinite(maxVerticalDelta) && maxVerticalDelta >= 0))) {
+    throw new TypeError('invalid Kestrel surface query');
+  }
+  const bucket = index.cells.get(cellKey(
+    Math.floor(x / index.cellSize),
+    Math.floor(z / index.cellSize)
+  ));
+  if (!bucket) return null;
+  let bestY = null;
+  let bestDelta = Infinity;
+  for (const triangle of bucket) {
+    if (x < triangle.minX - 1e-7 || x > triangle.maxX + 1e-7 ||
+        z < triangle.minZ - 1e-7 || z > triangle.maxZ + 1e-7) continue;
+    const [a, b, c] = triangle.points;
+    const denominator = triangle.area;
+    const u = ((b[0] - x) * (c[2] - z) - (c[0] - x) * (b[2] - z)) / denominator;
+    const v = ((c[0] - x) * (a[2] - z) - (a[0] - x) * (c[2] - z)) / denominator;
+    const w = 1 - u - v;
+    if (u < -1e-7 || v < -1e-7 || w < -1e-7) continue;
+    const y = u * a[1] + v * b[1] + w * c[1];
+    const delta = Math.abs(y - referenceY);
+    if (delta <= maxVerticalDelta && delta < bestDelta) {
+      bestY = y;
+      bestDelta = delta;
+    }
+  }
+  return bestY;
+}

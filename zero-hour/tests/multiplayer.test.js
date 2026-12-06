@@ -8,8 +8,8 @@ import { ClientPrediction } from '../public/js/client-prediction.js';
 import { consumeRateLimit } from '../public/shared/rate-limit.js';
 import {
   heartbeatAction, isAllowedWebSocketOrigin, isBackpressured, wouldExceedBufferedLimit,
-  isUnjoinedConnectionExpired,
-  MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_SESSIONS,
+  discardExpiredInputPrefix, isUnjoinedConnectionExpired, planServerTickCatchUp,
+  MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_SESSIONS, MAX_SERVER_CATCHUP_TICKS, TICK_MS,
   UNJOINED_CONNECTION_TIMEOUT_MS
 } from '../multiplayer.js';
 
@@ -76,6 +76,55 @@ test('unjoined connections have a bounded lifetime and admission has explicit ca
   assert.equal(isUnjoinedConnectionExpired(player, 11000), true);
   player.session = { code: 'ABCDEF' };
   assert.equal(isUnjoinedConnectionExpired(player, 12000), false);
+});
+
+test('stale queued inputs are purged and acknowledged as one FIFO prefix', () => {
+  const queue = Array.from({ length: 128 }, (_, index) => ({
+    sequence: index + 1,
+    receivedAt: 100
+  }));
+  queue.push({ sequence: 129, receivedAt: 900 });
+
+  const result = discardExpiredInputPrefix(queue, 400);
+  assert.deepEqual(result, {
+    discardedCount: 128,
+    lastProcessedSequence: 128
+  });
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].sequence, 129);
+  assert.throws(() => discardExpiredInputPrefix(null, 400), RangeError);
+  assert.throws(
+    () => discardExpiredInputPrefix([{ sequence: 1, receivedAt: NaN }], 400),
+    TypeError
+  );
+});
+
+test('server tick scheduler uses monotonic deadlines and exact 50 ms steps', () => {
+  assert.deepEqual(planServerTickCatchUp(49, 50), {
+    steps: 0, skippedTicks: 0, elapsedTicks: 0, nextTickAt: 50
+  });
+  assert.deepEqual(planServerTickCatchUp(50, 50), {
+    steps: 1, skippedTicks: 0, elapsedTicks: 1, nextTickAt: 100
+  });
+  assert.deepEqual(planServerTickCatchUp(175, 50), {
+    steps: 3, skippedTicks: 0, elapsedTicks: 3, nextTickAt: 200
+  });
+  assert.equal(TICK_MS, 50);
+  assert.equal(MAX_SERVER_CATCHUP_TICKS, 4);
+});
+
+test('server tick catch-up is bounded after a long event-loop stall', () => {
+  const plan = planServerTickCatchUp(1050, 50);
+  assert.deepEqual(plan, {
+    steps: 4,
+    skippedTicks: 17,
+    elapsedTicks: 21,
+    nextTickAt: 1100
+  });
+  assert.ok(plan.nextTickAt > 1050);
+  assert.throws(() => planServerTickCatchUp(Number.NaN, 50), RangeError);
+  assert.throws(() => planServerTickCatchUp(100, 50, 0), RangeError);
+  assert.throws(() => planServerTickCatchUp(100, 50, 50, 0), RangeError);
 });
 
 test('heartbeat pings live clients and terminates clients that missed a pong', () => {

@@ -7,6 +7,7 @@ import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from '.
 export { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES };
 
 export const TICK_MS = 50;
+export const MAX_SERVER_CATCHUP_TICKS = 4;
 export const MAX_PLAYERS = 4;
 export const MAX_CONNECTIONS = 64;
 export const MAX_SESSIONS = 16;
@@ -50,6 +51,63 @@ export function isUnjoinedConnectionExpired(player, now, timeoutMs = UNJOINED_CO
     now >= player.connectedAt &&
     now - player.connectedAt >= timeoutMs
   );
+}
+
+export function planServerTickCatchUp(
+  now,
+  nextTickAt,
+  tickMs = TICK_MS,
+  maxCatchUpTicks = MAX_SERVER_CATCHUP_TICKS
+) {
+  if (
+    !Number.isFinite(now) ||
+    !Number.isFinite(nextTickAt) ||
+    !Number.isFinite(tickMs) || tickMs <= 0 ||
+    !Number.isSafeInteger(maxCatchUpTicks) || maxCatchUpTicks < 1
+  ) {
+    throw new RangeError('invalid server tick scheduling parameters');
+  }
+
+  if (now < nextTickAt) {
+    return { steps: 0, skippedTicks: 0, elapsedTicks: 0, nextTickAt };
+  }
+
+  const elapsedTicks = Math.floor((now - nextTickAt) / tickMs) + 1;
+  const steps = Math.min(elapsedTicks, maxCatchUpTicks);
+  return {
+    steps,
+    skippedTicks: elapsedTicks - steps,
+    elapsedTicks,
+    nextTickAt: nextTickAt + elapsedTicks * tickMs
+  };
+}
+
+export function discardExpiredInputPrefix(inputQueue, now, maxAgeMs = INPUT_MAX_AGE_MS) {
+  if (
+    !Array.isArray(inputQueue) ||
+    !Number.isFinite(now) ||
+    !Number.isFinite(maxAgeMs) || maxAgeMs < 0
+  ) {
+    throw new RangeError('invalid input-queue expiry parameters');
+  }
+
+  let discardedCount = 0;
+  let lastProcessedSequence = null;
+  while (inputQueue.length > 0) {
+    const command = inputQueue[0];
+    if (
+      !command ||
+      !Number.isSafeInteger(command.sequence) ||
+      !Number.isFinite(command.receivedAt)
+    ) {
+      throw new TypeError('input queue contains a malformed command');
+    }
+    if (now - command.receivedAt <= maxAgeMs) break;
+    inputQueue.shift();
+    discardedCount++;
+    lastProcessedSequence = command.sequence;
+  }
+  return { discardedCount, lastProcessedSequence };
 }
 
 export function isAllowedWebSocketOrigin(origin, host) {
@@ -357,38 +415,66 @@ export function attachMultiplayer(server) {
   }, HEARTBEAT_INTERVAL_MS);
   heartbeat.unref();
 
-  const timer = setInterval(() => {
+  let nextTickAt = performance.now() + TICK_MS;
+  let timer;
+  function runScheduledTicks() {
     const now = performance.now();
-    for (const session of sessions.values()) {
-      for (const player of session.players.values()) {
-        const command = player.inputQueue.shift();
-        if (!command) continue;
+    const schedule = planServerTickCatchUp(
+      now,
+      nextTickAt,
+      TICK_MS,
+      MAX_SERVER_CATCHUP_TICKS
+    );
 
-        // Commands are terminally acknowledged whether applied or expired.
-        player.lastProcessedInputSequence = command.sequence;
-        if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
+    if (schedule.steps > 0) {
+      for (const session of sessions.values()) {
+        for (const player of session.players.values()) {
+          // Terminally acknowledge an entire stale FIFO prefix in one pass.
+          const expired = discardExpiredInputPrefix(player.inputQueue, now);
+          if (expired.lastProcessedSequence !== null) {
+            player.lastProcessedInputSequence = expired.lastProcessedSequence;
+          }
 
-        const next = stepMovement(
-          { x: player.x, z: player.z },
-          command,
-          command.yaw,
-          TICK_MS / 1000
-        );
-        player.x = next.x;
-        player.z = next.z;
-        player.yaw = command.yaw;
+          // A delayed event loop may owe several ticks. Apply at most four fresh
+          // commands, each with the exact shared 50 ms movement step.
+          for (let tick = 0; tick < schedule.steps; tick++) {
+            const command = player.inputQueue.shift();
+            if (!command) break;
+            player.lastProcessedInputSequence = command.sequence;
+            if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
+
+            const next = stepMovement(
+              { x: player.x, z: player.z },
+              command,
+              command.yaw,
+              TICK_MS / 1000
+            );
+            player.x = next.x;
+            player.z = next.z;
+            player.yaw = command.yaw;
+          }
+        }
+
+        // Count every elapsed deadline, including skipped work after a long stall.
+        session.sequence += schedule.elapsedTicks;
+        const state = snapshot(session);
+        for (const player of session.players.values()) send(player.socket, state);
       }
-
-      session.sequence++;
-      const state = snapshot(session);
-      for (const player of session.players.values()) send(player.socket, state);
+      nextTickAt = schedule.nextTickAt;
     }
-  }, TICK_MS);
+
+    timer = setTimeout(
+      runScheduledTicks,
+      Math.max(0, nextTickAt - performance.now())
+    );
+    timer.unref();
+  }
+  timer = setTimeout(runScheduledTicks, TICK_MS);
   timer.unref();
 
   return {
     close() {
-      clearInterval(timer);
+      clearTimeout(timer);
       clearInterval(heartbeat);
       for (const client of wss.clients) {
         if (client.playerState) clearTimeout(client.playerState.connectionTimeout);

@@ -48,3 +48,18 @@ test('both authored spawn profiles accept ten grounded fixed ticks toward the ma
     assert.ok(Math.abs(position.z - spawn.z) < 1e-9);
   }
 });
+
+
+test('Kestrel movement profile snapshots its configuration at construction', () => {
+  const config = { speed: 4 };
+  const profile = createKestrelMovementProfile(surfaces, blockers, config);
+  config.speed = 0;
+  const result = profile.step(
+    { x: 12, y: 0, z: 60 },
+    { forward: 1, strafe: 0, yaw: Math.PI / 2 },
+    0.05
+  );
+  assert.ok(result);
+  assert.ok(result.x > 12.19,
+    'mutating the caller config must not alter the initialized server/client profile');
+});

@@ -6,6 +6,7 @@ import { parseServerMessage } from './server-message.js';
 import { wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from '../shared/network-limits.js';
 import { stepMovement } from '../shared/movement.js';
 import { createKestrelMovementProfile } from '../shared/kestrel-movement.js';
+import { isValidKestrelRoundSnapshot } from '../shared/kestrel-rounds.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -267,6 +268,7 @@ async function startGameClient() {
     kestrelMovementProfile = createKestrelMovementProfile(surfaceData, blockerData);
   }
   if (isKestrel) {
+    document.body.classList.add('kestrel-match');
     const eyebrow = menu?.querySelector('.panel-eyebrow');
     const heading = menu?.querySelector('h1');
     const subtitle = menu?.querySelector('.subtitle');
@@ -274,12 +276,12 @@ async function startGameClient() {
     if (eyebrow) eyebrow.textContent = 'KESTREL LOCK // MAP TEST';
     if (heading) heading.innerHTML = 'KESTREL <span>LOCK</span>';
     if (subtitle) subtitle.textContent = 'Competitive map greybox with server-authoritative 3D movement.';
-    if (copy) copy.textContent = 'Ten-player 5v5 team roster and server-authoritative movement on authored spawn routes. Objective interactions, weapons, damage, rounds and scoring are not implemented yet.';
+    if (copy) copy.textContent = 'Server-authoritative 5v5 rounds, pulse damage, team-wipe scoring and respawns. Objective interactions and complete map collision are still under development.';
     if (startButton) startButton.textContent = 'ENTER KESTREL LOCK';
     const mission = document.querySelector('.mission-label');
     if (mission) mission.textContent = 'MAP TEST / KESTREL LOCK';
     const objective = document.querySelector('.objective');
-    if (objective) objective.firstChild.textContent = 'Test team routes and movement ';
+    if (objective) objective.firstChild.textContent = 'Win rounds by eliminating the opposing squad ';
   }
   window.__zeroHour.assetLoaded = true;
   window.__zeroHour.environmentMeshCount = m08.meshCount;
@@ -316,7 +318,7 @@ async function startGameClient() {
     receivedMessageCount: 0, lastReceivedMessageType: null,
     socketOpened: false, initialMessageSent: false,
     lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
-    team: null, health: 100, alive: true, fireSequence: 0,
+    team: null, health: 100, alive: true, fireSequence: 0, round: null,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
@@ -375,12 +377,45 @@ async function startGameClient() {
       !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
       !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 || message.serverTime <= network.lastServerTime ||
       !Array.isArray(message.players) || message.players.length < 1 ||
-      message.players.length > (isKestrel ? 10 : 4)
+      message.players.length > (isKestrel ? 10 : 4) ||
+      (isKestrel && !isValidKestrelRoundSnapshot(message.round)) ||
+      (!isKestrel && Object.hasOwn(message, 'round'))
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
       return;
     }
     if (message.sequence <= network.lastServerSnapshotSequence) return;
+
+    const roundAdvanced = isKestrel && network.round &&
+      message.round.number > network.round.number;
+    if (isKestrel) {
+      if (roundAdvanced) {
+        for (const entry of network.remotePlayers.values()) entry.snapshots.clear();
+      }
+      network.round = message.round;
+      const roundStatus = $('round-status');
+      const roundScore = $('round-score');
+      if (roundStatus) {
+        if (message.round.phase === 'waiting') {
+          roundStatus.textContent = 'WAITING · ' + message.players.length + '/10 PLAYERS';
+        } else if (message.round.phase === 'live') {
+          roundStatus.textContent = 'ROUND ' + message.round.number + ' · LIVE';
+        } else if (message.round.phase === 'intermission') {
+          const winner = message.round.roundWinner;
+          roundStatus.textContent = winner
+            ? 'ROUND ' + message.round.number + ' · ' + winner.toUpperCase() + ' WON'
+            : 'ROUND ' + message.round.number + ' · DRAW';
+        } else {
+          roundStatus.textContent = message.round.matchWinner
+            ? 'MATCH COMPLETE · ' + message.round.matchWinner.toUpperCase() + ' WINS'
+            : 'MATCH COMPLETE · DRAW';
+        }
+      }
+      if (roundScore) {
+        roundScore.textContent = 'ALPHA ' + message.round.scoreAlpha +
+          '  —  ' + message.round.scoreBravo + ' BRAVO';
+      }
+    }
 
     const ids = new Set();
     let localPlayer = null;
@@ -408,6 +443,10 @@ async function startGameClient() {
     if (!localPlayer) {
       rejectNetworkSnapshot('Local player missing from authoritative snapshot');
       return;
+    }
+    if (roundAdvanced) {
+      input.yaw = localPlayer.yaw;
+      input.pitch = 0;
     }
     if (isKestrel && network.team !== localPlayer.team) {
       network.team = localPlayer.team;
@@ -507,6 +546,7 @@ async function startGameClient() {
     network.lastCloseReason = null;
     network.lastSessionError = null;
     network.team = null;
+    network.round = null;
     network.health = 100;
     network.alive = true;
     network.fireSequence = 0;
@@ -580,6 +620,8 @@ async function startGameClient() {
           say('PULSE RECHARGING', 350);
         } else if (code === 'PLAYER_ELIMINATED') {
           say('ELIMINATED · AWAIT ROUND RESET', 900);
+        } else if (code === 'ROUND_NOT_LIVE') {
+          say('WAITING FOR LIVE ROUND', 900);
         } else {
           setNetworkStatus('SERVER ERROR · ' + code);
         }
@@ -648,6 +690,7 @@ async function startGameClient() {
       network.playerId = null;
       network.sessionId = null;
       network.team = null;
+      network.round = null;
       network.prediction = null;
       input.clear();
       resetTouchMove();
@@ -667,7 +710,8 @@ async function startGameClient() {
     ) return;
     if (!force && now - network.lastSend < 50) return;
     network.lastSend = now;
-    const canMove = state.playing && !state.paused && (!isKestrel || network.alive);
+    const canMove = state.playing && !state.paused &&
+      (!isKestrel || (network.alive && network.round?.phase === 'live'));
     const movement = canMove ? input.getMovement() : { forward: 0, strafe: 0 };
     const yaw = ((input.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     const command = {
@@ -701,6 +745,7 @@ async function startGameClient() {
     get remotePlayerCount() { return network.remotePlayers.size; },
     get health() { return network.health; },
     get alive() { return network.alive; },
+    get round() { return network.round ? { ...network.round } : null; },
     get pendingInputCount() { return network.prediction ? network.prediction.pendingInputs.length : 0; },
     get lastAcknowledgedInputSequence() { return network.prediction ? network.prediction.lastAcknowledgedSequence : 0; },
     get lastSentInputSequence() { return network.sequence; },
@@ -895,6 +940,10 @@ async function startGameClient() {
       }
       if (!network.alive) {
         say('ELIMINATED · AWAIT ROUND RESET', 1200);
+        return;
+      }
+      if (network.round?.phase !== 'live') {
+        say('WAITING FOR LIVE ROUND', 900);
         return;
       }
       const sequence = network.fireSequence + 1;

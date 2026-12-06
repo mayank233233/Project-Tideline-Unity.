@@ -208,9 +208,11 @@ async function runMobileClientSmoke(cdp) {
 
     await evaluate(cdp, "document.getElementById('start-button').click()");
     const controls = await waitForValue(cdp,
-      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition }; })()',
+      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent }; })()',
       value => value && value.playing && value.coarse && value.visible &&
-        value.remote === 9 && value.predicted,
+        value.remote === 9 && value.predicted && value.round?.phase === 'live' &&
+        value.round.number === 1 && value.roundStatus === 'ROUND 1 · LIVE' &&
+        value.roundScore === 'ALPHA 0  —  0 BRAVO',
       'Mobile controls and nine remote players in shared session'
     );
 
@@ -289,6 +291,9 @@ async function runMobileClientSmoke(cdp) {
       mapId: 'kestrel-lock',
       totalPlayers: rosterSnapshot.players.length,
       rosterTeams,
+      round: controls.round,
+      roundStatus: controls.roundStatus,
+      roundScore: controls.roundScore,
       remotePlayerCount: controls.remote,
       portraitControlsVisible: controls.visible,
       joystickPredictedPosition: moved,

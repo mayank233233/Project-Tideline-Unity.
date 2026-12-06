@@ -99,7 +99,7 @@ function auditEdge(profile, nodes, edge) {
   };
 }
 
-test('diagnostic: audit every authored Kestrel route polyline with the shared movement solver', t => {
+test('pass gate: every authored Kestrel route polyline reaches through the shared movement solver', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
   const results = layout.edges.map(edge => auditEdge(profile, nodes, edge));
@@ -111,13 +111,16 @@ test('diagnostic: audit every authored Kestrel route polyline with the shared mo
     statuses.map(status => [status, results.filter(result => result.status === status).length])
   );
 
-  t.diagnostic('Kestrel route-polyline traversal audit (diagnostic, not a route-quality pass gate):');
+  t.diagnostic('Kestrel authored route-polyline pass gate:');
   t.diagnostic(JSON.stringify({ edgeCount: results.length, counts, results }, null, 2));
 
   assert.equal(results.length, layout.edges.length,
     'the audit must report one result for every authored logical edge');
   assert.ok(results.every(result => Object.hasOwn(counts, result.status)),
     'every edge must receive a recognized audit status');
+  assert.ok(results.every(result => result.status === 'reached'),
+    'every authored route polyline must reach its destination; failures: ' +
+    JSON.stringify(results.filter(result => result.status !== 'reached')));
 });
 
 test('ridge gantry plaza does not mask descending route ramps', t => {

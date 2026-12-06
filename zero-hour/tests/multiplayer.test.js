@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { MOVE_SPEED } from '../public/shared/movement.js';
 import { ClientPrediction } from '../public/js/client-prediction.js';
-import { heartbeatAction, isBackpressured, MAX_BUFFERED_BYTES } from '../multiplayer.js';
+import { heartbeatAction, isAllowedWebSocketOrigin, isBackpressured, MAX_BUFFERED_BYTES } from '../multiplayer.js';
 
 const port = 19000 + Math.floor(Math.random() * 1000);
 const base = 'http://127.0.0.1:' + port;
@@ -22,6 +22,16 @@ test('outbound WebSocket backpressure is bounded', () => {
   assert.equal(isBackpressured(MAX_BUFFERED_BYTES + 1), true);
   assert.equal(isBackpressured(Number.NaN), true);
   assert.equal(isBackpressured(-1), true);
+});
+
+test('browser WebSocket origins must match the request host and use HTTP or HTTPS', () => {
+  assert.equal(isAllowedWebSocketOrigin(undefined, '127.0.0.1:8080'), true, 'non-browser test clients without an Origin remain supported');
+  assert.equal(isAllowedWebSocketOrigin('http://127.0.0.1:8080', '127.0.0.1:8080'), true);
+  assert.equal(isAllowedWebSocketOrigin('https://game.example', 'game.example'), true);
+  assert.equal(isAllowedWebSocketOrigin('https://attacker.example', 'game.example'), false);
+  assert.equal(isAllowedWebSocketOrigin('file://game.example', 'game.example'), false);
+  assert.equal(isAllowedWebSocketOrigin('not-a-url', 'game.example'), false);
+  assert.equal(isAllowedWebSocketOrigin('https://game.example', ''), false);
 });
 
 test('heartbeat pings live clients and terminates clients that missed a pong', () => {

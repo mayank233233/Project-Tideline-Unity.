@@ -9,12 +9,20 @@ function finiteAxis(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-1&&v<
 function finiteYaw(v){return typeof v==='number'&&Number.isFinite(v)&&v>=-Math.PI&&v<=Math.PI}
 export function isBackpressured(bufferedAmount){return typeof bufferedAmount!=='number'||!Number.isFinite(bufferedAmount)||bufferedAmount<0||bufferedAmount>MAX_BUFFERED_BYTES}
 export function heartbeatAction(client){if(!client||client.readyState!==WebSocket.OPEN)return'skip';if(client.isAlive===false)return'terminate';client.isAlive=false;return'ping'}
+export function isAllowedWebSocketOrigin(origin,host){
+ if(origin===undefined||origin===null||origin==='')return true;
+ if(typeof origin!=='string'||typeof host!=='string'||!host)return false;
+ try{
+  const parsed=new URL(origin);
+  return (parsed.protocol==='http:'||parsed.protocol==='https:')&&parsed.host.toLowerCase()===host.toLowerCase();
+ }catch{return false}
+}
 function send(ws,p){if(ws.readyState!==WebSocket.OPEN)return false;if(isBackpressured(ws.bufferedAmount)){ws.close(1013,'Slow client');return false}try{ws.send(JSON.stringify(p));return true}catch{ws.close(1011,'Send failed');return false}}
 function removePlayer(p){const s=p.session;if(!s||!s.players.has(p.id))return;s.players.delete(p.id);p.session=null;if(!s.players.size)sessions.delete(s.code);else for(const peer of s.players.values())send(peer.socket,{type:'player-left',id:p.id})}
 function snapshot(s){return{type:'snapshot',sessionId:s.code,sequence:s.sequence,serverTime:Date.now(),players:Array.from(s.players.values(),p=>({id:p.id,x:p.x,z:p.z,yaw:p.yaw,lastProcessedInputSequence:p.lastProcessedInputSequence}))}}
 export function attachMultiplayer(server){
  const wss=new WebSocketServer({noServer:true,maxPayload:MAX_MESSAGE_BYTES,perMessageDeflate:false});
- server.on('upgrade',(req,socket,head)=>{let pathname;try{pathname=new URL(req.url,'http://localhost').pathname}catch{socket.destroy();return}if(pathname!=='/ws'){socket.destroy();return}wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req))});
+ server.on('upgrade',(req,socket,head)=>{let pathname;try{pathname=new URL(req.url,'http://localhost').pathname}catch{socket.destroy();return}if(pathname!=='/ws'){socket.destroy();return}if(!isAllowedWebSocketOrigin(req.headers.origin,req.headers.host)){socket.write('HTTP/1.1 403 Forbidden\\r\\nConnection: close\\r\\n\\r\\n');socket.destroy();return}wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req))});
  wss.on('connection',socket=>{
   socket.isAlive=true;
   socket.on('pong',()=>{socket.isAlive=true});

@@ -33,6 +33,10 @@ export const INPUT_MAX_AGE_MS = 250;
 export const UNJOINED_CONNECTION_TIMEOUT_MS = 10000;
 export const HEARTBEAT_INTERVAL_MS = 30000;
 const SPAWN_X_POSITIONS = Object.freeze([-2.25, -0.75, 0.75, 2.25]);
+const KESTREL_SPAWNS = Object.freeze([
+  Object.freeze({ x: 12, y: 0, z: 60 }),
+  Object.freeze({ x: 151, y: 0, z: 60 })
+]);
 
 const sessions = new Map();
 const TRACE_WS = process.env.ZERO_HOUR_TRACE_WS === '1';
@@ -169,9 +173,11 @@ function snapshot(session) {
     sessionId: session.code,
     sequence: session.sequence,
     serverTime: Math.floor(performance.now()),
+    mapId: session.mapId,
     players: Array.from(session.players.values(), player => ({
       id: player.id,
       x: player.x,
+      ...(session.mapId === 'kestrel-lock' ? { y: player.y } : {}),
       z: player.z,
       yaw: player.yaw,
       lastProcessedInputSequence: player.lastProcessedInputSequence
@@ -251,15 +257,24 @@ export function attachMultiplayer(server) {
   });
 
   function join(player, session) {
-    const slot = SPAWN_X_POSITIONS.findIndex((_, index) => !session.spawnSlots.has(index));
+    const spawnList = session.mapId === 'kestrel-lock' ? KESTREL_SPAWNS : SPAWN_X_POSITIONS;
+    const slot = spawnList.findIndex((_, index) => !session.spawnSlots.has(index));
     if (slot < 0) return false;
 
     clearTimeout(player.connectionTimeout);
     session.spawnSlots.add(slot);
     player.spawnSlot = slot;
     player.session = session;
-    player.x = SPAWN_X_POSITIONS[slot];
-    player.z = 4;
+    if (session.mapId === 'kestrel-lock') {
+      const spawn = KESTREL_SPAWNS[slot];
+      player.x = spawn.x;
+      player.y = spawn.y;
+      player.z = spawn.z;
+    } else {
+      player.x = SPAWN_X_POSITIONS[slot];
+      player.y = undefined;
+      player.z = 4;
+    }
     session.players.set(player.id, player);
     for (const peer of session.players.values()) {
       if (peer !== player) send(peer.socket, { type: 'player-joined', id: player.id });
@@ -328,7 +343,12 @@ export function attachMultiplayer(server) {
       traceWebSocket('message-received', 'type=' + String(message.type || '<missing>'));
 
       if (message.type === 'create') {
-        if (player.session || Object.keys(message).length !== 1) {
+        const mapId = message.mapId === undefined ? 'training-range' : message.mapId;
+        if (
+          player.session ||
+          !['training-range', 'kestrel-lock'].includes(mapId) ||
+          Object.keys(message).length !== (message.mapId === undefined ? 1 : 2)
+        ) {
           send(socket, { type: 'error', code: 'INVALID_CREATE' });
           return;
         }
@@ -341,10 +361,16 @@ export function attachMultiplayer(server) {
         do {
           sessionCode = randomBytes(6).toString('hex').toUpperCase();
         } while (sessions.has(sessionCode));
-        const session = { code: sessionCode, players: new Map(), spawnSlots: new Set(), sequence: 0 };
+        const maxPlayers = mapId === 'kestrel-lock' ? KESTREL_SPAWNS.length : MAX_PLAYERS;
+        const session = {
+          code: sessionCode, mapId, maxPlayers,
+          players: new Map(), spawnSlots: new Set(), sequence: 0
+        };
         sessions.set(sessionCode, session);
         join(player, session);
-        send(socket, { type: 'created', sessionId: sessionCode, playerId: player.id });
+        send(socket, {
+          type: 'created', sessionId: sessionCode, playerId: player.id, mapId
+        });
         return;
       }
 
@@ -363,12 +389,14 @@ export function attachMultiplayer(server) {
           send(socket, { type: 'error', code: 'SESSION_NOT_FOUND' });
           return;
         }
-        if (session.players.size >= MAX_PLAYERS) {
+        if (session.players.size >= session.maxPlayers) {
           send(socket, { type: 'error', code: 'SESSION_FULL' });
           return;
         }
         join(player, session);
-        send(socket, { type: 'joined', sessionId: session.code, playerId: player.id });
+        send(socket, {
+          type: 'joined', sessionId: session.code, playerId: player.id, mapId: session.mapId
+        });
         return;
       }
 
@@ -458,13 +486,20 @@ export function attachMultiplayer(server) {
             player.lastProcessedInputSequence = command.sequence;
             if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
 
-            const next = stepMovement(
-              { x: player.x, z: player.z },
-              command,
-              command.yaw,
-              TICK_MS / 1000
-            );
+            const next = session.mapId === 'kestrel-lock'
+              ? stepKestrelAuthority(
+                { x: player.x, y: player.y, z: player.z },
+                command
+              )
+              : stepMovement(
+                { x: player.x, z: player.z },
+                command,
+                command.yaw,
+                TICK_MS / 1000
+              );
+            if (!next) continue;
             player.x = next.x;
+            if (session.mapId === 'kestrel-lock') player.y = next.y;
             player.z = next.z;
             player.yaw = command.yaw;
           }

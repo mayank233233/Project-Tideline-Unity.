@@ -665,3 +665,16 @@ def main():
     build_boundary(layout)
     build_node_plazas(layout)
     build_route_network(layout)
+    build_site_a(layout)
+    build_site_b(layout)
+    build_central_court()
+    build_spawn_pockets(layout)
+    build_landmarks()
+    export_walkable_surfaces()
+    export_blocker_boxes()
+    batches = join_material_batches()
+    export_scene(layout, batches)
+
+
+if __name__ == "__main__":
+    main()

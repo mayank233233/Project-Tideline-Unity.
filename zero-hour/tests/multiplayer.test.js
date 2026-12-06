@@ -143,6 +143,14 @@ test('two clients share authoritative state and movement input is bounded', asyn
   a.send(JSON.stringify({ type: 'input', sequence: 11, forward: 1, strafe: 0, yaw: 0 }));
   await duplicatePromise;
 
+  // A future sequence is rejected without advancing the server's expected sequence.
+  const gapPromise = waitMessage(a, m => m.type === 'error' && m.code === 'INVALID_INPUT_SEQUENCE');
+  a.send(JSON.stringify({ type: 'input', sequence: 13, forward: 1, strafe: 0, yaw: 0 }));
+  await gapPromise;
+  const resumedPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 12));
+  a.send(JSON.stringify({ type: 'input', sequence: 12, forward: 0, strafe: 0, yaw: 0 }));
+  await resumedPromise;
+
   const invalidPromise = waitMessage(a, m => m.type === 'error' && m.code === 'UNKNOWN_MESSAGE');
   a.send(JSON.stringify({ type: 'set-position', x: 999, z: 999 }));
   await invalidPromise;

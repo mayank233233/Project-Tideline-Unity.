@@ -5,7 +5,7 @@ import { findKestrelContactRollbacks } from '../public/shared/kestrel-player-con
 const pos = (x, y = 0, z = 0) => ({ x, y, z });
 
 test('simultaneous head-on contact rolls both movers back to their pre-tick positions', () => {
-  const before = new Map([['a', pos(-0.2)], ['b', pos(0.2)]]);
+  const before = new Map([['a', pos(-0.4)], ['b', pos(0.4)]]);
   const after = [
     { id: 'a', ...pos(-0.05) },
     { id: 'b', ...pos(0.05) }
@@ -13,8 +13,8 @@ test('simultaneous head-on contact rolls both movers back to their pre-tick posi
   assert.deepEqual(
     findKestrelContactRollbacks(after, before),
     [
-      { id: 'a', x: -0.2, y: 0, z: 0 },
-      { id: 'b', x: 0.2, y: 0, z: 0 }
+      { id: 'a', x: -0.4, y: 0, z: 0 },
+      { id: 'b', x: 0.4, y: 0, z: 0 }
     ]
   );
 });

@@ -4,6 +4,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { stepMovement } from './public/shared/movement.js';
 import { createKestrelMovementProfile } from './public/shared/kestrel-movement.js';
 import { findKestrelContactRollbacks } from './public/shared/kestrel-player-contact.js';
+import { KESTREL_WEAPON, resolveKestrelShot } from './public/shared/kestrel-combat.js';
 import { consumeRateLimit } from './public/shared/rate-limit.js';
 import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
 
@@ -25,19 +26,30 @@ const AUTHORED_KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team =>
   )) throw new TypeError('Kestrel layout must define five finite XYZ spawn points for ' + team);
   return points.map(([x, y, z]) => Object.freeze({ team, x, y, z }));
 }));
-const KESTREL_SPAWNS = Object.freeze(
-  process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_CONTACT === '1'
+const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
+    process.env.ZERO_HOUR_TEST_CONTACT === '1'
     ? [
       Object.freeze({ team: 'attackers', x: 79, y: 0, z: 60 }),
       Object.freeze({ team: 'defenders', x: 81, y: 0, z: 60 })
     ]
-    : AUTHORED_KESTREL_SPAWNS
-);
+    : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_COMBAT === '1'
+      ? [
+        Object.freeze({ team: 'attackers', x: 80, y: 0, z: 60 }),
+        Object.freeze({ team: 'defenders', x: 80, y: 0, z: 50 })
+      ]
+      : null;
+const KESTREL_SPAWNS = Object.freeze(TEST_KESTREL_SPAWNS ?? AUTHORED_KESTREL_SPAWNS);
 export const KESTREL_MAX_PLAYERS = KESTREL_SPAWNS.length;
 
+const KESTREL_COLLISION_DATA = JSON.parse(readFileSync(
+  new URL('./public/assets/kestrel/kestrel_lock_collision.json', import.meta.url), 'utf8'
+));
+const KESTREL_BLOCKERS = JSON.parse(readFileSync(
+  new URL('./public/assets/kestrel/kestrel_lock_blockers.json', import.meta.url), 'utf8'
+));
 const KESTREL_MOVEMENT_PROFILE = createKestrelMovementProfile(
-  JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_collision.json', import.meta.url), 'utf8')),
-  JSON.parse(readFileSync(new URL('./public/assets/kestrel/kestrel_lock_blockers.json', import.meta.url), 'utf8'))
+  KESTREL_COLLISION_DATA,
+  KESTREL_BLOCKERS
 );
 
 export function stepKestrelAuthority(position, command) {
@@ -69,6 +81,11 @@ function finiteAxis(value) {
 function finiteYaw(value) {
   return typeof value === 'number' && Number.isFinite(value) &&
     value >= -Math.PI && value <= Math.PI;
+}
+
+function finitePitch(value) {
+  return typeof value === 'number' && Number.isFinite(value) &&
+    value >= -(Math.PI / 2 - 0.05) && value <= Math.PI / 2 - 0.05;
 }
 
 function chooseKestrelSpawnSlot(session) {
@@ -211,7 +228,7 @@ function snapshot(session) {
     players: Array.from(session.players.values(), player => ({
       id: player.id,
       x: player.x,
-      ...(session.mapId === 'kestrel-lock' ? { y: player.y, team: player.team } : {}),
+      ...(session.mapId === 'kestrel-lock' ? { y: player.y, team: player.team, health: player.health, alive: player.alive } : {}),
       z: player.z,
       yaw: player.yaw,
       lastProcessedInputSequence: player.lastProcessedInputSequence
@@ -302,6 +319,11 @@ export function attachMultiplayer(server) {
     player.spawnSlot = slot;
     player.session = session;
     if (session.mapId === 'kestrel-lock') {
+      player.health = 100;
+      player.alive = true;
+      player.pitch = 0;
+      player.lastFireSequence = 0;
+      player.lastFireAt = Number.NEGATIVE_INFINITY;
       const spawn = KESTREL_SPAWNS[slot];
       player.team = spawn.team;
       player.x = spawn.x;
@@ -338,7 +360,12 @@ export function attachMultiplayer(server) {
       x: 0,
       z: 0,
       yaw: 0,
+      pitch: 0,
       team: null,
+      health: 100,
+      alive: true,
+      lastFireSequence: 0,
+      lastFireAt: Number.NEGATIVE_INFINITY,
       inputQueue: [],
       spawnSlot: null,
       lastReceivedInputSequence: 0,
@@ -446,6 +473,67 @@ export function attachMultiplayer(server) {
         return;
       }
 
+      if (message.type === 'fire') {
+        if (
+          !player.session || player.session.mapId !== 'kestrel-lock' ||
+          !Number.isSafeInteger(message.sequence) || message.sequence < 1 ||
+          Object.keys(message).length !== 2
+        ) {
+          send(socket, { type: 'error', code: 'INVALID_FIRE' });
+          return;
+        }
+        if (message.sequence !== player.lastFireSequence + 1) {
+          send(socket, {
+            type: 'error',
+            code: 'INVALID_FIRE_SEQUENCE',
+            expectedSequence: player.lastFireSequence + 1
+          });
+          return;
+        }
+        player.lastFireSequence = message.sequence;
+        if (!player.alive) {
+          send(socket, { type: 'error', code: 'PLAYER_ELIMINATED' });
+          return;
+        }
+        if (now - player.lastFireAt < KESTREL_WEAPON.cooldownMs) {
+          send(socket, { type: 'error', code: 'FIRE_COOLDOWN' });
+          return;
+        }
+        player.lastFireAt = now;
+
+        const session = player.session;
+        const shot = resolveKestrelShot(
+          player,
+          Array.from(session.players.values()),
+          KESTREL_BLOCKERS
+        );
+        let target = null;
+        let damage = 0;
+        if (shot.outcome === 'hit') {
+          target = session.players.get(shot.targetId) ?? null;
+          if (target && target.alive) {
+            damage = KESTREL_WEAPON.damage;
+            target.health = Math.max(0, target.health - damage);
+            target.alive = target.health > 0;
+          } else {
+            target = null;
+          }
+        }
+        const result = {
+          type: 'shot-result',
+          sessionId: session.code,
+          sequence: message.sequence,
+          shooterId: player.id,
+          outcome: target ? 'hit' : (shot.outcome === 'hit' ? 'miss' : shot.outcome),
+          targetId: target ? target.id : null,
+          damage,
+          health: target ? target.health : null,
+          eliminated: Boolean(target && !target.alive)
+        };
+        for (const peer of session.players.values()) send(peer.socket, result);
+        return;
+      }
+
       if (message.type === 'input') {
         if (
           !player.session ||
@@ -453,7 +541,8 @@ export function attachMultiplayer(server) {
           !finiteAxis(message.forward) ||
           !finiteAxis(message.strafe) ||
           !finiteYaw(message.yaw) ||
-          Object.keys(message).length !== 5
+          (Object.hasOwn(message, 'pitch') && !finitePitch(message.pitch)) ||
+          Object.keys(message).length !== (Object.hasOwn(message, 'pitch') ? 6 : 5)
         ) {
           send(socket, { type: 'error', code: 'INVALID_INPUT' });
           return;
@@ -477,6 +566,7 @@ export function attachMultiplayer(server) {
           forward: message.forward,
           strafe: message.strafe,
           yaw: message.yaw,
+          pitch: Object.hasOwn(message, 'pitch') ? message.pitch : player.pitch,
           receivedAt: now
         });
         return;
@@ -537,6 +627,9 @@ export function attachMultiplayer(server) {
             if (!command) continue;
             player.lastProcessedInputSequence = command.sequence;
             if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
+            if (!player.alive) continue;
+            player.yaw = command.yaw;
+            if (session.mapId === 'kestrel-lock') player.pitch = command.pitch;
 
             const next = session.mapId === 'kestrel-lock'
               ? stepKestrelAuthority(
@@ -553,12 +646,11 @@ export function attachMultiplayer(server) {
             player.x = next.x;
             if (session.mapId === 'kestrel-lock') player.y = next.y;
             player.z = next.z;
-            player.yaw = command.yaw;
           }
 
           if (session.mapId === 'kestrel-lock') {
             const rollbacks = findKestrelContactRollbacks(
-              Array.from(session.players.values()),
+              Array.from(session.players.values()).filter(player => player.alive),
               previous
             );
             for (const rollback of rollbacks) {

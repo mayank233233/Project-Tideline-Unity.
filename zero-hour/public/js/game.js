@@ -316,7 +316,8 @@ async function startGameClient() {
     receivedMessageCount: 0, lastReceivedMessageType: null,
     socketOpened: false, initialMessageSent: false,
     lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
-    team: null, tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
+    team: null, health: 100, alive: true, fireSequence: 0,
+    tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
   remoteBodyMaterial.diffuseColor = new BABYLON.Color3(0.22, 0.48, 0.43);
@@ -386,12 +387,14 @@ async function startGameClient() {
     for (const player of message.players) {
       if (
         !player || typeof player.id !== 'string' ||
-        Object.keys(player).length !== (isKestrel ? 7 : 5) ||
+        Object.keys(player).length !== (isKestrel ? 9 : 5) ||
         !/^[a-f0-9]{16}$/.test(player.id) || ids.has(player.id) ||
         !Number.isFinite(player.x) || (isKestrel ? (player.x < 0 || player.x > 160) : Math.abs(player.x) > 12.9) ||
         !Number.isFinite(player.z) || (isKestrel ? (player.z < 0 || player.z > 120) : Math.abs(player.z) > 12.9) ||
         (isKestrel && (!Number.isFinite(player.y) || player.y < -4 || player.y > 8)) ||
         (isKestrel && !['attackers', 'defenders'].includes(player.team)) ||
+        (isKestrel && (!Number.isInteger(player.health) || player.health < 0 || player.health > 100 ||
+          typeof player.alive !== 'boolean' || player.alive !== (player.health > 0))) ||
         !Number.isFinite(player.yaw) || player.yaw < -Math.PI || player.yaw > Math.PI ||
         !Number.isSafeInteger(player.lastProcessedInputSequence) ||
         player.lastProcessedInputSequence < 0
@@ -410,6 +413,12 @@ async function startGameClient() {
       network.team = localPlayer.team;
       setNetworkStatus('TEAM ' + localPlayer.team.toUpperCase() +
         ' · CONNECTED · SHARE SESSION CODE ' + network.sessionId);
+    }
+    if (isKestrel) {
+      network.health = localPlayer.health;
+      network.alive = localPlayer.alive;
+      const healthReadout = $('player-health');
+      if (healthReadout) healthReadout.textContent = 'HP ' + localPlayer.health;
     }
     if (
       network.prediction &&
@@ -467,6 +476,7 @@ async function startGameClient() {
         { sequence: message.sequence, serverTime: message.serverTime, x: player.x, ...(isKestrel ? { y: player.y } : {}), z: player.z, yaw: player.yaw },
         performance.now()
       );
+      if (isKestrel) entry.root.setEnabled(player.alive);
     }
     for (const [id, entry] of network.remotePlayers) {
       if (!present.has(id)) {
@@ -482,6 +492,9 @@ async function startGameClient() {
     network.playerId = null;
     network.sessionId = null;
     network.sequence = 0;
+    network.fireSequence = 0;
+    network.health = 100;
+    network.alive = true;
     network.lastSend = 0;
     network.lastServerSnapshotSequence = -1;
     network.lastServerTime = 0;
@@ -494,6 +507,9 @@ async function startGameClient() {
     network.lastCloseReason = null;
     network.lastSessionError = null;
     network.team = null;
+    network.health = 100;
+    network.alive = true;
+    network.fireSequence = 0;
     network.tickClock.reset();
     network.prediction = null;
     removeRemotePlayers();
@@ -557,11 +573,58 @@ async function startGameClient() {
           // Rejected create/join requests must not leave an unjoined socket open
           // until the server's 10-second idle-connection timeout.
           socket.close(1008, 'Session request rejected: ' + code);
-        } else if (['INVALID_INPUT', 'INVALID_INPUT_SEQUENCE', 'INPUT_QUEUE_FULL'].includes(code)) {
+        } else if (['INVALID_INPUT', 'INVALID_INPUT_SEQUENCE', 'INPUT_QUEUE_FULL', 'INVALID_FIRE', 'INVALID_FIRE_SEQUENCE'].includes(code)) {
           setNetworkStatus('INPUT PROTOCOL ERROR · DISCONNECTING');
           socket.close(1002, 'Input protocol error: ' + code);
+        } else if (code === 'FIRE_COOLDOWN') {
+          say('PULSE RECHARGING', 350);
+        } else if (code === 'PLAYER_ELIMINATED') {
+          say('ELIMINATED · AWAIT ROUND RESET', 900);
         } else {
           setNetworkStatus('SERVER ERROR · ' + code);
+        }
+      } else if (message.type === 'shot-result') {
+        const validOutcomes = ['hit', 'miss', 'blocked', 'friendly_block'];
+        const hit = message.outcome === 'hit';
+        if (
+          !isKestrel || Object.keys(message).length !== 9 ||
+          message.sessionId !== network.sessionId ||
+          !Number.isSafeInteger(message.sequence) || message.sequence < 1 ||
+          !/^[a-f0-9]{16}$/.test(message.shooterId || '') ||
+          !validOutcomes.includes(message.outcome) ||
+          (hit
+            ? (!/^[a-f0-9]{16}$/.test(message.targetId || '') ||
+              message.damage !== 34 || !Number.isInteger(message.health) ||
+              message.health < 0 || message.health > 100 ||
+              typeof message.eliminated !== 'boolean' ||
+              message.eliminated !== (message.health === 0))
+            : (message.targetId !== null || message.damage !== 0 ||
+              message.health !== null || message.eliminated !== false))
+        ) {
+          socket.close(1002, 'Invalid shot result');
+          return;
+        }
+        if (message.targetId === network.playerId && hit) {
+          network.health = message.health;
+          network.alive = !message.eliminated;
+          const healthReadout = $('player-health');
+          if (healthReadout) healthReadout.textContent = 'HP ' + message.health;
+          say(message.eliminated
+            ? 'ELIMINATED · AWAIT ROUND RESET'
+            : 'HIT RECEIVED · HP ' + message.health, 1100);
+        } else if (message.shooterId === network.playerId) {
+          if (hit) {
+            $('hit-marker').classList.remove('show');
+            void $('hit-marker').offsetWidth;
+            $('hit-marker').classList.add('show');
+            say(message.eliminated ? 'TARGET ELIMINATED' : 'HIT CONFIRMED', 700);
+          } else if (message.outcome === 'blocked') {
+            say('SHOT BLOCKED BY COVER', 700);
+          } else if (message.outcome === 'friendly_block') {
+            say('FRIENDLY PLAYER IN THE WAY', 800);
+          } else {
+            say('NO HIT', 450);
+          }
         }
       } else if (message.type === 'player-joined' || message.type === 'player-left') {
         if (Object.keys(message).length !== 2 || !/^[a-f0-9]{16}$/.test(message.id || '')) {
@@ -604,13 +667,15 @@ async function startGameClient() {
     ) return;
     if (!force && now - network.lastSend < 50) return;
     network.lastSend = now;
-    const movement = state.playing && !state.paused ? input.getMovement() : { forward: 0, strafe: 0 };
+    const canMove = state.playing && !state.paused && (!isKestrel || network.alive);
+    const movement = canMove ? input.getMovement() : { forward: 0, strafe: 0 };
     const yaw = ((input.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     const command = {
       sequence: network.sequence + 1,
       forward: movement.forward,
       strafe: movement.strafe,
-      yaw
+      yaw,
+      pitch: input.pitch
     };
     const payload = JSON.stringify({ type: 'input', ...command });
     // This protocol payload is ASCII-only, so string length equals UTF-8 bytes.
@@ -634,6 +699,8 @@ async function startGameClient() {
     get sessionId() { return network.sessionId; },
     get playerId() { return network.playerId; },
     get remotePlayerCount() { return network.remotePlayers.size; },
+    get health() { return network.health; },
+    get alive() { return network.alive; },
     get pendingInputCount() { return network.prediction ? network.prediction.pendingInputs.length : 0; },
     get lastAcknowledgedInputSequence() { return network.prediction ? network.prediction.lastAcknowledgedSequence : 0; },
     get lastSentInputSequence() { return network.sequence; },
@@ -820,6 +887,28 @@ async function startGameClient() {
   function pulse(now) {
     if (!state.playing || state.paused || now - state.lastShot < 260) return;
     state.lastShot = now;
+    if (isKestrel) {
+      const socket = network.socket;
+      if (!network.connected || !socket || socket.readyState !== WebSocket.OPEN) {
+        say('JOIN A KESTREL SESSION TO FIRE', 900);
+        return;
+      }
+      if (!network.alive) {
+        say('ELIMINATED · AWAIT ROUND RESET', 1200);
+        return;
+      }
+      const sequence = network.fireSequence + 1;
+      const payload = JSON.stringify({ type: 'fire', sequence });
+      if (wouldExceedBufferedLimit(socket.bufferedAmount, payload.length)) {
+        setNetworkStatus('CLIENT SEND BUFFER EXCEEDED · DISCONNECTING');
+        socket.close(1013, 'Client send buffer would exceed ' + MAX_BUFFERED_BYTES + ' bytes');
+        return;
+      }
+      network.fireSequence = sequence;
+      socket.send(payload);
+      say('PULSE DISCHARGED', 350);
+      return;
+    }
     const origin = [camera.position.x, camera.position.y, camera.position.z];
     const cp = Math.cos(input.pitch);
     const dir = [Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp];

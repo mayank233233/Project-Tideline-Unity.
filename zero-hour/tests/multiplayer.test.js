@@ -621,6 +621,129 @@ test('Kestrel 5v5 sessions admit ten players, balance teams, and reuse released 
   assert.deepEqual([restoredPlayer.x, restoredPlayer.y, restoredPlayer.z], expectedSpawns.attackers[0]);
 });
 
+
+test('Kestrel pulse fire resolves aim, cover, damage and elimination on the server', async t => {
+  const combatPort = port + 5000;
+  const combatBase = 'http://127.0.0.1:' + combatPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...process.env, NODE_ENV: 'test', ZERO_HOUR_TEST_COMBAT: '1',
+      HOST: '127.0.0.1', PORT: String(combatPort)
+    },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(combatBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel combat authority server did not start');
+
+  const connectPeer = () => new Promise((resolve, reject) => {
+    const socket = new WebSocket('ws://127.0.0.1:' + combatPort + '/ws');
+    socket.once('open', () => resolve(socket));
+    socket.once('error', reject);
+  });
+  const shooter = await connectPeer();
+  const target = await connectPeer();
+  t.after(() => { shooter.close(); target.close(); });
+
+  const createdPromise = waitMessage(shooter, message => message.type === 'created');
+  shooter.send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  const joinedPromise = waitMessage(target, message => message.type === 'joined');
+  target.send(JSON.stringify({
+    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+  }));
+  await joinedPromise;
+
+  const initial = await waitMessage(shooter, message =>
+    message.type === 'snapshot' && message.mapId === 'kestrel-lock' && message.players.length === 2
+  );
+  const targetState = initial.players.find(player => player.id !== created.playerId);
+  const shooterState = initial.players.find(player => player.id === created.playerId);
+  assert.deepEqual([shooterState.x, shooterState.y, shooterState.z], [80, 0, 60]);
+  assert.deepEqual([targetState.x, targetState.y, targetState.z], [80, 0, 50]);
+  assert.equal(targetState.health, 100);
+  assert.equal(targetState.alive, true);
+
+  const aimAck = waitMessage(shooter, message =>
+    message.type === 'snapshot' &&
+    message.players.some(player => player.id === created.playerId &&
+      player.lastProcessedInputSequence === 1)
+  );
+  shooter.send(JSON.stringify({
+    type: 'input', sequence: 1, forward: 0, strafe: 0, yaw: 0, pitch: 0
+  }));
+  await aimAck;
+
+  async function fire(sequence) {
+    const shooterResult = waitMessage(shooter, message =>
+      message.type === 'shot-result' && message.sequence === sequence
+    );
+    const targetResult = waitMessage(target, message =>
+      message.type === 'shot-result' && message.sequence === sequence
+    );
+    shooter.send(JSON.stringify({ type: 'fire', sequence }));
+    const [resultA, resultB] = await Promise.all([shooterResult, targetResult]);
+    assert.deepEqual(resultA, resultB, 'shot result must broadcast identically to both peers');
+    return resultA;
+  }
+
+  const first = await fire(1);
+  assert.equal(first.outcome, 'hit');
+  assert.equal(first.shooterId, created.playerId);
+  assert.equal(first.targetId, targetState.id);
+  assert.equal(first.damage, 34);
+  assert.equal(first.health, 66);
+  assert.equal(first.eliminated, false);
+
+  await delay(280);
+  const second = await fire(2);
+  assert.equal(second.outcome, 'hit');
+  assert.equal(second.health, 32);
+  assert.equal(second.eliminated, false);
+
+  await delay(280);
+  const third = await fire(3);
+  assert.equal(third.outcome, 'hit');
+  assert.equal(third.health, 0);
+  assert.equal(third.eliminated, true);
+
+  const eliminated = await waitMessage(target, message =>
+    message.type === 'snapshot' && message.players.some(player =>
+      player.id === targetState.id && player.health === 0 && player.alive === false
+    )
+  );
+  const eliminatedState = eliminated.players.find(player => player.id === targetState.id);
+  assert.equal(eliminatedState.lastProcessedInputSequence, 0);
+
+  const deadMoveAck = waitMessage(target, message =>
+    message.type === 'snapshot' && message.players.some(player =>
+      player.id === targetState.id && player.lastProcessedInputSequence === 1
+    )
+  );
+  target.send(JSON.stringify({
+    type: 'input', sequence: 1, forward: 1, strafe: 0, yaw: Math.PI, pitch: 0
+  }));
+  const deadMove = await deadMoveAck;
+  const deadPosition = deadMove.players.find(player => player.id === targetState.id);
+  assert.deepEqual([deadPosition.x, deadPosition.y, deadPosition.z], [80, 0, 50],
+    'eliminated player movement must remain server-locked');
+
+  const deniedFire = waitMessage(target, message =>
+    message.type === 'error' && message.code === 'PLAYER_ELIMINATED'
+  );
+  target.send(JSON.stringify({ type: 'fire', sequence: 1 }));
+  await deniedFire;
+});
+
 test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
   const contactPort = port + 2000;
   const contactBase = 'http://127.0.0.1:' + contactPort;

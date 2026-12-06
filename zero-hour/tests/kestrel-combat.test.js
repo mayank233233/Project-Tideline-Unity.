@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resolveKestrelShot } from '../public/shared/kestrel-combat.js';
+
+const shooter = Object.freeze({
+  id: 'aaaaaaaaaaaaaaaa', team: 'attackers',
+  x: 0, y: 0, z: 0, yaw: 0, pitch: 0, alive: true
+});
+const enemy = Object.freeze({
+  id: 'bbbbbbbbbbbbbbbb', team: 'defenders',
+  x: 0, y: 0, z: -10, alive: true
+});
+const clearMap = { boxes: [] };
+
+test('server ray selects the nearest enemy within the fictional pulse hit volume', () => {
+  const farther = { ...enemy, id: 'dddddddddddddddd', z: -18 };
+  const nearer = { ...enemy, id: 'cccccccccccccccc', z: -10 };
+  const result = resolveKestrelShot(shooter, [farther, nearer], clearMap);
+  assert.equal(result.outcome, 'hit');
+  assert.equal(result.targetId, nearer.id);
+  assert.ok(result.distance > 0 && result.distance < 60);
+});
+
+test('exported oriented blockers stop a ray before an enemy target', () => {
+  const blockers = {
+    boxes: [{
+      name: 'test wall',
+      center: [0, 1.5, -5],
+      halfExtents: [2, 2, 0.25],
+      yaw: 0
+    }]
+  };
+  const result = resolveKestrelShot(shooter, [enemy], blockers);
+  assert.equal(result.outcome, 'blocked');
+  assert.equal(result.targetId, null);
+});
+
+test('a teammate blocks the ray without receiving damage or allowing a hit through', () => {
+  const teammate = {
+    id: 'cccccccccccccccc', team: 'attackers',
+    x: 0, y: 0, z: -5, alive: true
+  };
+  const result = resolveKestrelShot(shooter, [enemy, teammate], clearMap);
+  assert.equal(result.outcome, 'friendly_block');
+  assert.equal(result.targetId, null);
+});
+
+test('shots outside the hit volume or maximum range miss', () => {
+  assert.equal(resolveKestrelShot(
+    shooter, [{ ...enemy, x: 3 }], clearMap
+  ).outcome, 'miss');
+  assert.equal(resolveKestrelShot(
+    shooter, [{ ...enemy, z: -70 }], clearMap
+  ).outcome, 'miss');
+});
+
+test('eliminated players cannot be hit again and invalid blocker data fails closed', () => {
+  assert.equal(resolveKestrelShot(
+    shooter, [{ ...enemy, alive: false }], clearMap
+  ).outcome, 'miss');
+  assert.equal(resolveKestrelShot(
+    shooter, [enemy], { boxes: [{ center: [0, 0, -2], halfExtents: [1, 1, 1] }] }
+  ).outcome, 'blocked');
+  assert.equal(resolveKestrelShot(
+    { ...shooter, alive: false }, [enemy], clearMap
+  ).outcome, 'invalid');
+});

@@ -131,15 +131,19 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
   };
 }
 
-export function finishKestrelRound(round, players, now, reason) {
+export function finishKestrelRound(round, players, now, reason, forcedWinner = null) {
   if (!validRoundState(round) || round.phase !== 'live' ||
       !Array.isArray(players) || !Number.isFinite(now) ||
-      !['elimination', 'time', 'forfeit'].includes(reason)) return round;
+      !['elimination', 'time', 'forfeit', 'objective'].includes(reason) ||
+      ![null, 'alpha', 'bravo'].includes(forcedWinner) ||
+      (reason === 'objective' && forcedWinner === null)) return round;
 
   const alive = aliveSquadCounts(players);
-  let winner = null;
-  if (alive.alpha > alive.bravo) winner = 'alpha';
-  else if (alive.bravo > alive.alpha) winner = 'bravo';
+  let winner = forcedWinner;
+  if (winner === null) {
+    if (alive.alpha > alive.bravo) winner = 'alpha';
+    else if (alive.bravo > alive.alpha) winner = 'bravo';
+  }
 
   const scoreAlpha = round.scoreAlpha + (winner === 'alpha' ? 1 : 0);
   const scoreBravo = round.scoreBravo + (winner === 'bravo' ? 1 : 0);
@@ -201,7 +205,7 @@ export function isValidKestrelRoundSnapshot(round) {
       !Number.isSafeInteger(round.scoreBravo) || round.scoreBravo < 0 ||
       ![null, 'alpha', 'bravo'].includes(round.matchWinner) ||
       ![null, 'alpha', 'bravo'].includes(round.roundWinner) ||
-      ![null, 'elimination', 'time', 'forfeit'].includes(round.resultReason) ||
+      ![null, 'elimination', 'time', 'forfeit', 'objective'].includes(round.resultReason) ||
       typeof round.sidesSwapped !== 'boolean') return false;
 
   if (round.endsAt !== null && !Number.isFinite(round.endsAt)) return false;

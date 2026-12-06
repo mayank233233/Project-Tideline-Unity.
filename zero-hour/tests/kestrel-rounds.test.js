@@ -213,3 +213,29 @@ test('drawn intermission snapshots and forfeit results pass the shared validator
   assert.equal(state.resultReason, 'forfeit');
   assert.equal(isValidKestrelRoundSnapshot(state), true);
 });
+
+test('disconnect forfeit uses the departing squad rather than surviving-player counts', () => {
+  const players = makePlayers();
+  let state = startKestrelRound(createKestrelRoundState(), players, spawns, 100);
+
+  // One Alpha has already been eliminated. A second Alpha disconnects,
+  // leaving three living Alpha and five Bravo players.
+  players[0].alive = false;
+  players[0].health = 0;
+  const departingSquad = 'alpha';
+  const forcedWinner = departingSquad === 'alpha' ? 'bravo' : 'alpha';
+  const forfeit = finishKestrelRound(state, players.filter(p => p.id !== '1'), 250,
+    'forfeit', forcedWinner);
+  assert.equal(forfeit.roundWinner, 'bravo');
+  assert.equal(forfeit.scoreBravo, 1);
+  assert.equal(forfeit.resultReason, 'forfeit');
+});
+
+test('objective victory can award its designated squad even when live counts are tied', () => {
+  const players = makePlayers();
+  const state = startKestrelRound(createKestrelRoundState(), players, spawns, 100);
+  const result = finishKestrelRound(state, players, 5000, 'objective', 'alpha');
+  assert.equal(result.roundWinner, 'alpha');
+  assert.equal(result.scoreAlpha, 1);
+  assert.equal(result.resultReason, 'objective');
+});

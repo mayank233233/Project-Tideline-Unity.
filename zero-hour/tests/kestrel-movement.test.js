@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildKestrelSurfaceIndex, buildKestrelBlockerIndex } from '../public/shared/kestrel-collision.js';
-import { stepKestrelMovement } from '../public/shared/kestrel-movement.js';
+import { stepKestrelMovement, findKestrelPlayerOverlaps } from '../public/shared/kestrel-movement.js';
 
 function flatSurface(min = -5, max = 5, y = 0) {
   return buildKestrelSurfaceIndex({
@@ -61,4 +61,29 @@ test('Kestrel movement rejects voids, excessive floor changes and invalid fixed 
   assert.throws(() => stepKestrelMovement(
     { x: 0, y: 0, z: 0 }, { forward: 0, strafe: 0 }, 0, 0.1, surface, block
   ), RangeError);
+});
+
+test('Kestrel player collision detects horizontal body overlap but respects vertical separation', () => {
+  const overlapping = [
+    { id: 'a', x: 0, y: 0, z: 0 },
+    { id: 'b', x: 0.5, y: 0, z: 0 },
+    { id: 'c', x: 0.5, y: 2, z: 0 }
+  ];
+  assert.deepEqual(findKestrelPlayerOverlaps(overlapping), [['a', 'b']]);
+  assert.deepEqual(findKestrelPlayerOverlaps([
+    { id: 'a', x: 0, y: 0, z: 0 },
+    { id: 'b', x: 0.6, y: 0, z: 0 }
+  ]), [], 'exactly tangent player footprints do not overlap');
+});
+
+test('Kestrel player collision rejects malformed and duplicate player states', () => {
+  assert.throws(() => findKestrelPlayerOverlaps(null), TypeError);
+  assert.throws(() => findKestrelPlayerOverlaps([
+    { id: 'a', x: 0, y: 0, z: 0 },
+    { id: 'a', x: 1, y: 0, z: 0 }
+  ]), TypeError);
+  assert.throws(() => findKestrelPlayerOverlaps([
+    { id: 'a', x: 0, y: 0, z: 0 },
+    { id: 'b', x: NaN, y: 0, z: 0 }
+  ]), TypeError);
 });

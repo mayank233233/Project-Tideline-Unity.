@@ -112,6 +112,44 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
 
 
 /**
+ * Return deterministic pairs of Kestrel players whose standing capsules
+ * overlap. Horizontal footprints are circular; vertical extents are checked
+ * independently. The server uses this after each fixed tick and rolls back
+ * only players whose movement caused a new overlap.
+ */
+export function findKestrelPlayerOverlaps(players, radius = KESTREL_PLAYER_RADIUS,
+  height = KESTREL_PLAYER_HEIGHT) {
+  if (!Array.isArray(players)) throw new TypeError('players must be an array');
+  if (!Number.isFinite(radius) || radius < 0 ||
+      !Number.isFinite(height) || height <= 0) {
+    throw new RangeError('invalid Kestrel player collision dimensions');
+  }
+  const seen = new Set();
+  for (const player of players) {
+    if (!player || typeof player.id !== 'string' || !player.id ||
+        !validPosition(player)) {
+      throw new TypeError('each Kestrel player must have an id and finite XYZ position');
+    }
+    if (seen.has(player.id)) throw new TypeError('Kestrel player ids must be unique');
+    seen.add(player.id);
+  }
+  const pairs = [];
+  const minimumDistanceSquared = (radius * 2) ** 2;
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      const a = players[i], b = players[j];
+      const verticalOverlap = a.y < b.y + height && b.y < a.y + height;
+      if (!verticalOverlap) continue;
+      const dx = a.x - b.x, dz = a.z - b.z;
+      if (dx * dx + dz * dz < minimumDistanceSquared - 1e-10) {
+        pairs.push([a.id, b.id]);
+      }
+    }
+  }
+  return pairs;
+}
+
+/**
  * Build one immutable map-profile interface from the generated collision
  * payloads. Server authority and browser prediction must construct this from
  * the same versioned data, then call the same step function.

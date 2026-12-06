@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { WebSocketServer, WebSocket } from 'ws';
 import { stepMovement } from './public/shared/movement.js';
-import { createKestrelMovementProfile } from './public/shared/kestrel-movement.js';
+import { createKestrelMovementProfile, findKestrelPlayerOverlaps } from './public/shared/kestrel-movement.js';
 import { consumeRateLimit } from './public/shared/rate-limit.js';
 import { isBackpressured, wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from './public/shared/network-limits.js';
 
@@ -477,18 +477,24 @@ export function attachMultiplayer(server) {
 
     if (schedule.steps > 0) {
       for (const session of sessions.values()) {
+        // Discard stale FIFO prefixes before applying any catch-up ticks.
         for (const player of session.players.values()) {
-          // Terminally acknowledge an entire stale FIFO prefix in one pass.
           const expired = discardExpiredInputPrefix(player.inputQueue, now);
           if (expired.lastProcessedSequence !== null) {
             player.lastProcessedInputSequence = expired.lastProcessedSequence;
           }
+        }
 
-          // A delayed event loop may owe several ticks. Apply at most four fresh
-          // commands, each with the exact shared 50 ms movement step.
-          for (let tick = 0; tick < schedule.steps; tick++) {
+        // Resolve player-player body contact after every fixed tick, not once
+        // after a multi-tick catch-up. Roll back only movers that created a
+        // new overlap; a stationary player does not get displaced by a peer.
+        for (let tick = 0; tick < schedule.steps; tick++) {
+          const previous = new Map(Array.from(session.players.values(), player => [
+            player.id, { x: player.x, y: player.y, z: player.z }
+          ]));
+          for (const player of session.players.values()) {
             const command = player.inputQueue.shift();
-            if (!command) break;
+            if (!command) continue;
             player.lastProcessedInputSequence = command.sequence;
             if (now - command.receivedAt > INPUT_MAX_AGE_MS) continue;
 
@@ -508,6 +514,29 @@ export function attachMultiplayer(server) {
             if (session.mapId === 'kestrel-lock') player.y = next.y;
             player.z = next.z;
             player.yaw = command.yaw;
+          }
+
+          if (session.mapId === 'kestrel-lock') {
+            const currentPlayers = Array.from(session.players.values());
+            const rollbackIds = new Set();
+            for (const [aId, bId] of findKestrelPlayerOverlaps(currentPlayers)) {
+              const a = session.players.get(aId);
+              const b = session.players.get(bId);
+              const aBefore = previous.get(aId);
+              const bBefore = previous.get(bId);
+              const aMoved = aBefore && (a.x !== aBefore.x || a.y !== aBefore.y || a.z !== aBefore.z);
+              const bMoved = bBefore && (b.x !== bBefore.x || b.y !== bBefore.y || b.z !== bBefore.z);
+              if (aMoved) rollbackIds.add(aId);
+              if (bMoved) rollbackIds.add(bId);
+            }
+            for (const id of rollbackIds) {
+              const player = session.players.get(id);
+              const start = previous.get(id);
+              if (!player || !start) continue;
+              player.x = start.x;
+              player.y = start.y;
+              player.z = start.z;
+            }
           }
         }
 

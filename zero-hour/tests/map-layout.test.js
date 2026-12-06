@@ -122,6 +122,15 @@ test('estimated approach times stay within the intended first-pass design bands'
 test('objectives are distinct spaces and neither spawn is an objective', () => {
   assert.equal(layout.sites.length, 2);
   assert.deepEqual(layout.nodes.filter(n => n.kind === 'objective').map(n => n.id).sort(), ['site_a','site_b']);
+  for (const site of layout.sites) {
+    assert.equal(site.entries.length, 3, site.name + ' needs three separate entry nodes');
+    for (const entry of site.entries) {
+      assert.ok(layout.nodes.some(node => node.id === entry && node.kind === 'entry'), 'entry node must exist: ' + entry);
+      assert.ok(layout.edges.some(edge => edge.to === entry || edge.from === entry), 'entry must connect to the route graph: ' + entry);
+    }
+    assert.equal(layout.edges.filter(edge => edge.to === site.id || edge.from === site.id).length, 3,
+      site.name + ' must expose three independent site-entry links');
+  }
   assert.ok(layout.nodes.find(n => n.id === 'attacker_spawn').protected);
   assert.ok(layout.nodes.find(n => n.id === 'defender_spawn').protected);
   assert.ok(!layout.edges.some(edge =>

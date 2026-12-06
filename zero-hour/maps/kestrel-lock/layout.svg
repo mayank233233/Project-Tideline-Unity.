@@ -61,6 +61,11 @@
 <path class="structure" d="M139 49H158V71H139Z"/>
 <circle class="spawn" cx="12" cy="60" r="2.2"/>
 <circle class="spawn" cx="151" cy="60" r="2.2"/>
+<g fill="#e4e9e8" stroke="#192327" stroke-width=".55">
+  <circle cx="107" cy="12" r="1.0"/><circle cx="107" cy="32" r="1.0"/><circle cx="133" cy="23" r="1.0"/>
+  <circle cx="108" cy="108" r="1.0"/><circle cx="108" cy="88" r="1.0"/><circle cx="135" cy="98" r="1.0"/>
+</g>
+<path d="M94 22L107 12M76 60L107 32M139 35L133 23M94 98L108 108M103 60L108 88M139 87L135 98" fill="none" stroke="#c9d4d5" stroke-width=".65" stroke-dasharray="1.2 1.0"/>
 <!-- objective markers / map nodes -->
 <circle class="objective" cx="119" cy="23" r="2.2"/>
 <circle class="objective" cx="119" cy="98" r="2.2"/>
@@ -76,8 +81,8 @@
 <!-- Labels -->
 <text class="label" x="7" y="45">WEST SERVICE YARD</text>
 <text class="small" x="7" y="75">ATTACKER START</text>
-<text class="label" x="112" y="7">A · TURBINE HALL</text>
-<text class="label" x="109" y="116">B · SPILLWAY CONTROL</text>
+<text class="label" x="112" y="7">A · TURBINE HALL</text><text class="small" x="128" y="38">3 ENTRY NODES</text>
+<text class="label" x="109" y="116">B · SPILLWAY CONTROL</text><text class="small" x="130" y="83">3 ENTRY NODES</text>
 <text class="label" x="67" y="46">SWITCH COURT</text>
 <text class="small" x="66" y="74">CONTESTED MID</text>
 <text class="label" x="17" y="23">RIDGE WALK</text>
@@ -92,3 +97,4 @@
 <path d="M9 113H29M9 111.7V114.3M29 111.7V114.3" stroke="#e8eeee" stroke-width=".55"/>
 <text class="small" x="9" y="110">20 m</text>
 </svg>
+

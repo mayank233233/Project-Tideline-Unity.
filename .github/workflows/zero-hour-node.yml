@@ -82,7 +82,7 @@ jobs:
       - name: Start local ZERO HOUR server
         run: |
           cd zero-hour
-          HOST=127.0.0.1 PORT=8080 node server.js > "$RUNNER_TEMP/zero-hour-server.log" 2>&1 &
+          ZERO_HOUR_TRACE_WS=1 HOST=127.0.0.1 PORT=8080 node server.js > "$RUNNER_TEMP/zero-hour-server.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/zero-hour-server.pid"
           for attempt in $(seq 1 40); do
             if curl --fail --silent http://127.0.0.1:8080/healthz > /dev/null; then

@@ -208,11 +208,13 @@ async function runMobileClientSmoke(cdp) {
 
     await evaluate(cdp, "document.getElementById('start-button').click()");
     const controls = await waitForValue(cdp,
-      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent }; })()',
+      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-interact","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent, objective:window.__zeroHour.network.objective, objectiveStatus:document.getElementById("objective-status")?.textContent }; })()',
       value => value && value.playing && value.coarse && value.visible &&
         value.remote === 9 && value.predicted && value.round?.phase === 'live' &&
         value.round.number === 1 && value.roundStatus === 'ROUND 1 · LIVE' &&
-        value.roundScore === 'ALPHA 0  —  0 BRAVO',
+        value.roundScore === 'ALPHA 0  —  0 BRAVO' &&
+        value.objective?.phase === 'idle' &&
+        value.objectiveStatus === 'RESTORE A RELAY · HOLD E',
       'Mobile controls and nine remote players in shared session'
     );
 
@@ -251,6 +253,24 @@ async function runMobileClientSmoke(cdp) {
       throw new Error('Touch drag-look did not rotate the Kestrel camera');
     }
 
+    const interactPoint = await evaluate(cdp,
+      '(() => { const r=document.getElementById("touch-interact").getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()');
+    await cdp.command('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: interactPoint.x, y: interactPoint.y, id: 4 }]
+    });
+    const interactionHeld = await waitForValue(cdp,
+      'window.__zeroHour.network.interactionHeld',
+      value => value === true,
+      'Mobile relay interaction hold'
+    );
+    await evaluate(cdp, 'window.__zeroHour.network.advanceSimulationForTest(0.05)');
+    await cdp.command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const interactionReleased = await waitForValue(cdp,
+      'window.__zeroHour.network.interactionHeld',
+      value => value === false,
+      'Mobile relay interaction release'
+    );
+
     const firePoint = await evaluate(cdp,
       '(() => { const r=document.getElementById("touch-fire").getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()');
     await cdp.command('Input.dispatchTouchEvent', {
@@ -263,7 +283,7 @@ async function runMobileClientSmoke(cdp) {
     });
     await sleep(150);
     const landscape = await evaluate(cdp,
-      '(() => { const ids=["touch-move-zone","touch-look-zone","touch-fire"]; const rects=ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}); return { width:innerWidth,height:innerHeight,visible:ids.every(id=>getComputedStyle(document.getElementById(id)).display!=="none"),inside:rects.every(r=>r[0]>=0&&r[1]>=0&&r[2]<=innerWidth&&r[3]<=innerHeight),rects }; })()');
+      '(() => { const ids=["touch-move-zone","touch-look-zone","touch-interact","touch-fire"]; const rects=ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}); return { width:innerWidth,height:innerHeight,visible:ids.every(id=>getComputedStyle(document.getElementById(id)).display!=="none"),inside:rects.every(r=>r[0]>=0&&r[1]>=0&&r[2]<=innerWidth&&r[3]<=innerHeight),rects }; })()');
     if (!landscape.visible || !landscape.inside) {
       throw new Error('Mobile landscape controls overflowed the viewport: ' + JSON.stringify(landscape));
     }
@@ -296,6 +316,8 @@ async function runMobileClientSmoke(cdp) {
       roundScore: controls.roundScore,
       remotePlayerCount: controls.remote,
       portraitControlsVisible: controls.visible,
+      interactionHeld,
+      interactionReleased,
       joystickPredictedPosition: moved,
       lookYawDelta: yawAfter - yawBefore,
       authoritativePosition: authoritative,

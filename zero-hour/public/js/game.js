@@ -7,6 +7,7 @@ import { wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from '../shared/network-
 import { stepMovement } from '../shared/movement.js';
 import { createKestrelMovementProfile } from '../shared/kestrel-movement.js';
 import { isValidKestrelRoundSnapshot } from '../shared/kestrel-rounds.js';
+import { isValidKestrelObjectiveSnapshot } from '../shared/kestrel-objectives.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -276,7 +277,7 @@ async function startGameClient() {
     if (eyebrow) eyebrow.textContent = 'KESTREL LOCK // MAP TEST';
     if (heading) heading.innerHTML = 'KESTREL <span>LOCK</span>';
     if (subtitle) subtitle.textContent = 'Competitive map greybox with server-authoritative 3D movement.';
-    if (copy) copy.textContent = 'Server-authoritative 5v5 rounds, pulse damage, team-wipe scoring and respawns. Objective interactions and complete map collision are still under development.';
+    if (copy) copy.textContent = 'Restore either relay and defend it, or isolate an active relay. Rounds, pulse damage and respawns are server-authoritative; complete map collision is still under development.';
     if (startButton) startButton.textContent = 'ENTER KESTREL LOCK';
     const mission = document.querySelector('.mission-label');
     if (mission) mission.textContent = 'MAP TEST / KESTREL LOCK';
@@ -299,6 +300,14 @@ async function startGameClient() {
   window.__zeroHour.assetLoadMs = performance.now() - assetLoadStartedAt;
 
   const input = new InputController({ sensitivity: 0.0025 });
+  let touchInteractHeld = false;
+  let touchInteractPointerId = null;
+  function resetTouchInteract() {
+    touchInteractHeld = false;
+    touchInteractPointerId = null;
+    const button = $('touch-interact');
+    if (button) button.classList.remove('held');
+  }
   // Kestrel spawn compounds open south; face the usable exit before the first input.
   if (isKestrel) input.yaw = captureMode ? Math.PI / 2 : Math.PI;
   const state = {
@@ -318,7 +327,8 @@ async function startGameClient() {
     receivedMessageCount: 0, lastReceivedMessageType: null,
     socketOpened: false, initialMessageSent: false,
     lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
-    team: null, health: 100, alive: true, fireSequence: 0, round: null,
+    team: null, health: 100, alive: true, fireSequence: 0,
+    round: null, objective: null,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
@@ -379,7 +389,8 @@ async function startGameClient() {
       !Array.isArray(message.players) || message.players.length < 1 ||
       message.players.length > (isKestrel ? 10 : 4) ||
       (isKestrel && !isValidKestrelRoundSnapshot(message.round)) ||
-      (!isKestrel && Object.hasOwn(message, 'round'))
+      (isKestrel && !isValidKestrelObjectiveSnapshot(message.objective)) ||
+      (!isKestrel && (Object.hasOwn(message, 'round') || Object.hasOwn(message, 'objective')))
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
       return;
@@ -415,6 +426,44 @@ async function startGameClient() {
         roundScore.textContent = 'ALPHA ' + message.round.scoreAlpha +
           '  —  ' + message.round.scoreBravo + ' BRAVO';
       }
+
+      network.objective = message.objective;
+      const objectiveStatus = $('objective-status');
+      const objectiveProgress = $('objective-progress-label');
+      const objectiveFill = $('objective-progress-fill');
+      const objective = message.objective;
+      const siteLabel = objective.siteId === 'site_a'
+        ? 'SITE A · TURBINE HALL'
+        : objective.siteId === 'site_b'
+          ? 'SITE B · SPILLWAY CONTROL'
+          : null;
+      let objectiveText = 'RESTORE A RELAY · HOLD E';
+      let progressText = 'CHOOSE EITHER RELAY';
+      let progressPercent = 0;
+      if (objective.phase === 'arming') {
+        objectiveText = 'RESTORING ' + siteLabel + ' · HOLD E';
+        progressText = (objective.progressMs / 1000).toFixed(1) + ' / 4.0 SEC';
+        progressPercent = objective.progressMs / 4000 * 100;
+      } else if (objective.phase === 'active') {
+        const remainingMs = Math.max(0, objective.deadlineAt - message.serverTime);
+        objectiveText = siteLabel + ' RESTORED · DEFEND THE RELAY';
+        progressText = 'STABILIZING · ' + Math.ceil(remainingMs / 1000) + ' SEC';
+        progressPercent = (1 - remainingMs / 35000) * 100;
+      } else if (objective.phase === 'disarming') {
+        objectiveText = 'ISOLATING ' + siteLabel + ' · HOLD E';
+        progressText = (objective.progressMs / 1000).toFixed(1) + ' / 4.0 SEC';
+        progressPercent = objective.progressMs / 4000 * 100;
+      } else if (objective.phase === 'complete') {
+        objectiveText = siteLabel + (objective.result === 'attackers'
+          ? ' RESTORED · ATTACKERS WIN'
+          : ' ISOLATED · DEFENDERS WIN');
+        progressText = 'ROUND RESULT CONFIRMED';
+        progressPercent = 100;
+      }
+      if (objectiveStatus) objectiveStatus.textContent = objectiveText;
+      if (objectiveProgress) objectiveProgress.textContent = progressText;
+      if (objectiveFill) objectiveFill.style.width =
+        Math.max(0, Math.min(100, progressPercent)) + '%';
     }
 
     const ids = new Set();
@@ -547,9 +596,11 @@ async function startGameClient() {
     network.lastSessionError = null;
     network.team = null;
     network.round = null;
+    network.objective = null;
     network.health = 100;
     network.alive = true;
     network.fireSequence = 0;
+    resetTouchInteract();
     network.tickClock.reset();
     network.prediction = null;
     removeRemotePlayers();
@@ -691,6 +742,8 @@ async function startGameClient() {
       network.sessionId = null;
       network.team = null;
       network.round = null;
+      network.objective = null;
+      resetTouchInteract();
       network.prediction = null;
       input.clear();
       resetTouchMove();
@@ -719,7 +772,10 @@ async function startGameClient() {
       forward: movement.forward,
       strafe: movement.strafe,
       yaw,
-      pitch: input.pitch
+      pitch: input.pitch,
+      ...(isKestrel ? {
+        interact: canMove && (input.keys.has('KeyE') || touchInteractHeld)
+      } : {})
     };
     const payload = JSON.stringify({ type: 'input', ...command });
     // This protocol payload is ASCII-only, so string length equals UTF-8 bytes.
@@ -746,6 +802,11 @@ async function startGameClient() {
     get health() { return network.health; },
     get alive() { return network.alive; },
     get round() { return network.round ? { ...network.round } : null; },
+    get objective() { return network.objective ? { ...network.objective } : null; },
+    get interactionHeld() {
+      return Boolean(isKestrel && state.playing && !state.paused &&
+        (input.keys.has('KeyE') || touchInteractHeld));
+    },
     get pendingInputCount() { return network.prediction ? network.prediction.pendingInputs.length : 0; },
     get lastAcknowledgedInputSequence() { return network.prediction ? network.prediction.lastAcknowledgedSequence : 0; },
     get lastSentInputSequence() { return network.sequence; },
@@ -1029,6 +1090,7 @@ async function startGameClient() {
     input.clear();
     resetTouchMove();
     resetTouchLook();
+    resetTouchInteract();
     sendNetworkInput(performance.now(), true);
     network.tickClock.reset();
     pausePanel.classList.remove('hidden');
@@ -1058,7 +1120,10 @@ async function startGameClient() {
   startButton.addEventListener('click', start);
   resumeButton.addEventListener('click', resume);
   window.addEventListener('keydown', event => {
-    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Escape'].includes(event.code)) event.preventDefault();
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Escape'].includes(event.code) ||
+        (event.code === 'KeyE' && isKestrel && state.playing && !state.paused)) {
+      event.preventDefault();
+    }
     if (event.code === 'Escape' && !event.repeat) {
       if (state.playing && !state.paused) pause('SESSION PAUSED');
       else if (state.playing) resume();
@@ -1090,6 +1155,7 @@ async function startGameClient() {
   const stick = $('touch-stick');
   const lookZone = $('touch-look-zone');
   const fireButton = $('touch-fire');
+  const interactButton = $('touch-interact');
   let movePointerId = null;
   let lookPointerId = null;
   let moveCenter = null;
@@ -1159,6 +1225,24 @@ async function startGameClient() {
     if (state.playing && !state.paused) pulse(performance.now());
   });
   fireButton?.addEventListener('contextmenu', event => event.preventDefault());
+  interactButton?.addEventListener('pointerdown', event => {
+    if (!state.playing || state.paused || !isKestrel ||
+        !network.connected || !network.alive || network.round?.phase !== 'live' ||
+        touchInteractPointerId !== null) return;
+    event.preventDefault();
+    touchInteractPointerId = event.pointerId;
+    touchInteractHeld = true;
+    interactButton.classList.add('held');
+    interactButton.setPointerCapture(event.pointerId);
+  });
+  const endTouchInteract = event => {
+    if (event.pointerId !== touchInteractPointerId) return;
+    resetTouchInteract();
+  };
+  interactButton?.addEventListener('pointerup', endTouchInteract);
+  interactButton?.addEventListener('pointercancel', endTouchInteract);
+  interactButton?.addEventListener('lostpointercapture', endTouchInteract);
+  interactButton?.addEventListener('contextmenu', event => event.preventDefault());
 
   engine.onContextLostObservable.add(() => pause('GRAPHICS CONTEXT LOST'));
 

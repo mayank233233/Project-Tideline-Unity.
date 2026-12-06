@@ -22,12 +22,18 @@
         <div id="round-status">WAITING FOR 10 PLAYERS</div>
         <strong id="round-score">ALPHA 0 — 0 BRAVO</strong>
       </div>
+      <div id="objective-panel" aria-live="polite">
+        <div id="objective-status">RESTORE A RELAY · HOLD E</div>
+        <div class="objective-progress-track"><i id="objective-progress-fill"></i></div>
+        <small id="objective-progress-label">CHOOSE EITHER RELAY</small>
+      </div>
     </section>
     <div id="crosshair" aria-hidden="true"><i></i><b></b><i></i><em></em></div>
     <div id="hit-marker" aria-hidden="true">+</div>
     <div id="mobile-controls" aria-label="Touch game controls">
       <div id="touch-move-zone" aria-label="Movement joystick"><div id="touch-stick"><span></span></div></div>
       <div id="touch-look-zone" aria-label="Drag here to look"></div>
+      <button id="touch-interact" type="button" aria-label="Hold to restore or isolate relay">INTERACT</button>
       <button id="touch-fire" type="button" aria-label="Fire pulse">FIRE</button>
     </div>
     <div id="toast" role="status" aria-live="polite"></div>

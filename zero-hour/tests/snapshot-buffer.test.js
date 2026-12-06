@@ -68,3 +68,15 @@ test('reuses an output object and supports clearing', () => {
   buffer.clear();
   assert.equal(buffer.sample(10, output), null);
 });
+
+
+test('interpolates and validates elevation for Kestrel snapshots', () => {
+  const buffer = new SnapshotBuffer({ delayMs: 50 });
+  buffer.push({ ...state(1, 1000, 2, 3, 0), y: -1 }, 100);
+  buffer.push({ ...state(2, 1100, 4, 5, 0.2), y: 3 }, 200);
+  const sample = buffer.sample(200);
+  assert.equal(sample.x, 3);
+  assert.equal(sample.y, 1);
+  assert.equal(sample.z, 4);
+  assert.equal(buffer.push({ ...state(3, 1200, 5), y: NaN }, 300), false);
+});

@@ -121,13 +121,48 @@ export function validateKestrelBlockerData(data) {
   return data;
 }
 
-export function isKestrelPlayerOverlappingBlocker(data, x, feetY, z, radius = 0.3, height = 1.8) {
+export function buildKestrelBlockerIndex(data, cellSize = 4) {
   validateKestrelBlockerData(data);
-  if ([x, feetY, z, radius, height].some(value => typeof value !== 'number' || !Number.isFinite(value)) ||
-      radius < 0 || height <= 0) {
-    throw new RangeError('invalid player capsule dimensions or position');
+  if (typeof cellSize !== 'number' || !Number.isFinite(cellSize) || cellSize <= 0) {
+    throw new RangeError('cellSize must be positive and finite');
   }
+  const cells = new Map();
   for (const box of data.boxes) {
+    const [cx, , cz] = box.center;
+    const [hx, , hz] = box.halfExtents;
+    const cosine = Math.cos(box.yaw);
+    const sine = Math.sin(box.yaw);
+    const extentX = Math.abs(cosine) * hx + Math.abs(sine) * hz;
+    const extentZ = Math.abs(sine) * hx + Math.abs(cosine) * hz;
+    const x0 = Math.floor((cx - extentX) / cellSize);
+    const x1 = Math.floor((cx + extentX) / cellSize);
+    const z0 = Math.floor((cz - extentZ) / cellSize);
+    const z1 = Math.floor((cz + extentZ) / cellSize);
+    for (let x = x0; x <= x1; x++) {
+      for (let z = z0; z <= z1; z++) {
+        const key = cellKey(x, z);
+        let bucket = cells.get(key);
+        if (!bucket) cells.set(key, bucket = []);
+        bucket.push(box);
+      }
+    }
+  }
+  return Object.freeze({ cellSize, cells, boxCount: data.boxCount });
+}
+
+export function isKestrelPlayerOverlappingBlocker(index, x, feetY, z, radius = 0.3, height = 1.8) {
+  if (!index || !(index.cells instanceof Map) ||
+      [x, feetY, z, radius, height, index.cellSize].some(value =>
+        typeof value !== 'number' || !Number.isFinite(value)) ||
+      radius < 0 || height <= 0 || index.cellSize <= 0) {
+    throw new RangeError('invalid blocker index or player capsule dimensions/position');
+  }
+  const bucket = index.cells.get(cellKey(
+    Math.floor(x / index.cellSize),
+    Math.floor(z / index.cellSize)
+  ));
+  if (!bucket) return false;
+  for (const box of bucket) {
     const [cx, cy, cz] = box.center;
     const [hx, hy, hz] = box.halfExtents;
     if (feetY + height <= cy - hy || feetY >= cy + hy) continue;

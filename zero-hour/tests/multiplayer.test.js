@@ -10,6 +10,9 @@ const base = 'http://127.0.0.1:' + port;
 function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
+function closeTo(actual, expected, epsilon = 0.002) {
+  assert.ok(Math.abs(actual - expected) <= epsilon, `expected ${actual} to be close to ${expected}`);
+}
 function waitMessage(socket, predicate, timeout = 3000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -85,9 +88,11 @@ test('two clients share authoritative state and movement input is bounded', asyn
   await joinedPromise;
 
   const first = await waitMessage(a, m => m.type === 'snapshot' && m.players.length === 2);
+  const initialPlayer = first.players.find(p => p.id === created.playerId);
+  assert.equal(initialPlayer.lastProcessedInputSequence, 0, 'new players start with an empty input acknowledgement');
   const before = first.players.find(p => p.id === created.playerId);
 
-  const diagonalPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > first.sequence);
+  const diagonalPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 1));
   a.send(JSON.stringify({ type: 'input', sequence: 1, forward: 1, strafe: 1, yaw: 0 }));
   const diagonal = await diagonalPromise;
   const diagonalPlayer = diagonal.players.find(p => p.id === created.playerId);
@@ -95,24 +100,39 @@ test('two clients share authoritative state and movement input is bounded', asyn
   assert.ok(diagonalDistance <= MOVE_SPEED * 0.05 + 0.002, 'diagonal movement must not exceed straight-line tick speed');
   assert.ok(diagonalPlayer.x > before.x && diagonalPlayer.z < before.z, 'diagonal forward-right movement must match the Babylon camera coordinate system');
 
-  const yawPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > diagonal.sequence);
+  const yawPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 2));
   a.send(JSON.stringify({ type: 'input', sequence: 2, forward: 0, strafe: 0, yaw: 2.5 }));
   const yawSnapshot = await yawPromise;
   assert.ok(Math.abs(yawSnapshot.players.find(p => p.id === created.playerId).yaw - 2.5) < 0.001, 'yaw must support angles beyond the previous ±1 radian limit');
 
-  const forwardPromise = waitMessage(a, m => m.type === 'snapshot' && m.sequence > yawSnapshot.sequence);
+  const forwardPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 3));
   a.send(JSON.stringify({ type: 'input', sequence: 3, forward: 1, strafe: 0, yaw: 0 }));
   const moving = await forwardPromise;
+  const movingPlayer = moving.players.find(p => p.id === created.playerId);
+  assert.ok(movingPlayer.z < diagonalPlayer.z, 'forward movement must follow the negative-Z camera direction');
 
-  // A client that becomes background-throttled must not keep moving indefinitely.
-  await delay(350);
-  const stopped = await waitMessage(a, m => m.type === 'snapshot' && m.sequence > moving.sequence);
-  const stable = await waitMessage(a, m => m.type === 'snapshot' && m.sequence > stopped.sequence);
-  const stoppedPlayer = stopped.players.find(p => p.id === created.playerId);
-  const stablePlayer = stable.players.find(p => p.id === created.playerId);
-  assert.ok(stoppedPlayer.z < diagonalPlayer.z, 'forward movement must follow the negative-Z camera direction');
-  assert.ok(Math.hypot(stablePlayer.x - stoppedPlayer.x, stablePlayer.z - stoppedPlayer.z) < 0.002,
-    'movement input must expire when client updates stop');
+  // A command represents one tick only; the server must not repeat a held state.
+  await delay(300);
+  const stationary = await waitMessage(a, m => m.type === 'snapshot' && m.sequence > moving.sequence);
+  const stationaryPlayer = stationary.players.find(p => p.id === created.playerId);
+  closeTo(stationaryPlayer.x, movingPlayer.x);
+  closeTo(stationaryPlayer.z, movingPlayer.z);
+
+  // Burst eight commands. The server consumes them in order but drops queued commands older than 250 ms.
+  const burstStart = { x: stationaryPlayer.x, z: stationaryPlayer.z };
+  for (let sequence = 4; sequence <= 11; sequence++) {
+    a.send(JSON.stringify({ type: 'input', sequence, forward: 1, strafe: 0, yaw: 0 }));
+  }
+  const burstComplete = await waitMessage(a, m => m.type === 'snapshot' && m.players.some(p => p.id === created.playerId && p.lastProcessedInputSequence === 11));
+  const burstPlayer = burstComplete.players.find(p => p.id === created.playerId);
+  const burstDistance = Math.hypot(burstPlayer.x - burstStart.x, burstPlayer.z - burstStart.z);
+  assert.ok(burstDistance < MOVE_SPEED * 0.05 * 8 - 0.2,
+    'commands that age in the server queue must be acknowledged without applying stale movement');
+  assert.ok(burstDistance > 0, 'fresh commands at the front of the queue should still be applied');
+
+  const duplicatePromise = waitMessage(a, m => m.type === 'error' && m.code === 'INVALID_INPUT_SEQUENCE');
+  a.send(JSON.stringify({ type: 'input', sequence: 11, forward: 1, strafe: 0, yaw: 0 }));
+  await duplicatePromise;
 
   const invalidPromise = waitMessage(a, m => m.type === 'error' && m.code === 'UNKNOWN_MESSAGE');
   a.send(JSON.stringify({ type: 'set-position', x: 999, z: 999 }));

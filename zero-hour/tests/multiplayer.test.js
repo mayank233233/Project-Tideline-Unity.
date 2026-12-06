@@ -315,15 +315,35 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const fullSession = await fullSessionPromise;
   assert.equal(fullSession.players.length, 4, 'a session accepts exactly four players');
 
+  const initialSpawnXs = fullSession.players.map(player => player.x).sort((x, y) => x - y);
+  for (let index = 1; index < initialSpawnXs.length; index++) {
+    assert.ok(initialSpawnXs[index] - initialSpawnXs[index - 1] > 1.0,
+      'all four initial spawn slots must be distinct');
+  }
+
   const fullErrorPromise = waitMessage(e, m => m.type === 'error' && m.code === 'SESSION_FULL');
   e.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
   await fullErrorPromise;
 
-  const restoredSessionPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.length === 2);
+  // Removing a non-tail player must release that exact slot rather than reusing
+  // players.size, which would collide with the still-connected fourth player.
+  const threePlayersPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.length === 3);
   c.close();
+  await threePlayersPromise;
+  const eRejoinedPromise = waitMessage(e, m => m.type === 'joined');
+  e.send(JSON.stringify({ type: 'join', sessionId: created.sessionId }));
+  await eRejoinedPromise;
+  const rejoinedSnapshot = await waitMessage(a, m => m.type === 'snapshot' && m.players.length === 4);
+  const rejoinedXs = rejoinedSnapshot.players.map(player => player.x).sort((x, y) => x - y);
+  for (let index = 1; index < rejoinedXs.length; index++) {
+    assert.ok(rejoinedXs[index] - rejoinedXs[index - 1] > 1.0,
+      'a replacement player must not spawn on top of an existing player');
+  }
+
+  const restoredSessionPromise = waitMessage(a, m => m.type === 'snapshot' && m.players.length === 2);
   d.close();
-  await restoredSessionPromise;
   e.close();
+  await restoredSessionPromise;
 
   const invalidPromise = waitMessage(a, m => m.type === 'error' && m.code === 'UNKNOWN_MESSAGE');
   a.send(JSON.stringify({ type: 'set-position', x: 999, z: 999 }));

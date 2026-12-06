@@ -16,6 +16,7 @@ export const MAX_PENDING_INPUTS = 128;
 export const INPUT_MAX_AGE_MS = 250;
 export const UNJOINED_CONNECTION_TIMEOUT_MS = 10000;
 export const HEARTBEAT_INTERVAL_MS = 30000;
+const SPAWN_X_POSITIONS = Object.freeze([-2.25, -0.75, 0.75, 2.25]);
 
 const sessions = new Map();
 const TRACE_WS = process.env.ZERO_HOUR_TRACE_WS === '1';
@@ -101,6 +102,8 @@ function removePlayer(player) {
   const session = player.session;
   if (!session || !session.players.has(player.id)) return;
   session.players.delete(player.id);
+  if (Number.isSafeInteger(player.spawnSlot)) session.spawnSlots.delete(player.spawnSlot);
+  player.spawnSlot = null;
   player.session = null;
   if (session.players.size === 0) {
     sessions.delete(session.code);
@@ -167,15 +170,20 @@ export function attachMultiplayer(server) {
   });
 
   function join(player, session) {
+    const slot = SPAWN_X_POSITIONS.findIndex((_, index) => !session.spawnSlots.has(index));
+    if (slot < 0) return false;
+
     clearTimeout(player.connectionTimeout);
+    session.spawnSlots.add(slot);
+    player.spawnSlot = slot;
     player.session = session;
-    const slot = session.players.size;
-    player.x = (slot - 0.5) * 1.5;
+    player.x = SPAWN_X_POSITIONS[slot];
     player.z = 4;
     session.players.set(player.id, player);
     for (const peer of session.players.values()) {
       if (peer !== player) send(peer.socket, { type: 'player-joined', id: player.id });
     }
+    return true;
   }
 
   wss.on('connection', socket => {
@@ -195,6 +203,7 @@ export function attachMultiplayer(server) {
       z: 0,
       yaw: 0,
       inputQueue: [],
+      spawnSlot: null,
       lastReceivedInputSequence: 0,
       lastProcessedInputSequence: 0,
       connectedAt,
@@ -251,7 +260,7 @@ export function attachMultiplayer(server) {
         do {
           sessionCode = randomBytes(3).toString('hex').toUpperCase();
         } while (sessions.has(sessionCode));
-        const session = { code: sessionCode, players: new Map(), sequence: 0 };
+        const session = { code: sessionCode, players: new Map(), spawnSlots: new Set(), sequence: 0 };
         sessions.set(sessionCode, session);
         join(player, session);
         send(socket, { type: 'created', sessionId: sessionCode, playerId: player.id });

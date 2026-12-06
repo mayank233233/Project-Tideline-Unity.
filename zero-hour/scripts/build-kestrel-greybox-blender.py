@@ -131,10 +131,9 @@ def add_polygon_floor(name, boundary, y, material):
     center_x = sum(point[0] for point in boundary) / len(boundary)
     center_z = sum(point[1] for point in boundary) / len(boundary)
     vertices = [(center_x, y, center_z)] + [(x, y, z) for x, z in boundary]
-    faces = [
-        (0, index + 1, ((index + 1) % len(boundary)) + 1)
-        for index in range(len(boundary))
-    ]
+    # A concave perimeter is represented as one polygon so Blender can
+    # tessellate it correctly; a centre fan can cross outside the boundary.
+    faces = [tuple(range(len(vertices)))]
     return add_mesh(name, vertices, faces, material)
 
 
@@ -355,7 +354,10 @@ def build_landmarks():
 def join_material_batches():
     batches = []
     for name in MATERIAL_SPECS:
-        members = [obj for obj in OBJECTS
+        # bpy.ops.object.join() removes its source objects. Re-scan Blender's
+        # live datablock collection instead of dereferencing stale wrappers
+        # retained in OBJECTS from earlier material batches.
+        members = [obj for obj in bpy.data.objects
                    if obj.type == "MESH" and obj.data.materials and obj.data.materials[0].name == name]
         if not members:
             continue

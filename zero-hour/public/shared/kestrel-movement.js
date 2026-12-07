@@ -96,7 +96,9 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
 
   for (let i = 0; i < steps; i++) {
     const nextX = x + stepX;
-    const floorX = canOccupy(surfaceIndex, blockerIndex, nextX, y, z, options);
+    const floorX = sampleKestrelWalkableHeight(
+      surfaceIndex, nextX, z, y, options.maxFloorDelta
+    );
     const hitX = floorX === null ? null :
       sweepKestrelPlayerCircleAgainstBlockers(
         blockerIndex, x, y, z, nextX, floorX, z, options.radius, options.height
@@ -119,7 +121,9 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
       }
     }
     const nextZ = z + stepZ;
-    const floorZ = canOccupy(surfaceIndex, blockerIndex, x, y, nextZ, options);
+    const floorZ = sampleKestrelWalkableHeight(
+      surfaceIndex, x, nextZ, y, options.maxFloorDelta
+    );
     const hitZ = floorZ === null ? null :
       sweepKestrelPlayerCircleAgainstBlockers(
         blockerIndex, x, y, z, x, floorZ, nextZ, options.radius, options.height

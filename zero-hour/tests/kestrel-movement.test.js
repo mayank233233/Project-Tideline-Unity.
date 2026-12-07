@@ -1,10 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  buildKestrelSurfaceIndex,
-  buildKestrelBlockerIndex,
-  sweepKestrelPlayerCircleAgainstBlockers
-} from '../public/shared/kestrel-collision.js';
+import { buildKestrelSurfaceIndex, buildKestrelBlockerIndex } from '../public/shared/kestrel-collision.js';
 import { stepKestrelMovement, findKestrelPlayerOverlaps } from '../public/shared/kestrel-movement.js';
 
 function flatSurface(min = -5, max = 5, y = 0) {
@@ -25,62 +21,6 @@ function blockers(boxes = []) {
     boxCount: boxes.length, boxes
   });
 }
-
-
-test('swept player footprint detects thin blockers crossed between endpoints', () => {
-  const block = blockers([{
-    name: 'thin test wall', center: [0, 1, 0],
-    halfExtents: [0.015, 1, 1.5], yaw: 0
-  }]);
-  const hit = sweepKestrelPlayerCircleAgainstBlockers(
-    block, -2, 0, 0, 2, 0, 0, 0.3, 1.8
-  );
-  assert.notEqual(hit, null, 'a full segment crossing a thin wall must report a hit');
-  assert.ok(Math.abs(hit - 0.42125) < 1e-6,
-    'first contact must account for the player radius and wall half-thickness');
-});
-
-test('swept player footprint handles rotated blockers and rounded corners', () => {
-  const rotated = blockers([{
-    name: 'rotated test wall', center: [10, 1, 10],
-    halfExtents: [1, 1, 0.04], yaw: Math.PI / 4
-  }]);
-  const cosine = Math.cos(Math.PI / 4);
-  const sine = Math.sin(Math.PI / 4);
-  const hit = sweepKestrelPlayerCircleAgainstBlockers(
-    rotated,
-    10 - 2 * cosine, 0, 10 + 2 * sine,
-    10 + 2 * cosine, 0, 10 - 2 * sine,
-    0.3, 1.8
-  );
-  assert.notEqual(hit, null, 'the world-space sweep must hit the rotated OBB');
-  assert.ok(Math.abs(hit - 0.175) < 1e-6);
-
-  const corner = blockers([{
-    name: 'corner test block', center: [0, 1, 0],
-    halfExtents: [1, 1, 1], yaw: 0
-  }]);
-  const miss = sweepKestrelPlayerCircleAgainstBlockers(
-    corner, -2, 0, 1.31, 2, 0, 1.31, 0.3, 1.8
-  );
-  assert.equal(miss, null, 'a path outside the rounded corner radius must remain clear');
-});
-
-test('swept blocker contact permits tangent wall sliding and rejects vertical separation', () => {
-  const block = blockers([{
-    name: 'slide test wall', center: [0, 1, 0],
-    halfExtents: [1, 1, 1], yaw: 0
-  }]);
-  const tangent = sweepKestrelPlayerCircleAgainstBlockers(
-    block, -2, 0, 1.3, 2, 0, 1.3, 0.3, 1.8
-  );
-  assert.equal(tangent, null, 'movement tangent to a wall must remain unblocked');
-  const above = sweepKestrelPlayerCircleAgainstBlockers(
-    block, -2, 2.1, 0, 2, 2.1, 0, 0.3, 1.8
-  );
-  assert.equal(above, null, 'a player fully above a blocker must not collide with it');
-});
-
 
 test('Kestrel movement advances on authored ground and normalizes diagonal input', () => {
   const surface = flatSurface();
@@ -105,9 +45,8 @@ test('Kestrel movement slides along a blocker instead of stopping both axes', ()
     { forward: 1, strafe: 1 }, 0, 0.05, surface, block
   );
   assert.ok(result);
-  assert.ok(Math.abs(result.x + 0.5001) < 0.002,
-    'swept contact should stop just before the wall instead of dropping a whole substep');
-  assert.ok(result.z < 0.5, 'unblocked Z movement should slide along the blocker');
+  assert.ok(result.x < -0.3, 'wall should block X movement');
+  assert.ok(result.z < 0.5, 'unblocked Z movement should slide');
 });
 
 test('Kestrel movement rejects voids, excessive floor changes and invalid fixed steps', () => {

@@ -286,27 +286,11 @@ def build_route_network(layout):
         waypoints = edge.get("waypoints", [])
         if not isinstance(waypoints, list):
             raise ValueError("Route waypoints must be an ordered list: " + edge["from"] + " -> " + edge["to"])
-        legacy_drain_gap = edge.get("drainRailGap")
-        drain_gaps = edge.get("drainRailGaps")
-        if drain_gaps is None:
-            drain_gaps = [] if legacy_drain_gap is None else [legacy_drain_gap]
-        elif legacy_drain_gap is not None:
-            raise ValueError("Use drainRailGap or drainRailGaps, not both.")
-        if not isinstance(drain_gaps, list):
-            raise ValueError("Drain rail gaps must be an ordered list.")
-        path = [start]
-        for index, waypoint in enumerate(waypoints):
-            if not isinstance(waypoint, list) or len(waypoint) != 3 or not all(
-                isinstance(value, (int, float)) and math.isfinite(value) for value in waypoint
-            ):
-                raise ValueError("Route waypoint must be a finite [x, y, z] triple at index " + str(index))
-            path.append(tuple(float(value) for value in waypoint))
-        path.append(end)
-
-        drain_gaps_by_segment = {}
-        for drain_gap in drain_gaps:
+        drain_gap = edge.get("drainRailGap")
+        drain_gap_segment = None
+        if drain_gap is not None:
             if route != "drain" or not isinstance(drain_gap, dict):
-                raise ValueError("Drain rail gaps must belong to a drain route edge.")
+                raise ValueError("A drain rail gap must belong to a drain route edge.")
             if drain_gap.get("side") not in ("left", "right"):
                 raise ValueError("Drain rail gap side must be left or right.")
             start_fraction = drain_gap.get("startFraction")
@@ -317,16 +301,25 @@ def build_route_network(layout):
                     not 0 <= start_fraction < end_fraction <= 1):
                 raise ValueError("Drain rail gap fractions must be finite and ordered within [0, 1].")
             drain_gap_segment = drain_gap.get("segmentIndex")
+            if drain_gap_segment is not None and (
+                    not isinstance(drain_gap_segment, int) or isinstance(drain_gap_segment, bool) or
+                    drain_gap_segment < 1):
+                raise ValueError("Drain rail gap segmentIndex must be a positive integer when specified.")
+        path = [start]
+        for index, waypoint in enumerate(waypoints):
+            if not isinstance(waypoint, list) or len(waypoint) != 3 or not all(
+                isinstance(value, (int, float)) and math.isfinite(value) for value in waypoint
+            ):
+                raise ValueError("Route waypoint must be a finite [x, y, z] triple at index " + str(index))
+            path.append(tuple(float(value) for value in waypoint))
+        path.append(end)
+        if drain_gap is not None:
             if drain_gap_segment is None:
                 if len(path) != 2:
                     raise ValueError("A drain rail gap on a waypointed edge requires segmentIndex.")
                 drain_gap_segment = 1
-            if (not isinstance(drain_gap_segment, int) or isinstance(drain_gap_segment, bool) or
-                    drain_gap_segment < 1 or drain_gap_segment > len(path) - 1):
+            if drain_gap_segment > len(path) - 1:
                 raise ValueError("Drain rail gap segmentIndex must reference an authored route segment.")
-            if drain_gap_segment in drain_gaps_by_segment:
-                raise ValueError("Only one drain rail gap may be authored per route segment.")
-            drain_gaps_by_segment[drain_gap_segment] = drain_gap
 
         for segment_index, (segment_start, segment_end) in enumerate(zip(path, path[1:]), start=1):
             segment_name = (
@@ -351,7 +344,9 @@ def build_route_network(layout):
                                    width / 2, min(segment_start[1], segment_end[1]), 1.0, "Metal")
             elif route == "drain":
                 rail_base_y = min(segment_start[1], segment_end[1])
-                segment_drain_gap = drain_gaps_by_segment.get(segment_index)
+                segment_drain_gap = (
+                    drain_gap if drain_gap is not None and segment_index == drain_gap_segment else None
+                )
                 for side, offset in (("left", width / 2), ("right", -width / 2)):
                     rail_name = "Flood drain retaining curb" + segment_suffix
                     if segment_drain_gap and segment_drain_gap["side"] == side:

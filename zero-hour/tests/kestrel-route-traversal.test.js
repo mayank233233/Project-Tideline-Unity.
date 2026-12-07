@@ -255,10 +255,12 @@ test('authored waypoints clear switch-court supports and provide an open attacke
     edge.from === 'drain_trench' && edge.to === 'sluice_approach');
   assert.deepEqual(drainExit?.waypoints, [[68, -2.4, 103.2]],
     'the sluice ascent must use a short intermediate landing ramp to bridge the drain-trench floor-step limit');
-  assert.deepEqual(drainExit?.drainRailGaps, [
-    { side: 'right', startFraction: 0.01, endFraction: 0.10, segmentIndex: 1 },
-    { side: 'right', startFraction: 0.01, endFraction: 0.10, segmentIndex: 2 }
-  ], 'the drain ramp must keep its original junction gap and open the northward service crossing on segment two');
+  assert.deepEqual(drainExit?.drainRailGap, {
+    side: 'right',
+    startFraction: 0.01,
+    endFraction: 0.10,
+    segmentIndex: 1
+  }, 'the north service exit must retain its right-curb opening on the first drain-ramp segment');
   assert.equal(auditEdge(profile, nodes, drainExit).status, 'reached',
     'the drain trench to sluice ramp must be directly traversable with the shared solver');
 

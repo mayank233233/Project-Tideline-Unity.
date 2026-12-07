@@ -172,6 +172,7 @@ function sweepCircleAgainstRectangle(x0, z0, x1, z1, halfX, halfZ, radius) {
   const epsilon = 1e-9;
   const start = squaredDistanceToRectangle(x0, z0, halfX, halfZ);
 
+  if (radius === 0 && start.distanceSquared <= epsilon) return 0;
   if (start.distanceSquared < radiusSquared - epsilon) return 0;
   if (Math.abs(start.distanceSquared - radiusSquared) <= epsilon) {
     // A tangent start is only a hit when the requested movement goes inward.

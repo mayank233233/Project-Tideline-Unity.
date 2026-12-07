@@ -101,9 +101,22 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
       sweepKestrelPlayerCircleAgainstBlockers(
         blockerIndex, x, y, z, nextX, floorX, z, options.radius, options.height
       );
-    if (floorX !== null && hitX === null) {
-      x = nextX;
-      y = floorX;
+    if (floorX !== null) {
+      if (hitX === null) {
+        x = nextX;
+        y = floorX;
+      } else if (hitX > 0) {
+        // Stop just before time-of-impact instead of discarding the entire
+        // substep; the remaining Z component can still slide along the wall.
+        const skinFraction = 1e-4 / Math.max(1e-9, Math.abs(stepX));
+        const safeFraction = Math.max(0, hitX - skinFraction);
+        const clippedX = x + (nextX - x) * safeFraction;
+        const clippedFloor = canOccupy(surfaceIndex, blockerIndex, clippedX, y, z, options);
+        if (clippedFloor !== null) {
+          x = clippedX;
+          y = clippedFloor;
+        }
+      }
     }
     const nextZ = z + stepZ;
     const floorZ = canOccupy(surfaceIndex, blockerIndex, x, y, nextZ, options);
@@ -111,9 +124,20 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
       sweepKestrelPlayerCircleAgainstBlockers(
         blockerIndex, x, y, z, x, floorZ, nextZ, options.radius, options.height
       );
-    if (floorZ !== null && hitZ === null) {
-      z = nextZ;
-      y = floorZ;
+    if (floorZ !== null) {
+      if (hitZ === null) {
+        z = nextZ;
+        y = floorZ;
+      } else if (hitZ > 0) {
+        const skinFraction = 1e-4 / Math.max(1e-9, Math.abs(stepZ));
+        const safeFraction = Math.max(0, hitZ - skinFraction);
+        const clippedZ = z + (nextZ - z) * safeFraction;
+        const clippedFloor = canOccupy(surfaceIndex, blockerIndex, x, y, clippedZ, options);
+        if (clippedFloor !== null) {
+          z = clippedZ;
+          y = clippedFloor;
+        }
+      }
     }
   }
   return { x, y, z };

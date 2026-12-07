@@ -105,8 +105,9 @@ test('Kestrel movement slides along a blocker instead of stopping both axes', ()
     { forward: 1, strafe: 1 }, 0, 0.05, surface, block
   );
   assert.ok(result);
-  assert.ok(result.x < -0.3, 'wall should block X movement');
-  assert.ok(result.z < 0.5, 'unblocked Z movement should slide');
+  assert.ok(Math.abs(result.x + 0.5001) < 0.002,
+    'swept contact should stop just before the wall instead of dropping a whole substep');
+  assert.ok(result.z < 0.5, 'unblocked Z movement should slide along the blocker');
 });
 
 test('Kestrel movement rejects voids, excessive floor changes and invalid fixed steps', () => {

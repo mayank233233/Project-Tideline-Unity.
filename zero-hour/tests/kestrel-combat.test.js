@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolveKestrelShot } from '../public/shared/kestrel-combat.js';
 
 const shooter = Object.freeze({
@@ -64,4 +65,46 @@ test('eliminated players cannot be hit again and invalid blocker data fails clos
   assert.equal(resolveKestrelShot(
     { ...shooter, alive: false }, [enemy], clearMap
   ).outcome, 'invalid');
+});
+
+
+const exportedBlockers = JSON.parse(readFileSync(
+  new URL('../public/assets/kestrel/kestrel_lock_blockers.json', import.meta.url),
+  'utf8'
+));
+
+test('exported turbine plinth and transformer bases stop server-authoritative shots', () => {
+  const plinth = exportedBlockers.boxes.filter(box =>
+    box.name.startsWith('Turbine main plinth collision proxy ')
+  );
+  assert.equal(plinth.length, 8);
+  const plinthShot = resolveKestrelShot(
+    {
+      id: 'eeeeeeeeeeeeeeee', team: 'attackers',
+      x: 109, y: 1, z: 23, yaw: Math.PI / 2, pitch: 0, alive: true
+    },
+    [{
+      id: 'ffffffffffffffff', team: 'defenders',
+      x: 126, y: 1, z: 23, alive: true
+    }],
+    { boxes: plinth }
+  );
+  assert.equal(plinthShot.outcome, 'blocked',
+    'a pulse aimed through the turbine plinth must not hit the defender on the east service pad');
+
+  const bank = exportedBlockers.boxes.find(box => box.name === 'Transformer bank base 0');
+  assert.ok(bank, 'the first transformer base must be present in the blocker export');
+  const bankShot = resolveKestrelShot(
+    {
+      id: '1111111111111111', team: 'attackers',
+      x: 63, y: 0, z: 60, yaw: 0, pitch: 0, alive: true
+    },
+    [{
+      id: '2222222222222222', team: 'defenders',
+      x: 63, y: 0, z: 42, alive: true
+    }],
+    { boxes: [bank] }
+  );
+  assert.equal(bankShot.outcome, 'blocked',
+    'a transformer base must be opaque to the authoritative shot resolver');
 });

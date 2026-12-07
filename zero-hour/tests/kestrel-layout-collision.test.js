@@ -169,3 +169,45 @@ test('all ten Kestrel 5v5 team spawns are grounded, clear and have usable south 
     }
   }
 });
+
+
+test('Turbine Hall cylinders and transformer bases are solid while the relocated Site A pad is clear', () => {
+  const surfaceIndex = buildKestrelSurfaceIndex(surfaces);
+  const blockerIndex = buildKestrelBlockerIndex(blockers);
+  const plinth = blockers.boxes.filter(box =>
+    box.name.startsWith('Turbine main plinth collision proxy ')
+  );
+  const housing = blockers.boxes.filter(box =>
+    box.name.startsWith('Turbine upper housing collision proxy ')
+  );
+  const hub = blockers.boxes.filter(box =>
+    box.name.startsWith('Turbine rotor hub collision proxy ')
+  );
+  const transformerBases = blockers.boxes.filter(box =>
+    /^Transformer bank base \d+$/.test(box.name)
+  );
+  assert.equal(plinth.length, 8, 'the full turbine plinth needs an eight-strip OBB approximation');
+  assert.equal(housing.length, 8, 'the raised turbine housing needs shot-occlusion proxies');
+  assert.equal(hub.length, 8, 'the rotor hub needs shot-occlusion proxies');
+  assert.equal(transformerBases.length, 3, 'all three transformer bases must be blockers');
+  assert.ok(blockers.boxes.some(box => box.name === 'Kiosk canopy'),
+    'the solid spillway canopy must occlude shots');
+  assert.ok(blockers.boxes.some(box => box.name === 'Switch court overhead gantry'),
+    'the overhead gantry must occlude shots');
+
+  assert.equal(isKestrelPlayerOverlappingBlocker(
+    blockerIndex, 119, 1, 23, 0.3, 1.8
+  ), true, 'the turbine plinth must reject player occupancy');
+  const padFloor = sampleKestrelWalkableHeight(surfaceIndex, 126, 23, 1, 0.65);
+  assert.equal(padFloor, 1, 'the relocated service pad must remain grounded');
+  assert.equal(isKestrelPlayerOverlappingBlocker(
+    blockerIndex, 126, padFloor, 23, 0.3, 1.8
+  ), false, 'the east service pad must remain clear of the turbine assembly');
+
+  for (const base of transformerBases) {
+    const [x, y, z] = base.center;
+    assert.equal(isKestrelPlayerOverlappingBlocker(
+      blockerIndex, x, y - base.halfExtents[1], z, 0.3, 1.8
+    ), true, base.name + ' must block player capsules');
+  }
+});

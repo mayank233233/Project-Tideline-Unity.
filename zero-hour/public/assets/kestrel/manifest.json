@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "milestone": "M1.4",
   "mapId": "kestrel-lock",
-  "name": "Kestrel Lock \u2014 competitive-map greybox",
+  "name": "Kestrel Lock — competitive-map greybox",
   "assetOrigin": "Original project-authored Blender geometry",
   "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
   "playable": false,
@@ -12,7 +12,7 @@
   "blockerData": "kestrel_lock_blockers.json",
   "blockerDataSchemaVersion": 1,
   "blockerDataShape": "oriented-boxes",
-  "previewOnlyReason": "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative movement and fictional pulse damage, team-wipe/time/forfeit rounds, authored-spawn respawns, and server-authoritative relay objectives at both authored sites. It remains a preview: complete obstacle and shot-occlusion coverage, continuous collision, ready-up, production match validation and physical-device compatibility are not accepted.",
+  "previewOnlyReason": "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative movement and fictional pulse damage, team-wipe/time/forfeit rounds, authored-spawn respawns and relay objectives at both authored sites. Live WebSocket tests verify attacker restoration at Site A and Site B and defender isolation at Site A from a test-seeded active relay. A natural same-round arm/counter sequence and Site B defender isolation are not yet verified. Complete obstacle and shot-occlusion coverage, continuous collision, ready-up, production match validation and physical-device compatibility are not accepted.",
   "layoutFile": "maps/kestrel-lock/layout.json",
   "dimensions": {
     "width": 160,

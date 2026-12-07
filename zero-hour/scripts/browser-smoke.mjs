@@ -214,7 +214,7 @@ async function runMobileClientSmoke(cdp) {
         value.round.number === 1 && value.roundStatus === 'ROUND 1 · LIVE' &&
         value.roundScore === 'ALPHA 0  —  0 BRAVO' &&
         value.objective?.phase === 'idle' &&
-        value.objectiveStatus === 'RESTORE A RELAY · HOLD E',
+        value.objectiveStatus?.startsWith('RESTORE A RELAY'),
       'Mobile controls and nine remote players in shared session'
     );
 

@@ -21,3 +21,50 @@
 @media (pointer:coarse){body.playing #mobile-controls{display:block}body.playing #crosshair{opacity:.55}body.playing .footer{display:none}}
 @media (max-width:520px){#touch-move-zone{width:116px;height:116px;left:max(14px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom))}#touch-stick{width:50px;height:50px}#touch-fire{width:64px;height:64px;right:max(16px,env(safe-area-inset-right));bottom:max(34px,calc(env(safe-area-inset-bottom) + 8px))}.topbar{height:46px}.readouts #resolution-readout{display:none}.hud{top:56px}}
 @media (orientation:landscape) and (max-height:430px){#touch-move-zone{width:104px;height:104px;bottom:max(12px,env(safe-area-inset-bottom))}#touch-fire{width:58px;height:58px;bottom:max(16px,env(safe-area-inset-bottom))}#touch-look-zone{top:42px}}
+
+
+/* The interact control must opt back into pointer events: its full-screen
+   parent intentionally ignores input so the look surface cannot block it. */
+#touch-interact{
+  position:absolute;
+  z-index:2;
+  right:max(16px,env(safe-area-inset-right));
+  bottom:max(116px,calc(env(safe-area-inset-bottom) + 96px));
+  display:grid;
+  place-items:center;
+  width:64px;
+  height:64px;
+  padding:0;
+  border:1px solid var(--cyan);
+  border-radius:50%;
+  background:rgba(13,27,27,.92);
+  color:var(--ink);
+  font:9px monospace;
+  letter-spacing:.5px;
+  pointer-events:auto;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+#touch-interact.held,
+#touch-interact:active{
+  border-color:var(--accent);
+  background:rgba(213,184,117,.92);
+  color:#18201e;
+}
+@media(max-width:520px){
+  #touch-interact{
+    right:max(16px,env(safe-area-inset-right));
+    bottom:max(116px,calc(env(safe-area-inset-bottom) + 96px));
+    width:64px;
+    height:64px;
+  }
+}
+@media(orientation:landscape) and (max-height:430px){
+  #touch-interact{
+    right:max(86px,calc(env(safe-area-inset-right) + 70px));
+    bottom:max(88px,calc(env(safe-area-inset-bottom) + 74px));
+    width:58px;
+    height:58px;
+  }
+}

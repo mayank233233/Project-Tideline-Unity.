@@ -39,7 +39,17 @@ test('attacker must actively hold the selected relay for four seconds before it 
   assert.equal(state.deadlineAt, 4000 + KESTREL_OBJECTIVE_RULES.stabilizationMs);
 });
 
-test('defender presence blocks attacker arming even when an attacker is interacting', () => {
+
+test('attacker can select and arm Site B when it is the nearest eligible relay', () => {
+  const site = sites[1];
+  let state = createKestrelObjectiveState();
+  state = advanceFor(state, [], site, 0, KESTREL_OBJECTIVE_RULES.armHoldMs);
+  assert.equal(state.phase, 'active');
+  assert.equal(state.siteId, 'site_b');
+  assert.equal(state.deadlineAt, KESTREL_OBJECTIVE_RULES.armHoldMs +
+    KESTREL_OBJECTIVE_RULES.stabilizationMs);
+});
+\ntest('defender presence blocks attacker arming even when an attacker is interacting', () => {
   const state = createKestrelObjectiveState();
   const site = sites[0];
   const attackers = player('a', 'attackers', site.x, site.y, site.z, 500);

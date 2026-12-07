@@ -8,7 +8,7 @@ import {
 } from '../public/shared/kestrel-objectives.js';
 
 const sites = [
-  { id: 'site_a', x: 119, y: 1, z: 23 },
+  { id: 'site_a', x: 126, y: 1, z: 23 },
   { id: 'site_b', x: 123, y: 2, z: 98 }
 ];
 

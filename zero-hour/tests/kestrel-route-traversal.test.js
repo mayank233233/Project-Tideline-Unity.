@@ -185,12 +185,14 @@ test('Site B lower and court approaches clear the west barrier and spillway kios
   }
 });
 
-test('Site A approaches bypass the switch-court cover and turbine hall west wall', t => {
+test('Site A approaches bypass the turbine plinth, switch-court cover and west wall', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
   const expected = new Map([
     ['switch_court -> site_a_court_entry', [[89, 0, 40]]],
-    ['site_a_court_entry -> site_a', [[116, 1, 27]]],
+    ['site_a_court_entry -> site_a', [[115, 1, 29], [126, 1, 29]]],
+    ['site_a_ridge_entry -> site_a', [[124, 1, 16]]],
+    ['site_a_perimeter_entry -> site_a', undefined],
     ['turbine_approach -> site_a_ridge_entry', [[98, 1, 14]]]
   ]);
   for (const [edgeId, waypoints] of expected) {

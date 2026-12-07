@@ -56,16 +56,25 @@ const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
         Object.freeze({ team: 'attackers', x: 80, y: 0, z: 60 }),
         Object.freeze({ team: 'defenders', x: 80, y: 0, z: 50 })
       ]
-      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE === '1'
+      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_DISARM === '1'
       ? [
-        ...[116.5, 118, 119.5, 121, 122.5].map(x =>
-          Object.freeze({ team: 'attackers', x, y: 1, z: 23 })
+        ...[70, 72, 74, 76, 78].map(x =>
+          Object.freeze({ team: 'attackers', x, y: 0, z: 60 })
         ),
-        ...[120, 121.5, 123, 124.5, 126].map(x =>
-          Object.freeze({ team: 'defenders', x, y: 2, z: 98 })
+        ...[117, 118, 119, 120, 121].map(x =>
+          Object.freeze({ team: 'defenders', x, y: 1, z: 23 })
         )
       ]
-      : null;
+      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE === '1'
+        ? [
+          ...[116.5, 118, 119.5, 121, 122.5].map(x =>
+            Object.freeze({ team: 'attackers', x, y: 1, z: 23 })
+          ),
+          ...[120, 121.5, 123, 124.5, 126].map(x =>
+            Object.freeze({ team: 'defenders', x, y: 2, z: 98 })
+          )
+        ]
+        : null;
 const KESTREL_SPAWNS = Object.freeze(TEST_KESTREL_SPAWNS ?? AUTHORED_KESTREL_SPAWNS);
 export const KESTREL_MAX_PLAYERS = KESTREL_SPAWNS.length;
 
@@ -778,6 +787,17 @@ export function attachMultiplayer(server) {
           }
           if (session.round.number > previousRoundNumber) {
             session.objective = createKestrelObjectiveState();
+            if (process.env.NODE_ENV === 'test' &&
+                process.env.ZERO_HOUR_TEST_OBJECTIVE_DISARM === '1') {
+              session.objective = {
+                phase: 'active',
+                siteId: 'site_a',
+                progressMs: 0,
+                deadlineAt: now + 30000,
+                result: null,
+                lastUpdatedAt: now
+              };
+            }
             for (const player of players) player.interactUntil = 0;
           }
         }

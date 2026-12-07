@@ -49,7 +49,25 @@ test('defender presence blocks attacker arming even when an attacker is interact
   assert.equal(next.siteId, null);
 });
 
-test('defender can disarm only by holding interaction while attackers do not contest', () => {
+
+test('a defender arriving during attacker arming interrupts and clears the arming attempt', () => {
+  const site = sites[0];
+  const state = {
+    phase: 'arming',
+    siteId: 'site_a',
+    progressMs: 1700,
+    deadlineAt: null,
+    result: null,
+    lastUpdatedAt: 1000
+  };
+  const attacker = player('a', 'attackers', site.x, site.y, site.z, 1150);
+  const defender = player('d', 'defenders', site.x + 2, site.y, site.z);
+  const next = advanceKestrelObjective(state, [attacker, defender], sites, 1050);
+  assert.equal(next.phase, 'idle');
+  assert.equal(next.siteId, null);
+  assert.equal(next.progressMs, 0);
+});
+\ntest('defender can disarm only by holding interaction while attackers do not contest', () => {
   const site = sites[1];
   let state = {
     phase: 'active',

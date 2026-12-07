@@ -4,16 +4,17 @@
  * Uses the same authored surface and blocker indexes on server and client.
  * The legacy 2D training-range movement module is intentionally untouched.
  *
- * Collision is resolved in bounded horizontal substeps, X then Z, allowing
- * wall sliding and preventing ordinary-speed tunnelling. This is not a
- * mathematically continuous capsule sweep; callers must use the fixed 20 Hz
- * simulation step and the configured displacement bound.
+ * Each bounded X-then-Z horizontal segment is continuously swept as a circle
+ * against oriented blocker boxes, with vertical body-overlap bounds. The
+ * fixed-step path still uses conservative 0.1 m substeps and is not a full
+ * continuous 3D capsule/triangle physics engine.
  */
 import {
   buildKestrelSurfaceIndex,
   buildKestrelBlockerIndex,
   sampleKestrelWalkableHeight,
-  isKestrelPlayerOverlappingBlocker
+  isKestrelPlayerOverlappingBlocker,
+  sweepKestrelPlayerCircleAgainstBlockers
 } from './kestrel-collision.js';
 
 export const KESTREL_MOVE_SPEED = 4;
@@ -96,13 +97,21 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
   for (let i = 0; i < steps; i++) {
     const nextX = x + stepX;
     const floorX = canOccupy(surfaceIndex, blockerIndex, nextX, y, z, options);
-    if (floorX !== null) {
+    const hitX = floorX === null ? null :
+      sweepKestrelPlayerCircleAgainstBlockers(
+        blockerIndex, x, y, z, nextX, floorX, z, options.radius, options.height
+      );
+    if (floorX !== null && hitX === null) {
       x = nextX;
       y = floorX;
     }
     const nextZ = z + stepZ;
     const floorZ = canOccupy(surfaceIndex, blockerIndex, x, y, nextZ, options);
-    if (floorZ !== null) {
+    const hitZ = floorZ === null ? null :
+      sweepKestrelPlayerCircleAgainstBlockers(
+        blockerIndex, x, y, z, x, floorZ, nextZ, options.radius, options.height
+      );
+    if (floorZ !== null && hitZ === null) {
       z = nextZ;
       y = floorZ;
     }

@@ -150,6 +150,160 @@ export function buildKestrelBlockerIndex(data, cellSize = 4) {
   return Object.freeze({ cellSize, cells, boxCount: data.boxCount });
 }
 
+
+function squaredDistanceToRectangle(x, z, halfX, halfZ) {
+  const nearestX = Math.max(-halfX, Math.min(x, halfX));
+  const nearestZ = Math.max(-halfZ, Math.min(z, halfZ));
+  const dx = x - nearestX;
+  const dz = z - nearestZ;
+  return { distanceSquared: dx * dx + dz * dz, dx, dz };
+}
+
+/**
+ * First time a moving circle touches an axis-aligned rectangle.
+ * The rectangle is expanded by the circle radius with exact rounded corners,
+ * rather than the more conservative square-expanded-AABB approximation.
+ */
+function sweepCircleAgainstRectangle(x0, z0, x1, z1, halfX, halfZ, radius) {
+  const moveX = x1 - x0;
+  const moveZ = z1 - z0;
+  const moveLengthSquared = moveX * moveX + moveZ * moveZ;
+  const radiusSquared = radius * radius;
+  const epsilon = 1e-9;
+  const start = squaredDistanceToRectangle(x0, z0, halfX, halfZ);
+
+  if (start.distanceSquared < radiusSquared - epsilon) return 0;
+  if (Math.abs(start.distanceSquared - radiusSquared) <= epsilon) {
+    // A tangent start is only a hit when the requested movement goes inward.
+    if (start.dx * moveX + start.dz * moveZ < -epsilon) return 0;
+  }
+  if (moveLengthSquared <= epsilon) return null;
+
+  let earliest = Infinity;
+  const accept = (time, normalX, normalZ) => {
+    if (!Number.isFinite(time) || time < -epsilon || time > 1 + epsilon) return;
+    if (normalX * moveX + normalZ * moveZ >= -epsilon) return;
+    earliest = Math.min(earliest, Math.max(0, Math.min(1, time)));
+  };
+
+  // Straight portions of the rounded rectangle boundary.
+  for (const side of [-1, 1]) {
+    if (side * moveX < -epsilon) {
+      const time = (side * (halfX + radius) - x0) / moveX;
+      const z = z0 + moveZ * time;
+      if (Math.abs(z) <= halfZ + epsilon) accept(time, side, 0);
+    }
+    if (side * moveZ < -epsilon) {
+      const time = (side * (halfZ + radius) - z0) / moveZ;
+      const x = x0 + moveX * time;
+      if (Math.abs(x) <= halfX + epsilon) accept(time, 0, side);
+    }
+  }
+
+  // Rounded corner arcs. Only the quadrant outside both rectangle faces
+  // belongs to the corner arc; roots on the inward half are discarded.
+  if (radius > 0) {
+    for (const sideX of [-1, 1]) {
+      for (const sideZ of [-1, 1]) {
+        const offsetX = x0 - sideX * halfX;
+        const offsetZ = z0 - sideZ * halfZ;
+        const b = 2 * (offsetX * moveX + offsetZ * moveZ);
+        const c = offsetX * offsetX + offsetZ * offsetZ - radiusSquared;
+        const discriminant = b * b - 4 * moveLengthSquared * c;
+        if (discriminant < -epsilon) continue;
+        const root = Math.sqrt(Math.max(0, discriminant));
+        const roots = [
+          (-b - root) / (2 * moveLengthSquared),
+          (-b + root) / (2 * moveLengthSquared)
+        ];
+        for (const time of roots) {
+          if (time < -epsilon || time > 1 + epsilon) continue;
+          const x = x0 + moveX * time;
+          const z = z0 + moveZ * time;
+          if (sideX * x < halfX - epsilon || sideZ * z < halfZ - epsilon) continue;
+          const normalX = x - sideX * halfX;
+          const normalZ = z - sideZ * halfZ;
+          const normalLength = Math.hypot(normalX, normalZ);
+          if (normalLength <= epsilon) continue;
+          accept(time, normalX / normalLength, normalZ / normalLength);
+        }
+      }
+    }
+  }
+
+  return Number.isFinite(earliest) ? earliest : null;
+}
+
+function collectBlockerCandidates(index, minX, maxX, minZ, maxZ) {
+  const candidates = new Set();
+  const minCellX = Math.floor(minX / index.cellSize);
+  const maxCellX = Math.floor(maxX / index.cellSize);
+  const minCellZ = Math.floor(minZ / index.cellSize);
+  const maxCellZ = Math.floor(maxZ / index.cellSize);
+  for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+    for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
+      const bucket = index.cells.get(cellKey(cellX, cellZ));
+      if (bucket) for (const box of bucket) candidates.add(box);
+    }
+  }
+  return candidates;
+}
+
+/**
+ * Sweep a circular horizontal player footprint from start to end against the
+ * map's oriented blocker boxes. Feet may rise/fall linearly over the segment;
+ * vertical overlap is conservatively tested across the complete body interval.
+ *
+ * Returns the earliest hit fraction in [0,1], or null when the segment is clear.
+ */
+export function sweepKestrelPlayerCircleAgainstBlockers(index,
+  startX, startFeetY, startZ, endX, endFeetY, endZ,
+  radius = 0.3, height = 1.8) {
+  if (!index || !(index.cells instanceof Map) ||
+      [startX, startFeetY, startZ, endX, endFeetY, endZ,
+        radius, height, index.cellSize].some(value =>
+        typeof value !== 'number' || !Number.isFinite(value)) ||
+      radius < 0 || height <= 0 || index.cellSize <= 0) {
+    throw new RangeError('invalid swept blocker query');
+  }
+
+  const minX = Math.min(startX, endX) - radius;
+  const maxX = Math.max(startX, endX) + radius;
+  const minZ = Math.min(startZ, endZ) - radius;
+  const maxZ = Math.max(startZ, endZ) + radius;
+  const minFeetY = Math.min(startFeetY, endFeetY);
+  const maxHeadY = Math.max(startFeetY, endFeetY) + height;
+  let earliestHit = null;
+
+  for (const box of collectBlockerCandidates(index, minX, maxX, minZ, maxZ)) {
+    const [centerX, centerY, centerZ] = box.center;
+    const [halfX, halfY, halfZ] = box.halfExtents;
+    if (maxHeadY <= centerY - halfY || minFeetY >= centerY + halfY) continue;
+
+    // Transform the complete world-space segment into this OBB's local X/Z
+    // frame, matching the inverse rotation used by point-overlap queries.
+    const cosine = Math.cos(box.yaw);
+    const sine = Math.sin(box.yaw);
+    const startDX = startX - centerX;
+    const startDZ = startZ - centerZ;
+    const endDX = endX - centerX;
+    const endDZ = endZ - centerZ;
+    const localStartX = startDX * cosine - startDZ * sine;
+    const localStartZ = startDX * sine + startDZ * cosine;
+    const localEndX = endDX * cosine - endDZ * sine;
+    const localEndZ = endDX * sine + endDZ * cosine;
+    const hit = sweepCircleAgainstRectangle(
+      localStartX, localStartZ, localEndX, localEndZ,
+      halfX, halfZ, radius
+    );
+    if (hit !== null && (earliestHit === null || hit < earliestHit)) {
+      earliestHit = hit;
+      if (earliestHit === 0) break;
+    }
+  }
+  return earliestHit;
+}
+
 export function isKestrelPlayerOverlappingBlocker(index, x, feetY, z, radius = 0.3, height = 1.8) {
   if (!index || !(index.cells instanceof Map) ||
       [x, feetY, z, radius, height, index.cellSize].some(value =>

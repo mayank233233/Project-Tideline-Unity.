@@ -1355,16 +1355,18 @@ test('Kestrel 5v5 naturally restores Site B then a defender advances and isolate
   assert.equal(latest.round.number, 1);
   assert.equal(latest.round.phase, 'live');
 
-  // Attacker releases and physically moves east until outside the 4.5m contest radius.
+  // Attacker releases and withdraws north, leaving the defender's westward approach lane clear.
   for (let tick = 0; tick < 35; tick++) {
     attackerSequence++;
     latest = await sendInput(clients[0], attackerId, attackerSequence, {
-      forward: 1, yaw: Math.PI / 2, interact: false
+      forward: 1, yaw: 0, interact: false
     });
     const movedAttacker = latest.players.find(player => player.id === attackerId);
     if (Math.hypot(movedAttacker.x - 123, movedAttacker.z - 98) > 4.8) break;
   }
   const withdrawnAttacker = latest.players.find(player => player.id === attackerId);
+  assert.ok(withdrawnAttacker.z < 93.2,
+    'the attacker must withdraw north of the defender approach lane');
   assert.ok(Math.hypot(withdrawnAttacker.x - 123, withdrawnAttacker.z - 98) > 4.5,
     'the arming attacker must withdraw beyond defender-disarm contest radius');
 

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "milestone": "M1.4",
   "mapId": "kestrel-lock",
-  "name": "Kestrel Lock — competitive-map greybox",
+  "name": "Kestrel Lock \u2014 competitive-map greybox",
   "assetOrigin": "Original project-authored Blender geometry",
   "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
   "playable": false,

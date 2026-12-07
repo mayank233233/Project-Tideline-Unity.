@@ -191,7 +191,7 @@ test('Site A approaches bypass the turbine plinth, switch-court cover and west w
   const expected = new Map([
     ['switch_court -> site_a_court_entry', [[89, 0, 40]]],
     ['site_a_court_entry -> site_a', [[115, 1, 29], [126, 1, 29]]],
-    ['site_a_ridge_entry -> site_a', [[124, 1, 16]]],
+    ['site_a_ridge_entry -> site_a', [[114, 1, 14], [126, 1, 14]]],
     ['site_a_perimeter_entry -> site_a', undefined],
     ['turbine_approach -> site_a_ridge_entry', [[98, 1, 14]]]
   ]);

@@ -1404,6 +1404,163 @@ test('Kestrel 5v5 naturally restores Site B then a defender advances and isolate
   assert.equal(latest.round.scoreBravo, 1);
 });
 
+
+
+test('Kestrel 5v5 naturally restores Site A then a defender advances and isolates it in the same round', async t => {
+  const counterPort = port + 13000;
+  const counterBase = 'http://127.0.0.1:' + counterPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      ZERO_HOUR_TEST_NATURAL_COUNTER_SITE_A: '1',
+      HOST: '127.0.0.1',
+      PORT: String(counterPort)
+    },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(counterBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel natural counterplay server did not start');
+
+  const clients = await Promise.all(Array.from({ length: 11 }, () =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket('ws://127.0.0.1:' + counterPort + '/ws');
+      socket.once('open', () => resolve(socket));
+      socket.once('error', reject);
+    })
+  ));
+  t.after(() => { for (const socket of clients) socket.close(); });
+
+  const createdPromise = waitMessage(clients[0], message => message.type === 'created');
+  clients[0].send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  const playerIds = [created.playerId];
+
+  for (let index = 1; index < 10; index++) {
+    const joinedPromise = waitMessage(clients[index], message => message.type === 'joined');
+    clients[index].send(JSON.stringify({
+      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+    }));
+    const joined = await joinedPromise;
+    playerIds[index] = joined.playerId;
+  }
+
+  const firstLive = await waitMessage(clients[0], message =>
+    message.type === 'snapshot' &&
+    message.players.length === 10 &&
+    message.round?.number === 1 &&
+    message.round.phase === 'live' &&
+    message.objective?.phase === 'idle'
+  );
+  const attackerId = created.playerId;
+  const defenderId = playerIds[1];
+  const attacker = firstLive.players.find(player => player.id === attackerId);
+  const defender = firstLive.players.find(player => player.id === defenderId);
+  assert.equal(attacker.team, 'attackers');
+  assert.equal(defender.team, 'defenders');
+  assert.deepEqual([attacker.x, attacker.y, attacker.z], [119, 1, 23]);
+  assert.deepEqual([defender.x, defender.y, defender.z], [137, 1, 23]);
+  assert.ok(firstLive.players.filter(player => player.team === 'attackers').slice(1).every(player =>
+    Math.hypot(player.x - 119, player.z - 23) > 4.5
+  ), 'all other attackers must stay outside Site A contest radius');
+  assert.ok(firstLive.players.filter(player => player.team === 'defenders').every(player =>
+    Math.hypot(player.x - 119, player.z - 23) > 4.5
+  ), 'all defenders must start outside Site A contest radius');
+
+  let attackerSequence = 0;
+  let defenderSequence = 0;
+  let latest = firstLive;
+
+  async function sendInput(client, playerId, sequence, input) {
+    const ack = waitMessage(client, message =>
+      message.type === 'snapshot' &&
+      message.players.some(player => player.id === playerId &&
+        player.lastProcessedInputSequence === sequence),
+      1500
+    );
+    client.send(JSON.stringify({
+      type: 'input',
+      sequence,
+      forward: input.forward,
+      strafe: 0,
+      yaw: input.yaw,
+      pitch: 0,
+      interact: input.interact
+    }));
+    return await ack;
+  }
+
+  // Attacker restores Site A through an uninterrupted four-second hold.
+  for (let tick = 0; tick < 110 && latest.objective.phase !== 'active'; tick++) {
+    attackerSequence++;
+    latest = await sendInput(clients[0], attackerId, attackerSequence, {
+      forward: 0, yaw: 0, interact: true
+    });
+  }
+  assert.equal(latest.objective.phase, 'active');
+  assert.equal(latest.objective.siteId, 'site_a');
+  assert.equal(latest.round.number, 1);
+  assert.equal(latest.round.phase, 'live');
+
+  // Attacker releases and withdraws south, leaving the defender's westward approach lane clear.
+  for (let tick = 0; tick < 35; tick++) {
+    attackerSequence++;
+    latest = await sendInput(clients[0], attackerId, attackerSequence, {
+      forward: 1, yaw: Math.PI, interact: false
+    });
+    const movedAttacker = latest.players.find(player => player.id === attackerId);
+    if (Math.hypot(movedAttacker.x - 119, movedAttacker.z - 23) > 4.8) break;
+  }
+  const withdrawnAttacker = latest.players.find(player => player.id === attackerId);
+  assert.ok(withdrawnAttacker.z > 27.8,
+    'the attacker must withdraw south of the defender approach lane');
+  assert.ok(Math.hypot(withdrawnAttacker.x - 119, withdrawnAttacker.z - 23) > 4.5,
+    'the arming attacker must withdraw beyond defender-disarm contest radius');
+
+  // Defender approaches westward from X=137, then holds interaction inside radius.
+  let movedDefender = latest.players.find(player => player.id === defenderId);
+  for (let tick = 0; tick < 100 &&
+      Math.hypot(movedDefender.x - 119, movedDefender.z - 23) > 3.1; tick++) {
+    defenderSequence++;
+    latest = await sendInput(clients[1], defenderId, defenderSequence, {
+      forward: 1, yaw: -Math.PI / 2, interact: true
+    });
+    movedDefender = latest.players.find(player => player.id === defenderId);
+  }
+  assert.ok(Math.hypot(movedDefender.x - 119, movedDefender.z - 23) <= 3.25,
+    'defender must approach Site A under authoritative movement');
+  assert.ok(Math.hypot(withdrawnAttacker.x - 119, withdrawnAttacker.z - 23) > 4.5);
+
+  // Continue the live defender hold until the server completes the counter-objective.
+  for (let tick = 0; tick < 110 &&
+      latest.objective.phase !== 'complete'; tick++) {
+    defenderSequence++;
+    latest = await sendInput(clients[1], defenderId, defenderSequence, {
+      forward: 0, yaw: -Math.PI / 2, interact: true
+    });
+  }
+
+  assert.equal(latest.objective.phase, 'complete');
+  assert.equal(latest.objective.siteId, 'site_a');
+  assert.equal(latest.objective.result, 'defenders');
+  assert.equal(latest.round.number, 1, 'attacker restore and defender counter must resolve in one round');
+  assert.equal(latest.round.phase, 'intermission');
+  assert.equal(latest.round.roundWinner, 'bravo');
+  assert.equal(latest.round.resultReason, 'objective');
+  assert.equal(latest.round.scoreAlpha, 0);
+  assert.equal(latest.round.scoreBravo, 1);
+});
+
 test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
   const contactPort = port + 2000;
   const contactBase = 'http://127.0.0.1:' + contactPort;

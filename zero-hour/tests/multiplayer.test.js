@@ -885,7 +885,7 @@ test('Kestrel 5v5 server requires an in-range active hold to restore Site A', as
   );
   const attacker = firstLive.players.find(player => player.id === created.playerId);
   assert.equal(attacker.team, 'attackers');
-  assert.deepEqual([attacker.x, attacker.y, attacker.z], [116.5, 1, 23]);
+  assert.deepEqual([attacker.x, attacker.y, attacker.z], [126, 1, 23]);
 
   let latest = firstLive;
   let sequence = 0;
@@ -1099,7 +1099,7 @@ test('Kestrel 5v5 defender can isolate an active Site A relay through authoritat
   assert.equal(defender.team, 'defenders');
   assert.equal(defender.health, 100);
   assert.equal(defender.alive, true);
-  assert.ok(Math.hypot(defender.x - 119, defender.z - 23) <= 3.25,
+  assert.ok(Math.hypot(defender.x - 126, defender.z - 23) <= 3.25,
     'defender must begin inside Site A interaction radius');
   assert.ok(Math.abs(defender.y - 1) <= 3.5,
     'defender must begin within Site A vertical tolerance');
@@ -1107,7 +1107,7 @@ test('Kestrel 5v5 defender can isolate an active Site A relay through authoritat
   const attackers = firstLive.players.filter(player => player.team === 'attackers');
   assert.equal(attackers.length, 5);
   assert.ok(attackers.every(player =>
-    Math.hypot(player.x - 119, player.z - 23) > 4.5
+    Math.hypot(player.x - 126, player.z - 23) > 4.5
   ), 'attackers must remain outside Site A contest radius');
 
   let sequence = 0;
@@ -1468,13 +1468,13 @@ test('Kestrel 5v5 naturally restores Site A then a defender advances and isolate
   const defender = firstLive.players.find(player => player.id === defenderId);
   assert.equal(attacker.team, 'attackers');
   assert.equal(defender.team, 'defenders');
-  assert.deepEqual([attacker.x, attacker.y, attacker.z], [119, 1, 23]);
+  assert.deepEqual([attacker.x, attacker.y, attacker.z], [126, 1, 23]);
   assert.deepEqual([defender.x, defender.y, defender.z], [137, 1, 25.55]);
   assert.ok(firstLive.players.filter(player => player.team === 'attackers').slice(1).every(player =>
-    Math.hypot(player.x - 119, player.z - 23) > 4.5
+    Math.hypot(player.x - 126, player.z - 23) > 4.5
   ), 'all other attackers must stay outside Site A contest radius');
   assert.ok(firstLive.players.filter(player => player.team === 'defenders').every(player =>
-    Math.hypot(player.x - 119, player.z - 23) > 4.5
+    Math.hypot(player.x - 126, player.z - 23) > 4.5
   ), 'all defenders must start outside Site A contest radius');
 
   let attackerSequence = 0;
@@ -1519,27 +1519,27 @@ test('Kestrel 5v5 naturally restores Site A then a defender advances and isolate
       forward: 1, yaw: Math.PI, interact: false
     });
     const movedAttacker = latest.players.find(player => player.id === attackerId);
-    if (Math.hypot(movedAttacker.x - 119, movedAttacker.z - 23) > 4.8) break;
+    if (Math.hypot(movedAttacker.x - 126, movedAttacker.z - 23) > 4.8) break;
   }
   const withdrawnAttacker = latest.players.find(player => player.id === attackerId);
   assert.ok(withdrawnAttacker.z > 27.8,
     'the attacker must withdraw south of the defender approach lane');
-  assert.ok(Math.hypot(withdrawnAttacker.x - 119, withdrawnAttacker.z - 23) > 4.5,
+  assert.ok(Math.hypot(withdrawnAttacker.x - 126, withdrawnAttacker.z - 23) > 4.5,
     'the arming attacker must withdraw beyond defender-disarm contest radius');
 
   // Defender approaches westward from X=137, then holds interaction inside radius.
   let movedDefender = latest.players.find(player => player.id === defenderId);
   for (let tick = 0; tick < 100 &&
-      Math.hypot(movedDefender.x - 119, movedDefender.z - 23) > 3.1; tick++) {
+      Math.hypot(movedDefender.x - 126, movedDefender.z - 23) > 3.1; tick++) {
     defenderSequence++;
     latest = await sendInput(clients[1], defenderId, defenderSequence, {
       forward: 1, yaw: -Math.PI / 2, interact: true
     });
     movedDefender = latest.players.find(player => player.id === defenderId);
   }
-  assert.ok(Math.hypot(movedDefender.x - 119, movedDefender.z - 23) <= 3.25,
+  assert.ok(Math.hypot(movedDefender.x - 126, movedDefender.z - 23) <= 3.25,
     'defender must approach Site A under authoritative movement');
-  assert.ok(Math.hypot(withdrawnAttacker.x - 119, withdrawnAttacker.z - 23) > 4.5);
+  assert.ok(Math.hypot(withdrawnAttacker.x - 126, withdrawnAttacker.z - 23) > 4.5);
 
   // Continue the live defender hold until the server completes the counter-objective.
   for (let tick = 0; tick < 110 &&

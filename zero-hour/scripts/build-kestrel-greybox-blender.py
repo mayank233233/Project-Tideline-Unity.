@@ -31,6 +31,7 @@ MATERIAL_SPECS = {
 }
 MATERIALS = {}
 OBJECTS = []
+BLOCKER_PROXIES = []
 
 
 def game_to_blender(point):
@@ -123,6 +124,24 @@ def add_cylinder(name, center, radius, height, material="Metal", segments=12):
         nxt = (index + 1) % segments
         faces.append((index, nxt, segments + nxt, segments + index))
     return add_mesh(name, vertices, faces, material)
+
+
+def add_cylinder_blocker_proxies(name, center, radius, height, segments=8):
+    """Approximate a solid vertical cylinder with conservative OBB strips."""
+    if (len(center) != 3 or not all(math.isfinite(value) for value in center) or
+            not math.isfinite(radius) or radius <= 0 or
+            not math.isfinite(height) or height <= 0 or
+            not isinstance(segments, int) or segments < 4):
+        raise ValueError("Cylinder blocker proxies require finite positive dimensions and at least four segments.")
+    half_width = radius * math.sin(math.pi / (2 * segments))
+    for index in range(segments):
+        yaw = index * math.pi / segments
+        BLOCKER_PROXIES.append({
+            "name": name + " collision proxy " + str(index + 1),
+            "center": [float(value) for value in center],
+            "halfExtents": [float(radius), float(height) / 2, float(half_width)],
+            "yaw": float(yaw),
+        })
 
 
 def add_ramp(name, start, end, width, material, thickness=0.9):
@@ -376,8 +395,11 @@ def build_site_a(layout):
         add_box("Turbine roof girder", ((x0 + x1) / 2, base_y + wall_height, z),
                 (fp["width"] + 2, 0.9, 1.2), "DarkMetal")
     add_cylinder("Turbine main plinth", (119, 4.2, 23), 5.0, 6.4, "Concrete", 16)
+    add_cylinder_blocker_proxies("Turbine main plinth", (119, 4.2, 23), 5.0, 6.4)
     add_cylinder("Turbine upper housing", (119, 8.0, 23), 3.1, 2.0, "Metal", 12)
+    add_cylinder_blocker_proxies("Turbine upper housing", (119, 8.0, 23), 3.1, 2.0)
     add_cylinder("Turbine rotor hub", (119, 9.8, 23), 1.6, 1.6, "Warning", 12)
+    add_cylinder_blocker_proxies("Turbine rotor hub", (119, 9.8, 23), 1.6, 1.6)
     for angle in range(0, 360, 45):
         rad = math.radians(angle)
         add_box("Turbine radial brace",
@@ -413,7 +435,7 @@ def build_site_b(layout):
         add_gate("Spillway entry " + str(index + 1),
                  (entry["x"], entry["z"]), base_y, span, 7.5, 4.8)
     add_box("Spillway control kiosk", (118, 3.8, 98), (6.5, 3.6, 5.0), "PaintedMetal", blocker=True)
-    add_box("Kiosk canopy", (118, 5.9, 98), (8.0, 0.65, 6.2), "Metal")
+    add_box("Kiosk canopy", (118, 5.9, 98), (8.0, 0.65, 6.2), "Metal", blocker=True)
     add_box("Sluice actuator housing", (127, 3.1, 92), (4.5, 2.6, 6.0), "DarkMetal", blocker=True)
     add_box("Raised sluice control island", (126, 2.7, 105), (8.0, 1.4, 5.0), "Concrete", blocker=True)
 
@@ -426,7 +448,7 @@ def build_central_court():
     ]
     for index, (x, y, z, width, height, depth) in enumerate(banks):
         add_box("Transformer bank base " + str(index), (x, y, z),
-                (width, height, depth), "DarkMetal")
+                (width, height, depth), "DarkMetal", blocker=True)
         add_box("Transformer bank face " + str(index),
                 (x, y + height * 0.46, z + depth / 2 + 0.08),
                 (width * 0.72, height * 0.18, 0.16), "Signal")
@@ -451,7 +473,7 @@ def build_central_court():
         add_box("Transformer busbar rear",
                 (x, y + height + 0.94, z + depth * 0.20),
                 (width * 0.78, 0.18, 0.22), "Warning")
-    add_box("Switch court overhead gantry", (76, 9.0, 60), (26, 0.7, 1.2), "Metal")
+    add_box("Switch court overhead gantry", (76, 9.0, 60), (26, 0.7, 1.2), "Metal", blocker=True)
     for x in (64, 88):
         add_box("Switch court gantry support", (x, 4.5, 60), (0.9, 9, 0.9), "DarkMetal", blocker=True)
     for x, z, yaw in ((55, 68, 18), (95, 73, -18), (69, 48, -12), (90, 46, 15)):
@@ -556,7 +578,7 @@ def export_walkable_surfaces():
 
 def export_blocker_boxes():
     """Export explicitly tagged structural/cover OBBs in Y-up metre coordinates."""
-    boxes = []
+    boxes = list(BLOCKER_PROXIES)
     for obj in bpy.data.objects:
         if obj.type != "MESH" or not obj.get("zero_hour_blocker_box"):
             continue
@@ -572,7 +594,7 @@ def export_blocker_boxes():
         "schemaVersion": 1,
         "mapId": "kestrel-lock",
         "coordinateSystem": "Y-up; metres; x east, z south",
-        "source": "Explicit structural and cover blocker tags on original Blender boxes",
+        "source": "Explicit structural and cover blocker tags plus conservative OBB proxies for cylindrical turbine equipment",
         "boxCount": len(boxes),
         "boxes": boxes,
     }

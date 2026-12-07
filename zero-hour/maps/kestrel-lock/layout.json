@@ -131,7 +131,7 @@
       "id": "site_a",
       "label": "SITE A · TURBINE HALL",
       "kind": "objective",
-      "x": 119,
+      "x": 126,
       "z": 23,
       "elevationM": 1
     },
@@ -279,8 +279,60 @@
     }
   ],
   "teamSpawns": {
-    "attackers": [[5, 0, 55], [7, 0, 55], [9, 0, 55], [11, 0, 55], [13, 0, 55]],
-    "defenders": [[149.5, 0, 58], [152, 0, 58], [154.5, 0, 58], [150.75, 0, 64], [153.25, 0, 64]]
+    "attackers": [
+      [
+        5,
+        0,
+        55
+      ],
+      [
+        7,
+        0,
+        55
+      ],
+      [
+        9,
+        0,
+        55
+      ],
+      [
+        11,
+        0,
+        55
+      ],
+      [
+        13,
+        0,
+        55
+      ]
+    ],
+    "defenders": [
+      [
+        149.5,
+        0,
+        58
+      ],
+      [
+        152,
+        0,
+        58
+      ],
+      [
+        154.5,
+        0,
+        58
+      ],
+      [
+        150.75,
+        0,
+        64
+      ],
+      [
+        153.25,
+        0,
+        64
+      ]
+    ]
   },
   "edges": [
     {
@@ -533,7 +585,14 @@
       "from": "site_a_ridge_entry",
       "to": "site_a",
       "route": "ridge",
-      "seconds": 4
+      "seconds": 4,
+      "waypoints": [
+        [
+          124,
+          1,
+          16
+        ]
+      ]
     },
     {
       "from": "switch_court",
@@ -555,9 +614,14 @@
       "seconds": 4,
       "waypoints": [
         [
-          116,
+          115,
           1,
-          27
+          29
+        ],
+        [
+          126,
+          1,
+          29
         ]
       ]
     },
@@ -644,7 +708,8 @@
         "high roof, loud turbine machinery as a landmark",
         "three distinct entry corridors: raised ridge door, central service door and east control door",
         "large turbine plinth splits the objective space and breaks full-room sightlines",
-        "raised maintenance balcony is a short local position, not a map-wide sniper nest"
+        "raised maintenance balcony is a short local position, not a map-wide sniper nest",
+        "relay interaction pad sits on the clear east service apron beyond the turbine plinth; the plinth remains solid cover and a sightline break"
       ]
     },
     {

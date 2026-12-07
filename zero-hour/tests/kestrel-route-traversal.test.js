@@ -3,10 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createKestrelMovementProfile } from '../public/shared/kestrel-movement.js';
-import {
-  buildKestrelSurfaceIndex,
-  sampleKestrelWalkableHeight
-} from '../public/shared/kestrel-collision.js';
 
 const readJson = relative => JSON.parse(readFileSync(
   fileURLToPath(new URL(relative, import.meta.url)), 'utf8'
@@ -191,33 +187,11 @@ test('Site B lower and court approaches clear the west barrier and spillway kios
 
 test('Site A approaches bypass the turbine plinth, switch-court cover and west wall', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
-  const surfaceIndex = buildKestrelSurfaceIndex(surfaces);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
   const siteARidgeEdge = layout.edges.find(item =>
     item.from === 'site_a_ridge_entry' && item.to === 'site_a');
   assert.deepEqual(siteARidgeEdge?.guardrailSegments, [1, 2],
     'the third ridge guardrail must not cross the east-door defender approach');
-  const doorwayProbes = [23, 25.55].map(z => ({
-    z,
-    samples: [133, 132, 131.1, 130, 128, 126].map(x => ({
-      x,
-      floor: sampleKestrelWalkableHeight(surfaceIndex, x, z, 1, 0.65),
-      blockers: blockers.boxes.filter(box => {
-        const [cx, cy, cz] = box.center;
-        const [hx, hy, hz] = box.halfExtents;
-        const feetY = 1, radius = 0.3, height = 1.8;
-        if (feetY + height <= cy - hy || feetY >= cy + hy) return false;
-        const dx = x - cx, dz = z - cz;
-        const cosine = Math.cos(box.yaw), sine = Math.sin(box.yaw);
-        const localX = dx * cosine - dz * sine;
-        const localZ = dx * sine + dz * cosine;
-        const nearestX = Math.max(-hx, Math.min(localX, hx));
-        const nearestZ = Math.max(-hz, Math.min(localZ, hz));
-        return (localX - nearestX) ** 2 + (localZ - nearestZ) ** 2 < radius ** 2;
-      }).map(box => box.name)
-    }))
-  }));
-  t.diagnostic('Site A east-door generated collision probe: ' + JSON.stringify(doorwayProbes));
   const expected = new Map([
     ['switch_court -> site_a_court_entry', [[89, 0, 40]]],
     ['site_a_court_entry -> site_a', [[115, 1, 29], [126, 1, 29]]],
@@ -279,11 +253,14 @@ test('authored waypoints clear switch-court supports and provide an open attacke
     'the drain trench plaza must end before the rising sluice ramp exceeds the shared floor-step limit');
   const drainExit = layout.edges.find(edge =>
     edge.from === 'drain_trench' && edge.to === 'sluice_approach');
+  assert.deepEqual(drainExit?.waypoints, [[68, -2.4, 103.2]],
+    'the sluice ascent must use a short intermediate landing ramp to bridge the drain-trench floor-step limit');
   assert.deepEqual(drainExit?.drainRailGap, {
     side: 'right',
     startFraction: 0.01,
-    endFraction: 0.10
-  }, 'the sluice ramp must have an explicit opening where the north service exit crosses its right curb');
+    endFraction: 0.10,
+    segmentIndex: 1
+  }, 'the north service exit must retain its right-curb opening on the first drain-ramp segment');
   assert.equal(auditEdge(profile, nodes, drainExit).status, 'reached',
     'the drain trench to sluice ramp must be directly traversable with the shared solver');
 
@@ -337,4 +314,210 @@ test('authored waypoints clear switch-court supports and provide an open attacke
       edgeId + ' must be traversable through its authored waypoint path; got ' +
       JSON.stringify(result));
   }
+});
+
+test('production-spawn ingress: every team spawn reaches both Kestrel relay sites through authored routes', t => {
+  const profile = createKestrelMovementProfile(surfaces, blockers);
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const paths = [
+    {
+      team: 'attackers', site: 'site_a', route: 'ridge',
+      edges: [
+        ['attacker_spawn', 'north_approach'],
+        ['north_approach', 'ridge_gantry'],
+        ['ridge_gantry', 'turbine_approach'],
+        ['turbine_approach', 'site_a_ridge_entry'],
+        ['site_a_ridge_entry', 'site_a']
+      ]
+    },
+    {
+      team: 'attackers', site: 'site_a', route: 'central',
+      edges: [
+        ['attacker_spawn', 'central_entry'],
+        ['central_entry', 'switch_court'],
+        ['switch_court', 'site_a_court_entry'],
+        ['site_a_court_entry', 'site_a']
+      ]
+    },
+    {
+      team: 'attackers', site: 'site_b', route: 'drain',
+      edges: [
+        ['attacker_spawn', 'south_approach'],
+        ['south_approach', 'drain_trench'],
+        ['drain_trench', 'sluice_approach'],
+        ['sluice_approach', 'site_b_drain_entry'],
+        ['site_b_drain_entry', 'site_b']
+      ]
+    },
+    {
+      team: 'attackers', site: 'site_b', route: 'central',
+      edges: [
+        ['attacker_spawn', 'central_entry'],
+        ['central_entry', 'switch_court'],
+        ['switch_court', 'east_switchyard'],
+        ['east_switchyard', 'site_b_court_entry'],
+        ['site_b_court_entry', 'site_b']
+      ]
+    },
+    {
+      team: 'defenders', site: 'site_a', route: 'north',
+      edges: [
+        ['defender_spawn', 'defender_north'],
+        ['defender_north', 'site_a_perimeter_entry'],
+        ['site_a_perimeter_entry', 'site_a']
+      ]
+    },
+    {
+      team: 'defenders', site: 'site_b', route: 'south',
+      edges: [
+        ['defender_spawn', 'defender_south'],
+        ['defender_south', 'site_b_perimeter_entry'],
+        ['site_b_perimeter_entry', 'site_b']
+      ]
+    },
+    {
+      team: 'defenders', site: 'site_b', route: 'mid',
+      edges: [
+        ['defender_spawn', 'defender_mid'],
+        ['defender_mid', 'east_switchyard'],
+        ['east_switchyard', 'site_b_court_entry'],
+        ['site_b_court_entry', 'site_b']
+      ]
+    }
+  ];
+
+  function advanceTo(position, target) {
+    const dx = target.x - position.x;
+    const dz = target.z - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance <= 0.45) return { status: 'reached', position };
+    const yaw = Math.atan2(dx, -dz);
+    const maxTicks = Math.ceil(distance / (4 * 0.05)) + 60;
+    let stalledTicks = 0;
+
+    for (let tick = 0; tick < maxTicks; tick++) {
+      const previous = position;
+      const next = profile.step(previous, { forward: 1, strafe: 0, yaw }, 0.05);
+      if (next === null) {
+        return {
+          status: tick === 0 ? 'invalid_start' : 'invalid_state',
+          position,
+          failedTick: tick
+        };
+      }
+      position = next;
+      const remaining = Math.hypot(target.x - position.x, target.z - position.z);
+      if (remaining <= 0.45) return { status: 'reached', position };
+
+      const moved = Math.hypot(position.x - previous.x, position.z - previous.z);
+      stalledTicks = moved < 1e-8 ? stalledTicks + 1 : 0;
+      if (stalledTicks >= 10) {
+        return {
+          status: 'stalled',
+          position,
+          failedTick: tick,
+          remainingM: Number(remaining.toFixed(2))
+        };
+      }
+    }
+    return {
+      status: 'timeout',
+      position,
+      remainingM: Number(Math.hypot(target.x - position.x, target.z - position.z).toFixed(2))
+    };
+  }
+
+  const results = [];
+  for (const path of paths) {
+    const spawnNodeId = path.team === 'attackers' ? 'attacker_spawn' : 'defender_spawn';
+    const spawnNode = nodes.get(spawnNodeId);
+    const spawns = layout.teamSpawns?.[path.team];
+    assert.ok(Array.isArray(spawns) && spawns.length === 5,
+      path.team + ' must provide exactly five authored production spawn positions');
+
+    for (let spawnIndex = 0; spawnIndex < spawns.length; spawnIndex++) {
+      const [x, y, z] = spawns[spawnIndex];
+      let position = { x, y, z };
+      let failure = null;
+
+      const spawnApproach = advanceTo(position, {
+        x: spawnNode.x, y: spawnNode.elevationM, z: spawnNode.z
+      });
+      position = spawnApproach.position;
+      if (spawnApproach.status !== 'reached') {
+        failure = {
+          edge: 'production spawn -> ' + spawnNodeId,
+          ...spawnApproach,
+          position: undefined
+        };
+      }
+
+      let expectedFrom = spawnNodeId;
+      for (const [from, to] of path.edges) {
+        if (failure) break;
+        assert.equal(from, expectedFrom,
+          path.route + ' path must remain connected at ' + expectedFrom);
+        const edge = layout.edges.find(item => item.from === from && item.to === to);
+        assert.ok(edge, 'missing authored ingress edge: ' + from + ' -> ' + to);
+
+        for (let waypointIndex = 0; waypointIndex < (edge.waypoints ?? []).length; waypointIndex++) {
+          const [wx, wy, wz] = edge.waypoints[waypointIndex];
+          const advance = advanceTo(position, { x: wx, y: wy, z: wz });
+          position = advance.position;
+          if (advance.status !== 'reached') {
+            failure = {
+              edge: from + ' -> ' + to,
+              target: 'waypoint ' + (waypointIndex + 1),
+              status: advance.status,
+              failedTick: advance.failedTick,
+              remainingM: advance.remainingM,
+              finalPosition: position
+            };
+            break;
+          }
+        }
+
+        if (failure) break;
+        const destination = nodes.get(to);
+        assert.ok(destination, 'missing destination node: ' + to);
+        const advance = advanceTo(position, {
+          x: destination.x, y: destination.elevationM, z: destination.z
+        });
+        position = advance.position;
+        if (advance.status !== 'reached') {
+          failure = {
+            edge: from + ' -> ' + to,
+            target: to,
+            status: advance.status,
+            failedTick: advance.failedTick,
+            remainingM: advance.remainingM,
+            finalPosition: position
+          };
+        }
+        expectedFrom = to;
+      }
+
+      results.push({
+        team: path.team,
+        site: path.site,
+        route: path.route,
+        spawn: spawnIndex + 1,
+        status: failure?.status ?? 'reached',
+        failure
+      });
+    }
+  }
+
+  t.diagnostic('Kestrel production-spawn ingress pass gate:');
+  t.diagnostic(JSON.stringify({
+    routeVariants: paths.length,
+    spawnPositions: results.length,
+    reached: results.filter(result => result.status === 'reached').length,
+    failed: results.filter(result => result.status !== 'reached')
+  }, null, 2));
+
+  assert.equal(results.length, 35, 'the ingress audit must test seven routes from all ten production spawn positions');
+  assert.ok(results.every(result => result.status === 'reached'),
+    'every production spawn must reach both relay sites through its authored route; failures: ' +
+    JSON.stringify(results.filter(result => result.status !== 'reached')));
 });

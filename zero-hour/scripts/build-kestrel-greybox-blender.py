@@ -713,7 +713,7 @@ def export_scene(layout, batches):
         "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative fictional pulse damage, team-wipe/time/forfeit rounds, squad scoring, authored-spawn respawns and two server-owned relay objectives. Attackers can restore either authored site; defenders can interrupt arming or isolate an active relay. It is not a playable competitive match: ready-up, matchmaking and production acceptance remain absent, while collision/shot-occlusion coverage is incomplete.",
         "Explicit walkable route-deck and node-plaza triangles are exported to public/assets/kestrel/kestrel_lock_collision.json.",
         "Explicit structural and cover blocker boxes are exported to public/assets/kestrel/kestrel_lock_blockers.json.",
-        "Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement and the current ray-hit blocker test. Player contact uses conservative server rollback; continuous swept collision, complete obstacle/shot-occlusion coverage, ready-up, a live ten-player defender-disarm scenario, production deployment and physical-device validation remain future work.",
+        "Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement and the current ray-hit blocker test. Player contact uses conservative server rollback; continuous swept collision, complete obstacle/shot-occlusion coverage, ready-up, live Site B WebSocket objective integration, a natural same-round arm/counter sequence, production deployment and physical-device validation remain future work.",
         "",
         "Route graph nodes: " + str(len(layout["nodes"])),
         "Route graph edges: " + str(len(layout["edges"])),

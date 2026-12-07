@@ -62,7 +62,7 @@ const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
         ...[[5, 0, 55], [7, 0, 55], [9, 0, 55], [11, 0, 55]].map(([x, y, z]) =>
           Object.freeze({ team: 'attackers', x, y, z })
         ),
-        Object.freeze({ team: 'defenders', x: 137, y: 1, z: 23 }),
+        Object.freeze({ team: 'defenders', x: 137, y: 1, z: 25.55 }),
         ...[[149.5, 0, 58], [152, 0, 58], [154.5, 0, 58], [150.75, 0, 64]].map(([x, y, z]) =>
           Object.freeze({ team: 'defenders', x, y, z })
         )

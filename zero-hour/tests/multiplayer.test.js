@@ -1469,7 +1469,7 @@ test('Kestrel 5v5 naturally restores Site A then a defender advances and isolate
   assert.equal(attacker.team, 'attackers');
   assert.equal(defender.team, 'defenders');
   assert.deepEqual([attacker.x, attacker.y, attacker.z], [119, 1, 23]);
-  assert.deepEqual([defender.x, defender.y, defender.z], [137, 1, 23]);
+  assert.deepEqual([defender.x, defender.y, defender.z], [137, 1, 25.55]);
   assert.ok(firstLive.players.filter(player => player.team === 'attackers').slice(1).every(player =>
     Math.hypot(player.x - 119, player.z - 23) > 4.5
   ), 'all other attackers must stay outside Site A contest radius');

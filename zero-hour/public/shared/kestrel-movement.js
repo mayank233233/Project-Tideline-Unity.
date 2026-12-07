@@ -4,17 +4,16 @@
  * Uses the same authored surface and blocker indexes on server and client.
  * The legacy 2D training-range movement module is intentionally untouched.
  *
- * Each bounded X-then-Z horizontal segment is continuously swept as a circle
- * against oriented blocker boxes, with vertical body-overlap bounds. The
- * fixed-step path still uses conservative 0.1 m substeps and is not a full
- * continuous 3D capsule/triangle physics engine.
+ * Collision is resolved in bounded horizontal substeps, X then Z, allowing
+ * wall sliding and preventing ordinary-speed tunnelling. This is not a
+ * mathematically continuous capsule sweep; callers must use the fixed 20 Hz
+ * simulation step and the configured displacement bound.
  */
 import {
   buildKestrelSurfaceIndex,
   buildKestrelBlockerIndex,
   sampleKestrelWalkableHeight,
-  isKestrelPlayerOverlappingBlocker,
-  sweepKestrelPlayerCircleAgainstBlockers
+  isKestrelPlayerOverlappingBlocker
 } from './kestrel-collision.js';
 
 export const KESTREL_MOVE_SPEED = 4;
@@ -96,52 +95,16 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
 
   for (let i = 0; i < steps; i++) {
     const nextX = x + stepX;
-    const floorX = sampleKestrelWalkableHeight(
-      surfaceIndex, nextX, z, y, options.maxFloorDelta
-    );
-    const hitX = floorX === null ? null :
-      sweepKestrelPlayerCircleAgainstBlockers(
-        blockerIndex, x, y, z, nextX, floorX, z, options.radius, options.height
-      );
+    const floorX = canOccupy(surfaceIndex, blockerIndex, nextX, y, z, options);
     if (floorX !== null) {
-      if (hitX === null) {
-        x = nextX;
-        y = floorX;
-      } else if (hitX > 0) {
-        // Stop just before time-of-impact instead of discarding the entire
-        // substep; the remaining Z component can still slide along the wall.
-        const skinFraction = 1e-4 / Math.max(1e-9, Math.abs(stepX));
-        const safeFraction = Math.max(0, hitX - skinFraction);
-        const clippedX = x + (nextX - x) * safeFraction;
-        const clippedFloor = canOccupy(surfaceIndex, blockerIndex, clippedX, y, z, options);
-        if (clippedFloor !== null) {
-          x = clippedX;
-          y = clippedFloor;
-        }
-      }
+      x = nextX;
+      y = floorX;
     }
     const nextZ = z + stepZ;
-    const floorZ = sampleKestrelWalkableHeight(
-      surfaceIndex, x, nextZ, y, options.maxFloorDelta
-    );
-    const hitZ = floorZ === null ? null :
-      sweepKestrelPlayerCircleAgainstBlockers(
-        blockerIndex, x, y, z, x, floorZ, nextZ, options.radius, options.height
-      );
+    const floorZ = canOccupy(surfaceIndex, blockerIndex, x, y, nextZ, options);
     if (floorZ !== null) {
-      if (hitZ === null) {
-        z = nextZ;
-        y = floorZ;
-      } else if (hitZ > 0) {
-        const skinFraction = 1e-4 / Math.max(1e-9, Math.abs(stepZ));
-        const safeFraction = Math.max(0, hitZ - skinFraction);
-        const clippedZ = z + (nextZ - z) * safeFraction;
-        const clippedFloor = canOccupy(surfaceIndex, blockerIndex, x, y, clippedZ, options);
-        if (clippedFloor !== null) {
-          z = clippedZ;
-          y = clippedFloor;
-        }
-      }
+      z = nextZ;
+      y = floorZ;
     }
   }
   return { x, y, z };

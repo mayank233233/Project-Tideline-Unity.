@@ -1,44 +1,91 @@
 # ZERO HOUR — Project Charter
 
 **Status:** Active project definition  
-**Current implementation:** Server-authoritative ten-player Kestrel 5v5 roster, movement, fictional pulse damage, team-wipe rounds/respawns, and two-site relay objectives, with mobile touch controls and a textured WebGL 1 map greybox  
-**Final product direction:** Competitive multiplayer FPS
+**Final product:** Original cross-platform competitive first-person shooter  
+**Primary competitive format:** 5v5 tactical attack/defend  
+**Additional social format:** Private 1v1 friend duels  
+**Platforms:** Windows desktop and Android mobile, playing in the same live matches  
+**Low-end performance target:** 30 FPS sustained on the Pentium Dual-Core E5200 / Intel GMA 3100 / 3 GB RAM PC, subject to real-device measurement
 
-## Product definition
+## Full product target
 
-ZERO HOUR is a competitive multiplayer first-person shooter. The shooting range exists only as a development, input, rendering, and performance test environment. It is not the main game and must not determine the final game's map structure or gameplay loop.
+ZERO HOUR is intended to become a complete, original, competitive multiplayer FPS—not merely a browser renderer, shooting range, or map demo.
 
-The intended experience combines:
-- The readable competitive map language and round-based tactical structure associated with CS2.
-- The clear visual communication and disciplined competitive presentation associated with Valorant.
-- The environmental scale and location variety that can be studied in PUBG.
-- The accessible, quick-to-read match flow that can be studied in Free Fire.
+The design target takes inspiration from different strengths of games such as Counter-Strike 2, Valorant and Call of Duty: readable competitive maps and tactical round structure, clear visual communication, responsive first-person controls, convincing weapon presentation, substantial environments, and polished sound design. These are design references, not assets, maps, characters, interfaces, or systems to copy. ZERO HOUR must have its own identity and coherent rules.
 
-These are references for distinct design qualities, not a requirement to combine their full game modes or copy their maps, assets, characters, interfaces, or identities. ZERO HOUR must establish its own coherent art direction, rules, maps, and identity.
+The shooting range is a developer test environment only. Kestrel Lock is the first competitive map prototype, not the final game.
+
+## Modes and social play
+
+### Private 1v1 friend duel
+
+A player must be able to create a private room, share an invite code with a friend, and play a real server-authoritative 1v1 match. Either player must be able to host from desktop or mobile, and the other platform must be able to join. This is the first practical cross-device match acceptance target.
+
+The 1v1 mode is an additional social/duel mode. It does not replace the main competitive format. Its map, round rules and loadout rules must be deliberately designed and tested; the current ten-player Kestrel roster gate is not evidence that the 1v1 mode already exists.
+
+### Core 5v5 competitive mode
+
+The main competitive target is 5v5, with two stable squads, attacker/defender role swaps, rounds, score, respawns only where the mode rules allow them, objective interactions, clear victory conditions and balanced purpose-built maps. The server—not the client—owns teams, movement, damage, round flow, objective state and match results.
+
+A full 5v5 PC/mobile match must use the same map and authoritative session. Input method differences must be considered in controls, interface and competitive fairness.
+
+## First-person gameplay and audiovisual target
+
+- Responsive keyboard/mouse controls on PC and dedicated touch controls on Android.
+- Server-authoritative movement, firing validation, damage, health and match state, with client prediction/reconciliation where appropriate.
+- An original, balanced weapon roster with distinct handling and gameplay roles. Weapon tuning must be tested for fairness, not copied from another title.
+- Believable first-person weapon models and animations: equip, idle, fire, reload, switch and other required interaction states. Character movement and team silhouettes must remain readable to opponents.
+- Convincing, distinct weapon reports and handling sounds, plus footsteps, surface-dependent movement audio, impacts, environmental ambience and interface feedback. Audio must help players understand events and direction without overwhelming communication.
+- Responsive hit feedback and readable effects. Avoid gratuitous gore; competitive clarity comes first.
+- Original maps with distinct architecture, landmarks, cover, sightlines, vertical variation, objective spaces and environmental storytelling.
+
+Realistic gun sounds and animations are part of the intended product, not optional decoration. They are not yet accepted as implemented merely because the current prototype has a firing action.
+
+## Graphics target and hardware reality
+
+The visual goal is the most convincing grounded realism the supported devices can actually render—not photorealistic AAA graphics at any cost. The game must not look like a plastic, repetitive, box-built demo. It needs authored architecture, believable scale, material variation, convincing contact depth, controlled lighting, readable atmosphere, quality first-person models and carefully chosen environmental detail.
+
+The low-end PC target is:
+- Pentium Dual-Core E5200, 2.50 GHz
+- Intel GMA 3100 / G33-G31 integrated graphics
+- 3 GB RAM, Windows 8.1 x86
+- WebGL 1 compatibility
+- 1440×900 display; internal render resolution may need to be lower and upscaled
+
+A sustained 30 FPS is a **goal to measure**, not a current capability claim. The GMA 3100 is a severe constraint. Matching the visual fidelity or effects of modern CS2/Call of Duty on this machine is not a realistic promise. The engineering target is to preserve strong art direction and as much detail as possible through efficient techniques:
+
+- Authored low-poly geometry with strong silhouettes and restrained detail density.
+- Small, efficient texture sets and atlases; baked contact shading, ambient occlusion and lighting where possible.
+- Static batching, limited material changes, conservative overdraw and carefully controlled visibility.
+- No dependence on WebGL 2, expensive real-time shadows, SSAO, bloom, volumetric effects or heavy post-processing on the legacy preset.
+- Scalable quality settings so stronger PCs and phones can use improved settings without changing gameplay rules.
+- Optimizations must be based on profiling. Do not remove important landmarks or flatten the art direction simply to chase a number.
+
+Acceptance on the E5200 requires a physical-PC test in representative gameplay, with resolution/render scale, frame-time distribution, memory use and scene conditions recorded. CI and SwiftShader screenshots do not prove GMA 3100 performance. If native 1440×900 cannot sustain 30 FPS, test lower internal render scales/resolutions and report the actual result instead of pretending the target was met.
+
+## Cross-platform requirement
+
+Windows desktop and Android mobile users must play together in the same match, not separate platform pools or spectator sessions. They must share the same map, server-authoritative state, match lifecycle and protocol. Desktop uses keyboard/mouse; mobile uses touch controls.
+
+A private PC↔Android 1v1 duel is the first manual end-to-end cross-play gate. Both host/join directions must work. The next gate is a full 5v5 session with desktop and mobile clients together. CI mobile emulation is useful evidence, but it is not a physical phone test. Public play also requires HTTPS/WSS, secure session handling, reconnection behaviour and server-side abuse controls.
 
 ## Priority order
 
-1. **Competitive gameplay:** authoritative server simulation, fair state validation, responsive controls, stable match flow, teams, rounds, objectives, scoring, and a foundation for spectator/replay support.
-2. **Purpose-built maps:** memorable locations with distinct landmarks, meaningful route choices, controlled sightlines, cover, vertical variation, objective spaces, and competitive balance. Generic square rooms and repeated modular boxes are not acceptable final maps.
-3. **Believable visual quality:** material-specific surface detail, authored architecture, carefully constructed props, convincing lighting and contact depth, coherent scale, and environmental storytelling. Avoid flat single-colour plastic-looking assets.
-4. **Performance:** preserve the intended visual identity while profiling and optimizing for the known low-end target: Pentium Dual-Core E5200, Intel GMA 3100, 3 GB RAM, Windows 8.1 x86, WebGL 1. A 30 FPS minimum is a target to test, not a promise.
-5. **Evidence-based acceptance:** automated tests, real gameplay captures, explicit acceptance criteria, and separate physical-target-PC measurements.
+1. Stable authoritative game loop and fair movement/combat.
+2. Private 1v1 friend mode and real PC↔Android cross-play.
+3. Complete 5v5 rounds, objectives, scoring and match lifecycle.
+4. Distinctive competitive maps with verified routes, obstacle coverage and balanced sightlines.
+5. First-person weapon models, believable weapon/footstep/environment sounds, character animations and responsive effects.
+6. Grounded, high-quality environment art with efficient lighting and materials.
+7. Real E5200/GMA 3100 and Android device profiling; reach the 30 FPS target where technically possible.
+8. Staging/production deployment, reconnect, moderation/abuse protection and release acceptance.
 
-## Technical constraints and honesty
+Visual work continues in parallel, but it must not destabilize the accepted networking or movement baseline.
 
-- Keep the current WebGL 1 compatibility path unless a measured, documented alternative is justified.
-- Prefer authored geometry, texture atlases, material maps where affordable, baked lighting and baked ambient/contact shading over assuming expensive real-time PBR, shadow maps, or post-processing are viable on the GMA 3100.
-- Do not reduce meaningful map detail or delete important props as the default optimization strategy. Profile first; optimize overdraw, material/state changes, visibility, texture size, geometry, and update frequency with evidence.
-- CI software rendering (including SwiftShader) verifies code paths and rendering smoke tests only. It does not establish Intel GMA 3100 frame rate, frame pacing, driver stability, or visual quality on the target PC.
-- Do not describe a milestone as complete merely because it builds, passes CI, or looks better than an earlier prototype. It must satisfy its own acceptance criteria.
+## Current implementation and evidence boundary
 
-## Non-goals
+The current project has a Babylon.js 9.38.1 WebGL 1 client, a Node.js WebSocket server, shared server/client movement, a ten-player Kestrel 5v5 roster, server-authoritative fictional pulse damage, round/respawn logic, two relay objectives, touch controls and authored Kestrel geometry. Workflow #340 verified 141/141 Node tests, 29/29 authored route polylines and 35/35 selected production-spawn ingress cases; it also passed Blender rebuild, Chromium WebGL 1/network smoke and visual-capture checks. Workflow #342 passed the first added Kestrel architecture/overcast-visibility build. The latest Kestrel screenshot still reads as a greybox; it is not evidence of final realistic graphics.
 
-- Recreating CS2, Valorant, PUBG, or Free Fire.
-- Treating the shooting range as the finished game.
-- Claiming photorealism or high-end rendering features unsupported by evidence.
-- Claiming a target-PC performance result from CI or another machine.
+The following are **not yet accepted**: private 1v1 mode, physical PC-to-Android play, production cross-play, final first-person weapon models/animation/audio, complete map-wide collision and shot-occlusion coverage, continuous full 3D capsule physics, ready-up/matchmaking, real target-PC 30 FPS, physical Android performance and production deployment. The swept-collision experiment after #342 failed at module import because the movement module referenced an export that was not present. The current recovery restores the previously verified movement implementation before further collision work.
 
-## Current status
-
-M0.9 remains the industrial practice-range renderer baseline. Kestrel now has shared server/client movement, all 29 authored route polylines passing the shared solver, ten authored and route-tested team spawns, server-assigned balanced 5v5 admission, distinct team rendering, server-authoritative fictional pulse damage, a server-owned round/respawn lifecycle, and two server-authoritative relay objectives at Site A (Turbine Hall) and Site B (Spillway Control). Attackers can hold either relay; defenders can interrupt arming or isolate an active relay. Workflow #322 passed **137/137 Node tests**, Blender source/build validation, Chromium WebGL 1/network smoke and the mobile 5v5 browser smoke. Four live ten-client WebSocket tests verify attacker restoration at Site A and Site B, plus defender isolation at both sites using test-only active-objective seeds. A fifth live test verifies a natural same-round Site B arm/withdraw/defender-advance/disarm sequence using real server-authoritative movement. Pure tests cover a defender arriving during arming and attacker contest interruption. The mobile-emulated browser verified a real touch hold and release, 5v5 session membership, nine remote avatars, round HUD, joystick, drag-look, authoritative movement reconciliation and portrait/landscape control bounds. These are CI/Chromium-emulation results, not a physical Android-to-PC browser match or target-PC performance measurement. Kestrel remains marked playable:false. A natural same-round counter sequence at Site A, ready-up, matchmaking, complete obstacle/shot-occlusion coverage, continuous collision, physical desktop-browser/Android play, public HTTPS/WSS deployment, and E5200/GMA 3100 performance measurement remain open. The current system is still not a complete competitive match. The README and milestone records must keep implemented, CI-tested, physical-device-tested and production-ready states separate.
+Kestrel must remain `playable:false` until its actual playability and release gates pass. Every status report must separate implemented, CI-tested, physical-device-tested and production-ready work.

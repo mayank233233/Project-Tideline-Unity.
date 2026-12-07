@@ -1142,6 +1142,112 @@ test('Kestrel 5v5 defender can isolate an active Site A relay through authoritat
   assert.equal(latest.round.scoreAlpha, 0);
   assert.equal(latest.round.scoreBravo, 1);
 });
+
+test('Kestrel 5v5 defender can isolate an active Site B relay through authoritative WebSocket input', async t => {
+  const disarmPort = port + 11000;
+  const disarmBase = 'http://127.0.0.1:' + disarmPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      ZERO_HOUR_TEST_OBJECTIVE_SITE_B_DISARM: '1',
+      HOST: '127.0.0.1',
+      PORT: String(disarmPort)
+    },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(disarmBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'Kestrel Site B defender-disarm server did not start');
+
+  const clients = await Promise.all(Array.from({ length: 11 }, () =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket('ws://127.0.0.1:' + disarmPort + '/ws');
+      socket.once('open', () => resolve(socket));
+      socket.once('error', reject);
+    })
+  ));
+  t.after(() => { for (const socket of clients) socket.close(); });
+
+  const createdPromise = waitMessage(clients[0], message => message.type === 'created');
+  clients[0].send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  const joinedPlayerIds = [created.playerId];
+
+  for (let index = 1; index < 10; index++) {
+    const joinedPromise = waitMessage(clients[index], message => message.type === 'joined');
+    clients[index].send(JSON.stringify({
+      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+    }));
+    const joined = await joinedPromise;
+    joinedPlayerIds[index] = joined.playerId;
+  }
+
+  const firstLive = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' &&
+    message.players.length === 10 &&
+    message.round?.phase === 'live' &&
+    message.objective?.phase === 'active' &&
+    message.objective.siteId === 'site_b'
+  );
+  const defenderId = joinedPlayerIds[1];
+  const defender = firstLive.players.find(player => player.id === defenderId);
+  assert.equal(defender.team, 'defenders');
+  assert.equal(defender.health, 100);
+  assert.equal(defender.alive, true);
+  assert.ok(Math.hypot(defender.x - 123, defender.z - 98) <= 3.25,
+    'defender must begin inside Site B interaction radius');
+  assert.ok(Math.abs(defender.y - 2) <= 3.5,
+    'defender must begin within Site B vertical tolerance');
+
+  const attackers = firstLive.players.filter(player => player.team === 'attackers');
+  assert.equal(attackers.length, 5);
+  assert.ok(attackers.every(player =>
+    Math.hypot(player.x - 123, player.z - 98) > 4.5
+  ), 'attackers must remain outside Site B contest radius');
+
+  let sequence = 0;
+  let latest = firstLive;
+  for (let tick = 0; tick < 120 &&
+      latest.objective.phase !== 'complete'; tick++) {
+    sequence++;
+    const ack = waitMessage(clients[1], message =>
+      message.type === 'snapshot' &&
+      message.players.some(player => player.id === defenderId &&
+        player.lastProcessedInputSequence === sequence),
+      1500
+    );
+    clients[1].send(JSON.stringify({
+      type: 'input',
+      sequence,
+      forward: 0,
+      strafe: 0,
+      yaw: 0,
+      pitch: 0,
+      interact: true
+    }));
+    latest = await ack;
+  }
+
+  assert.equal(latest.objective.phase, 'complete');
+  assert.equal(latest.objective.siteId, 'site_b');
+  assert.equal(latest.objective.result, 'defenders');
+  assert.equal(latest.round.phase, 'intermission');
+  assert.equal(latest.round.roundWinner, 'bravo');
+  assert.equal(latest.round.resultReason, 'objective');
+  assert.equal(latest.round.scoreAlpha, 0);
+  assert.equal(latest.round.scoreBravo, 1);
+});
+
 test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
   const contactPort = port + 2000;
   const contactBase = 'http://127.0.0.1:' + contactPort;

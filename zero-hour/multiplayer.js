@@ -56,16 +56,25 @@ const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
         Object.freeze({ team: 'attackers', x: 80, y: 0, z: 60 }),
         Object.freeze({ team: 'defenders', x: 80, y: 0, z: 50 })
       ]
-      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B === '1'
+      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B_DISARM === '1'
       ? [
-        ...[120, 121.5, 123, 124.5, 126].map(x =>
-          Object.freeze({ team: 'attackers', x, y: 2, z: 98 })
-        ),
         ...[116.5, 118, 119.5, 121, 122.5].map(x =>
-          Object.freeze({ team: 'defenders', x, y: 1, z: 23 })
+          Object.freeze({ team: 'attackers', x, y: 1, z: 23 })
+        ),
+        ...[120, 121.5, 123, 124.5, 126].map(x =>
+          Object.freeze({ team: 'defenders', x, y: 2, z: 98 })
         )
       ]
-      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_DISARM === '1'
+      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B === '1'
+        ? [
+          ...[120, 121.5, 123, 124.5, 126].map(x =>
+            Object.freeze({ team: 'attackers', x, y: 2, z: 98 })
+          ),
+          ...[116.5, 118, 119.5, 121, 122.5].map(x =>
+            Object.freeze({ team: 'defenders', x, y: 1, z: 23 })
+          )
+        ]
+        : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_DISARM === '1'
         ? [
           ...[70, 72, 74, 76, 78].map(x =>
             Object.freeze({ team: 'attackers', x, y: 0, z: 60 })
@@ -797,10 +806,13 @@ export function attachMultiplayer(server) {
           if (session.round.number > previousRoundNumber) {
             session.objective = createKestrelObjectiveState();
             if (process.env.NODE_ENV === 'test' &&
-                process.env.ZERO_HOUR_TEST_OBJECTIVE_DISARM === '1') {
+                (process.env.ZERO_HOUR_TEST_OBJECTIVE_DISARM === '1' ||
+                 process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B_DISARM === '1')) {
               session.objective = {
                 phase: 'active',
-                siteId: 'site_a',
+                siteId: process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B_DISARM === '1'
+                  ? 'site_b'
+                  : 'site_a',
                 progressMs: 0,
                 deadlineAt: now + 30000,
                 result: null,

@@ -193,6 +193,10 @@ test('Site A approaches bypass the turbine plinth, switch-court cover and west w
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const surfaceIndex = buildKestrelSurfaceIndex(surfaces);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const siteARidgeEdge = layout.edges.find(item =>
+    item.from === 'site_a_ridge_entry' && item.to === 'site_a');
+  assert.deepEqual(siteARidgeEdge?.guardrailSegments, [1, 2],
+    'the third ridge guardrail must not cross the east-door defender approach');
   const doorwayProbes = [23, 25.55].map(z => ({
     z,
     samples: [133, 132, 131.1, 130, 128, 126].map(x => ({

@@ -499,7 +499,14 @@
       "from": "drain_trench",
       "to": "switch_court",
       "route": "service",
-      "seconds": 14
+      "seconds": 14,
+      "waypoints": [
+        [
+          68,
+          -2.4,
+          103.2
+        ]
+      ]
     },
     {
       "from": "defender_spawn",

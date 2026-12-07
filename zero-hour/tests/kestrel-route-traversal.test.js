@@ -276,6 +276,8 @@ test('authored waypoints clear switch-court supports and provide an open attacke
 
   const serviceExit = layout.edges.find(edge =>
     edge.from === 'drain_trench' && edge.to === 'switch_court');
+  assert.deepEqual(serviceExit?.waypoints, [[68, -2.4, 103.2]],
+    'the switch-court service exit must use the shared landing at the drain-trench junction');
   assert.equal(auditEdge(profile, nodes, serviceExit).status, 'reached',
     'the drain trench to switch-court service exit must pass through both authored curb openings');
   const spawnDrain = layout.edges.find(item =>

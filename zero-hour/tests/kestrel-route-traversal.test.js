@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createKestrelMovementProfile } from '../public/shared/kestrel-movement.js';
+import {
+  buildKestrelSurfaceIndex,
+  sampleKestrelWalkableHeight
+} from '../public/shared/kestrel-collision.js';
 
 const readJson = relative => JSON.parse(readFileSync(
   fileURLToPath(new URL(relative, import.meta.url)), 'utf8'
@@ -187,7 +191,29 @@ test('Site B lower and court approaches clear the west barrier and spillway kios
 
 test('Site A approaches bypass the turbine plinth, switch-court cover and west wall', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
+  const surfaceIndex = buildKestrelSurfaceIndex(surfaces);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const doorwayProbes = [23, 25.55].map(z => ({
+    z,
+    samples: [133, 132, 131.1, 130, 128, 126].map(x => ({
+      x,
+      floor: sampleKestrelWalkableHeight(surfaceIndex, x, z, 1, 0.65),
+      blockers: blockers.boxes.filter(box => {
+        const [cx, cy, cz] = box.center;
+        const [hx, hy, hz] = box.halfExtents;
+        const feetY = 1, radius = 0.3, height = 1.8;
+        if (feetY + height <= cy - hy || feetY >= cy + hy) return false;
+        const dx = x - cx, dz = z - cz;
+        const cosine = Math.cos(box.yaw), sine = Math.sin(box.yaw);
+        const localX = dx * cosine - dz * sine;
+        const localZ = dx * sine + dz * cosine;
+        const nearestX = Math.max(-hx, Math.min(localX, hx));
+        const nearestZ = Math.max(-hz, Math.min(localZ, hz));
+        return (localX - nearestX) ** 2 + (localZ - nearestZ) ** 2 < radius ** 2;
+      }).map(box => box.name)
+    }))
+  }));
+  t.diagnostic('Site A east-door generated collision probe: ' + JSON.stringify(doorwayProbes));
   const expected = new Map([
     ['switch_court -> site_a_court_entry', [[89, 0, 40]]],
     ['site_a_court_entry -> site_a', [[115, 1, 29], [126, 1, 29]]],

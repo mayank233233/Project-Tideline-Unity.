@@ -49,7 +49,7 @@ test('attacker can select and arm Site B when it is the nearest eligible relay',
   assert.equal(state.deadlineAt, KESTREL_OBJECTIVE_RULES.armHoldMs +
     KESTREL_OBJECTIVE_RULES.stabilizationMs);
 });
-\ntest('defender presence blocks attacker arming even when an attacker is interacting', () => {
+test('defender presence blocks attacker arming even when an attacker is interacting', () => {
   const state = createKestrelObjectiveState();
   const site = sites[0];
   const attackers = player('a', 'attackers', site.x, site.y, site.z, 500);

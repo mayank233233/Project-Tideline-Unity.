@@ -1038,7 +1038,7 @@ test('Kestrel 5v5 server selects and restores authored Site B from a live attack
   assert.equal(released.objective.phase, 'active');
   assert.equal(released.objective.siteId, 'site_b');
 });
-\ntest('Kestrel 5v5 defender can isolate an active Site A relay through authoritative WebSocket input', async t => {
+test('Kestrel 5v5 defender can isolate an active Site A relay through authoritative WebSocket input', async t => {
   const disarmPort = port + 9000;
   const disarmBase = 'http://127.0.0.1:' + disarmPort;
   const child = spawn(process.execPath, ['server.js'], {

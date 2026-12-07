@@ -1031,7 +1031,7 @@ test('Kestrel 5v5 defender can isolate an active Site A relay through authoritat
   assert.equal(latest.round.scoreAlpha, 0);
   assert.equal(latest.round.scoreBravo, 1);
 });
-\ntest('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
+test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movement', async t => {
   const contactPort = port + 2000;
   const contactBase = 'http://127.0.0.1:' + contactPort;
   const child = spawn(process.execPath, ['server.js'], {

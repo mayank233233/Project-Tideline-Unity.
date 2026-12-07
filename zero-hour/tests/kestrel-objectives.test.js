@@ -67,7 +67,7 @@ test('a defender arriving during attacker arming interrupts and clears the armin
   assert.equal(next.siteId, null);
   assert.equal(next.progressMs, 0);
 });
-\ntest('defender can disarm only by holding interaction while attackers do not contest', () => {
+test('defender can disarm only by holding interaction while attackers do not contest', () => {
   const site = sites[1];
   let state = {
     phase: 'active',

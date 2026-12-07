@@ -56,16 +56,26 @@ const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
         Object.freeze({ team: 'attackers', x: 80, y: 0, z: 60 }),
         Object.freeze({ team: 'defenders', x: 80, y: 0, z: 50 })
       ]
-      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B_DISARM === '1'
+      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_NATURAL_COUNTER_SITE_B === '1'
       ? [
-        ...[116.5, 118, 119.5, 121, 122.5].map(x =>
-          Object.freeze({ team: 'attackers', x, y: 1, z: 23 })
+        Object.freeze({ team: 'attackers', x: 123, y: 2, z: 98 }),
+        ...[109, 110, 111, 112].map((x, index) =>
+          Object.freeze({ team: 'attackers', x, y: 2, z: index % 2 === 0 ? 96 : 100 })
         ),
-        ...[120, 121.5, 123, 124.5, 126].map(x =>
+        ...[130, 132, 134, 136, 138].map(x =>
           Object.freeze({ team: 'defenders', x, y: 2, z: 98 })
         )
       ]
-      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B === '1'
+      : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B_DISARM === '1'
+        ? [
+          ...[116.5, 118, 119.5, 121, 122.5].map(x =>
+            Object.freeze({ team: 'attackers', x, y: 1, z: 23 })
+          ),
+          ...[120, 121.5, 123, 124.5, 126].map(x =>
+            Object.freeze({ team: 'defenders', x, y: 2, z: 98 })
+          )
+        ]
+        : process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_OBJECTIVE_SITE_B === '1'
         ? [
           ...[120, 121.5, 123, 124.5, 126].map(x =>
             Object.freeze({ team: 'attackers', x, y: 2, z: 98 })

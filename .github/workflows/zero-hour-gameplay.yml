@@ -1,0 +1,127 @@
+name: ZERO HOUR gameplay acceptance
+
+concurrency:
+  group: zero-hour-gameplay-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [zero-hour-realism-dev]
+    paths:
+      - 'zero-hour/server.js'
+      - 'zero-hour/multiplayer.js'
+      - 'zero-hour/public/js/**'
+      - 'zero-hour/public/shared/**'
+      - 'zero-hour/tests/**'
+      - 'zero-hour/scripts/browser-smoke.mjs'
+      - 'zero-hour/package.json'
+      - 'zero-hour/package-lock.json'
+      - '.github/workflows/zero-hour-gameplay.yml'
+  pull_request:
+    branches: [zero-hour-realism-dev]
+    paths:
+      - 'zero-hour/server.js'
+      - 'zero-hour/multiplayer.js'
+      - 'zero-hour/public/js/**'
+      - 'zero-hour/public/shared/**'
+      - 'zero-hour/tests/**'
+      - 'zero-hour/scripts/browser-smoke.mjs'
+      - 'zero-hour/package.json'
+      - 'zero-hour/package-lock.json'
+      - '.github/workflows/zero-hour-gameplay.yml'
+  workflow_dispatch:
+
+jobs:
+  gameplay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18.20.8'
+          cache: npm
+          cache-dependency-path: zero-hour/package-lock.json
+
+      - name: Set up Python for asset-test helpers
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install test helper dependencies
+        run: python -m pip install --disable-pip-version-check Pillow==11.3.0 zstandard==0.23.0
+
+      - name: Install pinned runtime dependencies
+        working-directory: zero-hour
+        run: npm ci --no-audit --no-fund
+
+      - name: Syntax check
+        working-directory: zero-hour
+        run: npm run check
+
+      - name: Run Node input, server, round, and asset tests
+        working-directory: zero-hour
+        run: npm test
+
+      - name: Start local ZERO HOUR server
+        working-directory: zero-hour
+        run: |
+          ZERO_HOUR_TRACE_WS=1 HOST=127.0.0.1 PORT=8080 node server.js > "$RUNNER_TEMP/zero-hour-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/zero-hour-server.pid"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8080/healthz > /dev/null; then
+              exit 0
+            fi
+            sleep 0.25
+          done
+          cat "$RUNNER_TEMP/zero-hour-server.log"
+          exit 1
+
+      - name: Run rendered Chromium WebGL 1 and multiplayer smoke tests
+        working-directory: zero-hour
+        run: |
+          google-chrome --version
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --disable-background-timer-throttling --disable-renderer-backgrounding --enable-webgl --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --remote-debugging-port=9222 --remote-allow-origins='*' --user-data-dir="$RUNNER_TEMP/zero-hour-gameplay-chrome" "http://127.0.0.1:8080/browser-smoke.html?ci-smoke=1&scene=m09&scale=2&capture=1" > "$RUNNER_TEMP/zero-hour-gameplay-chrome.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/zero-hour-gameplay-chrome.pid"
+          node scripts/browser-smoke.mjs || {
+            cat "$RUNNER_TEMP/zero-hour-server.log"
+            cat "$RUNNER_TEMP/zero-hour-gameplay-chrome.log"
+            exit 1
+          }
+
+      - name: Confirm gameplay visual captures exist
+        if: success()
+        run: |
+          test -s "$RUNNER_TEMP/zero-hour-m0.8-baseline.png"
+          test -s "$RUNNER_TEMP/zero-hour-m0.9-preview.png"
+          test -s "$RUNNER_TEMP/zero-hour-kestrel-preview.png"
+          test -s "$RUNNER_TEMP/zero-hour-duel-yard-preview.png"
+
+      - name: Upload gameplay visual evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zero-hour-gameplay-evidence
+          path: |
+            ${{ runner.temp }}/zero-hour-m0.8-baseline.png
+            ${{ runner.temp }}/zero-hour-m0.9-preview.png
+            ${{ runner.temp }}/zero-hour-kestrel-preview.png
+            ${{ runner.temp }}/zero-hour-duel-yard-preview.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Stop local ZERO HOUR server and browser
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/zero-hour-gameplay-chrome.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/zero-hour-gameplay-chrome.pid")" 2>/dev/null || true
+          fi
+          if [ -f "$RUNNER_TEMP/zero-hour-server.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/zero-hour-server.pid")" 2>/dev/null || true
+          fi

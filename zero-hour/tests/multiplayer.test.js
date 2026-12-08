@@ -1791,13 +1791,68 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   host.send(JSON.stringify({ type: 'fire', sequence: 1 }));
   await prematureFirePromise;
 
+  const firstCountdownPromise = waitMessage(host, message =>
+    message.type === 'snapshot' && message.mode === 'duel-1v1' &&
+    message.players.length === 2 && message.round.phase === 'countdown' &&
+    message.readyCount === 2 && message.countdownReadyCount === 0 &&
+    message.round.startsAt === null
+  );
+  friend.send(JSON.stringify({ type: 'ready' }));
+  const firstCountdown = await firstCountdownPromise;
+  assert.equal(firstCountdown.round.number, 1);
+
+  const oneCountdownAckPromise = waitMessage(host, message =>
+    message.type === 'snapshot' && message.round.phase === 'countdown' &&
+    message.countdownReadyCount === 1 && message.round.startsAt === null
+  );
+  host.send(JSON.stringify({ type: 'countdown-ack', round: 1 }));
+  await oneCountdownAckPromise;
+
+  const prematureFirePromise = waitMessage(host, message =>
+    message.type === 'error' && message.code === 'ROUND_NOT_LIVE'
+  );
+  host.send(JSON.stringify({ type: 'fire', sequence: 1 }));
+  await prematureFirePromise;
+
+  const spawnBeforeMovement = firstCountdown.players.find(player => player.id === created.playerId);
+  const inputAckPromise = waitMessage(host, message =>
+    message.type === 'snapshot' && message.players.some(player =>
+      player.id === created.playerId && player.lastProcessedInputSequence === 1
+    )
+  );
+  host.send(JSON.stringify({ type: 'input', sequence: 1, forward: 1, strafe: 0, yaw: 0 }));
+  const movementLocked = await inputAckPromise;
+  const shooterDuringCountdown = movementLocked.players.find(player => player.id === created.playerId);
+  assert.deepEqual(
+    [shooterDuringCountdown.x, shooterDuringCountdown.y, shooterDuringCountdown.z, shooterDuringCountdown.yaw],
+    [spawnBeforeMovement.x, spawnBeforeMovement.y, spawnBeforeMovement.z, spawnBeforeMovement.yaw],
+    'server must consume but not apply movement or aim input before live play'
+  );
+
+  const countdownStartPromise = waitMessage(host, message =>
+    message.type === 'snapshot' && message.round.phase === 'countdown' &&
+    message.countdownReadyCount === 2 && Number.isFinite(message.round.startsAt)
+  );
+  const peerArmedPromise = waitMessage(friend, message =>
+    message.type === 'snapshot' && message.round.phase === 'countdown' &&
+    message.countdownReadyCount === 2 && Number.isFinite(message.round.startsAt)
+  );
+  friend.send(JSON.stringify({ type: 'countdown-ack', round: 1 }));
+  const [armedCountdown, peerArmed] = await Promise.all([countdownStartPromise, peerArmedPromise]);
+  assert.equal(peerArmed.round.startsAt, armedCountdown.round.startsAt,
+    'both clients must receive the identical authoritative start deadline');
+
   const livePromise = waitMessage(host, message =>
     message.type === 'snapshot' && message.mode === 'duel-1v1' &&
     message.players.length === 2 && message.round.phase === 'live' &&
     message.readyCount === 2
   );
-  friend.send(JSON.stringify({ type: 'ready' }));
-  const initial = await livePromise;
+  const peerLivePromise = waitMessage(friend, message =>
+    message.type === 'snapshot' && message.mode === 'duel-1v1' &&
+    message.players.length === 2 && message.round.phase === 'live' &&
+    message.readyCount === 2
+  );
+  const [initial] = await Promise.all([livePromise, peerLivePromise]);
   assert.equal(initial.players.filter(player => player.team === 'attackers').length, 1);
   assert.equal(initial.players.filter(player => player.team === 'defenders').length, 1);
 

@@ -354,7 +354,14 @@ function snapshot(session) {
         round: session.round,
         objective: session.objective,
         ...(isKestrelDuelSession(session)
-          ? { readyCount: Array.from(session.players.values()).filter(player => player.duelReady).length }
+          ? {
+            readyCount: Array.from(session.players.values()).filter(player => player.duelReady).length,
+            countdownReadyCount: session.round.phase === 'countdown'
+              ? Array.from(session.players.values()).filter(player =>
+                player.duelCountdownAckRound === session.round.number
+              ).length
+              : 0
+          }
           : {})
       }
       : {}),
@@ -401,7 +408,8 @@ function removePlayer(player) {
     sessions.delete(session.code);
     return;
   }
-  if (isKestrelDuelSession(session) && session.round.phase === 'live') {
+  if (isKestrelDuelSession(session) &&
+      ['countdown', 'live'].includes(session.round.phase)) {
     const remaining = Array.from(session.players.values())[0];
     session.round = finishKestrelDuelRound(
       session.round,
@@ -555,6 +563,7 @@ export function attachMultiplayer(server) {
       health: 100,
       alive: true,
       duelReady: false,
+      duelCountdownAckRound: null,
       lastFireSequence: 0,
       lastFireAt: Number.NEGATIVE_INFINITY,
       interactUntil: 0,
@@ -702,6 +711,22 @@ export function attachMultiplayer(server) {
           return;
         }
         player.duelReady = true;
+        return;
+      }
+
+      if (message.type === 'countdown-ack') {
+        const session = player.session;
+        if (
+          Object.keys(message).length !== 2 ||
+          !isKestrelDuelSession(session) ||
+          session.round.phase !== 'countdown' ||
+          !Number.isSafeInteger(message.round) ||
+          message.round !== session.round.number
+        ) {
+          send(socket, { type: 'error', code: 'INVALID_COUNTDOWN_ACK' });
+          return;
+        }
+        player.duelCountdownAckRound = message.round;
         return;
       }
 

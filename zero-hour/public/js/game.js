@@ -359,6 +359,7 @@ async function startGameClient() {
     lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
     team: null, health: 100, alive: true, fireSequence: 0,
     round: null, objective: null, duelReady: false, duelReadyCount: 0,
+    duelCountdownReadyCount: 0, duelCountdownAckRound: null,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
@@ -424,8 +425,11 @@ async function startGameClient() {
         : !isValidKestrelRoundSnapshot(message.round))) ||
       (isKestrel && !isValidKestrelObjectiveSnapshot(message.objective)) ||
       (isDuel && (!Number.isSafeInteger(message.readyCount) ||
-        message.readyCount < 0 || message.readyCount > 2)) ||
-      (!isDuel && Object.hasOwn(message, 'readyCount')) ||
+        message.readyCount < 0 || message.readyCount > 2 ||
+        !Number.isSafeInteger(message.countdownReadyCount) ||
+        message.countdownReadyCount < 0 || message.countdownReadyCount > 2)) ||
+      (!isDuel && (Object.hasOwn(message, 'readyCount') ||
+        Object.hasOwn(message, 'countdownReadyCount'))) ||
       (!isKestrel && (Object.hasOwn(message, 'round') || Object.hasOwn(message, 'objective')))
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
@@ -440,7 +444,28 @@ async function startGameClient() {
         for (const entry of network.remotePlayers.values()) entry.snapshots.clear();
       }
       network.round = message.round;
-      if (isDuel) network.duelReadyCount = message.readyCount;
+      if (isDuel) {
+        network.duelReadyCount = message.readyCount;
+        network.duelCountdownReadyCount = message.countdownReadyCount;
+        if (message.round.phase === 'countdown' &&
+            network.duelCountdownAckRound !== message.round.number) {
+          const socket = network.socket;
+          if (socket && socket.readyState === WebSocket.OPEN) {
+            const payload = JSON.stringify({ type: 'countdown-ack', round: message.round.number });
+            if (wouldExceedBufferedLimit(socket.bufferedAmount, payload.length)) {
+              setNetworkStatus('CLIENT SEND BUFFER EXCEEDED · DISCONNECTING');
+              socket.close(1013, 'Client send buffer would exceed ' + MAX_BUFFERED_BYTES + ' bytes');
+            } else {
+              network.duelCountdownAckRound = message.round.number;
+              try { socket.send(payload); }
+              catch {
+                network.duelCountdownAckRound = null;
+                socket.close(1011, 'Duel countdown acknowledgement failed');
+              }
+            }
+          }
+        }
+      }
       const roundStatus = $('round-status');
       const roundScore = $('round-score');
       if (roundStatus) {
@@ -455,6 +480,17 @@ async function startGameClient() {
                   : '2/2 READY · STARTING';
           } else {
             roundStatus.textContent = 'WAITING · ' + message.players.length + '/10 PLAYERS';
+          }
+        } else if (message.round.phase === 'countdown') {
+          if (message.round.startsAt === null) {
+            roundStatus.textContent = 'SYNCHRONIZING PLAYERS · ' +
+              message.countdownReadyCount + '/2';
+          } else {
+            const seconds = Math.max(1, Math.ceil(
+              (message.round.startsAt - message.serverTime) / 1000
+            ));
+            roundStatus.textContent = 'ROUND ' + message.round.number +
+              ' · STARTING IN ' + seconds;
           }
         } else if (message.round.phase === 'live') {
           roundStatus.textContent = 'ROUND ' + message.round.number + ' · LIVE';
@@ -666,6 +702,8 @@ async function startGameClient() {
     network.objective = null;
     network.duelReady = false;
     network.duelReadyCount = 0;
+    network.duelCountdownReadyCount = 0;
+    network.duelCountdownAckRound = null;
     network.health = 100;
     network.alive = true;
     network.fireSequence = 0;
@@ -735,7 +773,8 @@ async function startGameClient() {
           // Rejected create/join requests must not leave an unjoined socket open
           // until the server's 10-second idle-connection timeout.
           socket.close(1008, 'Session request rejected: ' + code);
-        } else if (['INVALID_INPUT', 'INVALID_INPUT_SEQUENCE', 'INPUT_QUEUE_FULL', 'INVALID_FIRE', 'INVALID_FIRE_SEQUENCE'].includes(code)) {
+        } else if (['INVALID_INPUT', 'INVALID_INPUT_SEQUENCE', 'INPUT_QUEUE_FULL',
+          'INVALID_FIRE', 'INVALID_FIRE_SEQUENCE', 'INVALID_COUNTDOWN_ACK'].includes(code)) {
           setNetworkStatus('INPUT PROTOCOL ERROR · DISCONNECTING');
           socket.close(1002, 'Input protocol error: ' + code);
         } else if (code === 'FIRE_COOLDOWN') {
@@ -1043,6 +1082,7 @@ async function startGameClient() {
   }
 
   function move(dt) {
+    if (isDuel && network.connected && network.round?.phase !== 'live') return;
     const movement = input.getMovement();
     const next = isKestrel
       ? kestrelMovementProfile.step(

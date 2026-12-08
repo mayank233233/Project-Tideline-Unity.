@@ -1,5 +1,6 @@
 export const KESTREL_DUEL_RULES = Object.freeze({
   requiredPlayers: 2,
+  countdownMs: 3000,
   roundDurationMs: 90000,
   intermissionMs: 5000,
   sideSwapAfterRound: 4,
@@ -11,6 +12,7 @@ export function createKestrelDuelRoundState() {
   return {
     number: 0,
     phase: 'waiting',
+    startsAt: null,
     endsAt: null,
     nextRoundAt: null,
     scoreAlpha: 0,
@@ -25,7 +27,8 @@ export function createKestrelDuelRoundState() {
 function validDuelRoundState(round) {
   return round && Number.isSafeInteger(round.number) &&
     round.number >= 0 && round.number <= KESTREL_DUEL_RULES.regulationRounds &&
-    ['waiting', 'live', 'intermission', 'finished'].includes(round.phase) &&
+    ['waiting', 'countdown', 'live', 'intermission', 'finished'].includes(round.phase) &&
+    (round.startsAt === null || Number.isFinite(round.startsAt)) &&
     Number.isSafeInteger(round.scoreAlpha) && round.scoreAlpha >= 0 &&
     Number.isSafeInteger(round.scoreBravo) && round.scoreBravo >= 0 &&
     typeof round.sidesSwapped === 'boolean';
@@ -109,14 +112,16 @@ export function startKestrelDuelRound(round, players, spawns, now) {
     player.lastFireAt = Number.NEGATIVE_INFINITY;
     player.inputQueue.length = 0;
     player.interactUntil = 0;
+    player.duelCountdownAckRound = null;
     player.lastProcessedInputSequence = player.lastReceivedInputSequence;
   }
 
   return {
     ...round,
     number: nextNumber,
-    phase: 'live',
-    endsAt: now + KESTREL_DUEL_RULES.roundDurationMs,
+    phase: 'countdown',
+    startsAt: null,
+    endsAt: null,
     nextRoundAt: null,
     roundWinner: null,
     resultReason: null,
@@ -126,7 +131,8 @@ export function startKestrelDuelRound(round, players, spawns, now) {
 
 export function finishKestrelDuelRound(round, players, now, reason, forcedWinner = null) {
   if (
-    !validDuelRoundState(round) || round.phase !== 'live' ||
+    !validDuelRoundState(round) ||
+    (round.phase !== 'live' && !(round.phase === 'countdown' && reason === 'forfeit')) ||
     !Array.isArray(players) || !Number.isFinite(now) ||
     !['elimination', 'time', 'forfeit'].includes(reason) ||
     ![null, 'alpha', 'bravo'].includes(forcedWinner)
@@ -152,6 +158,7 @@ export function finishKestrelDuelRound(round, players, now, reason, forcedWinner
   return {
     ...round,
     phase: finished ? 'finished' : 'intermission',
+    startsAt: null,
     endsAt: null,
     nextRoundAt: finished ? null : now + KESTREL_DUEL_RULES.intermissionMs,
     scoreAlpha,
@@ -168,6 +175,26 @@ export function advanceKestrelDuelRound(round, players, spawns, now) {
 
   if (round.phase === 'waiting') {
     return startKestrelDuelRound(round, players, spawns, now);
+  }
+  if (round.phase === 'countdown') {
+    if (players.length < KESTREL_DUEL_RULES.requiredPlayers) {
+      const remaining = players.length === 1 ? players[0].squad : null;
+      return finishKestrelDuelRound(round, players, now, 'forfeit', remaining);
+    }
+    if (players.length !== KESTREL_DUEL_RULES.requiredPlayers ||
+        !players.every(player => player?.duelCountdownAckRound === round.number)) return round;
+    if (round.startsAt === null) {
+      return { ...round, startsAt: now + KESTREL_DUEL_RULES.countdownMs };
+    }
+    if (now >= round.startsAt) {
+      return {
+        ...round,
+        phase: 'live',
+        startsAt: null,
+        endsAt: round.startsAt + KESTREL_DUEL_RULES.roundDurationMs
+      };
+    }
+    return round;
   }
   if (round.phase === 'live') {
     if (players.length < KESTREL_DUEL_RULES.requiredPlayers) {
@@ -192,10 +219,10 @@ export function advanceKestrelDuelRound(round, players, spawns, now) {
 
 export function isValidKestrelDuelRoundSnapshot(round) {
   if (!round || typeof round !== 'object' || Array.isArray(round) ||
-      Object.keys(round).length !== 10 ||
+      Object.keys(round).length !== 11 ||
       !Number.isSafeInteger(round.number) || round.number < 0 ||
       round.number > KESTREL_DUEL_RULES.regulationRounds ||
-      !['waiting', 'live', 'intermission', 'finished'].includes(round.phase) ||
+      !['waiting', 'countdown', 'live', 'intermission', 'finished'].includes(round.phase) ||
       !Number.isSafeInteger(round.scoreAlpha) || round.scoreAlpha < 0 ||
       round.scoreAlpha > KESTREL_DUEL_RULES.firstTo ||
       !Number.isSafeInteger(round.scoreBravo) || round.scoreBravo < 0 ||
@@ -205,25 +232,31 @@ export function isValidKestrelDuelRoundSnapshot(round) {
       ![null, 'elimination', 'time', 'forfeit'].includes(round.resultReason) ||
       typeof round.sidesSwapped !== 'boolean') return false;
 
+  if (round.startsAt !== null && !Number.isFinite(round.startsAt)) return false;
   if (round.endsAt !== null && !Number.isFinite(round.endsAt)) return false;
   if (round.nextRoundAt !== null && !Number.isFinite(round.nextRoundAt)) return false;
   if (round.phase === 'waiting') {
-    return round.number === 0 && round.endsAt === null &&
+    return round.number === 0 && round.startsAt === null && round.endsAt === null &&
       round.nextRoundAt === null && round.matchWinner === null &&
       round.roundWinner === null && round.resultReason === null &&
       round.scoreAlpha === 0 && round.scoreBravo === 0 && !round.sidesSwapped;
   }
+  if (round.phase === 'countdown') {
+    return round.number >= 1 && round.endsAt === null &&
+      round.nextRoundAt === null && round.matchWinner === null &&
+      round.roundWinner === null && round.resultReason === null;
+  }
   if (round.phase === 'live') {
-    return round.number >= 1 && round.endsAt !== null &&
+    return round.number >= 1 && round.startsAt === null && round.endsAt !== null &&
       round.nextRoundAt === null && round.matchWinner === null &&
       round.roundWinner === null && round.resultReason === null;
   }
   if (round.phase === 'intermission') {
-    return round.number >= 1 && round.endsAt === null &&
+    return round.number >= 1 && round.startsAt === null && round.endsAt === null &&
       round.nextRoundAt !== null && round.matchWinner === null &&
       round.resultReason !== null &&
       [null, 'alpha', 'bravo'].includes(round.roundWinner);
   }
-  return round.number >= 1 && round.endsAt === null &&
+  return round.number >= 1 && round.startsAt === null && round.endsAt === null &&
     round.nextRoundAt === null && round.resultReason !== null;
 }

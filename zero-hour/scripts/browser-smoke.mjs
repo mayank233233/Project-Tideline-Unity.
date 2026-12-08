@@ -339,6 +339,106 @@ async function runMobileClientSmoke(cdp) {
   }
 }
 
+async function runPrivateDuelClientSmoke(cdp) {
+  await cdp.command('Page.navigate', {
+    url: baseUrl + '/?map=kestrel-lock&mode=duel-1v1&ci-smoke=1'
+  });
+  const boot = await waitForValue(cdp,
+    '(() => { const r=window.__zeroHour; const mode=document.getElementById("session-mode"); const objective=document.getElementById("objective-panel"); return r && { ready:r.ready, scene:r.environmentVersion, loaded:r.assetLoaded, mode:mode?.value, objectiveHidden:objective?.classList.contains("hidden") }; })()',
+    value => value && value.ready && value.scene === 'kestrel' &&
+      value.loaded && value.mode === 'duel-1v1' && value.objectiveHidden,
+    'Private duel browser boot and selected mode'
+  );
+
+  await evaluate(cdp, "document.getElementById('create-session-button').click()");
+  const created = await waitForValue(cdp,
+    '(() => { const n=window.__zeroHour?.network; return n?.connected ? { sessionId:n.sessionId, playerId:n.playerId } : null; })()',
+    value => value && /^[A-F0-9]{12}$/.test(value.sessionId || '') &&
+      /^[a-f0-9]{16}$/.test(value.playerId || ''),
+    'Private duel browser host session creation'
+  );
+
+  const peer = new WebSocket(baseUrl.replace(/^http/, 'ws') + '/ws');
+  try {
+    const joined = await new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error('Private duel browser peer join timed out'));
+        }
+      }, 10000);
+      peer.once('open', () => peer.send(JSON.stringify({
+        type: 'join',
+        sessionId: created.sessionId,
+        mapId: 'kestrel-lock',
+        mode: 'duel-1v1'
+      })));
+      peer.on('message', raw => {
+        let message;
+        try { message = JSON.parse(raw.toString()); }
+        catch {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            reject(new Error('Private duel peer received malformed JSON'));
+          }
+          return;
+        }
+        if (!settled && message.type === 'joined') {
+          settled = true;
+          clearTimeout(timer);
+          resolve(message);
+        } else if (!settled && message.type === 'error') {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('Private duel peer rejected: ' + message.code));
+        }
+      });
+      peer.once('error', error => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
+    });
+    if (joined.sessionId !== created.sessionId || joined.mapId !== 'kestrel-lock' ||
+        joined.mode !== 'duel-1v1') {
+      throw new Error('Private duel peer joined the wrong session or mode');
+    }
+
+    const live = await waitForValue(cdp,
+      '(() => { const n=window.__zeroHour?.network; return n && { connected:n.connected, remote:n.remotePlayerCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()',
+      value => value && value.connected && value.remote === 1 &&
+        value.round?.phase === 'live' && value.round.number === 1 &&
+        value.status === 'ROUND 1 · LIVE' &&
+        value.score === 'ALPHA 0  —  0 BRAVO',
+      'Private duel browser client receives live two-player round'
+    );
+
+    peer.close(1000, 'Private duel browser smoke complete');
+    const result = await waitForValue(cdp,
+      '(() => { const n=window.__zeroHour?.network; return n && { remote:n.remotePlayerCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()',
+      value => value && value.remote === 0 &&
+        value.round?.phase === 'intermission' &&
+        value.round.scoreAlpha === 1 && value.round.scoreBravo === 0 &&
+        value.round.roundWinner === 'alpha' &&
+        value.status === 'ROUND 1 · ALPHA WON' &&
+        value.score === 'ALPHA 1  —  0 BRAVO',
+      'Private duel browser client receives disconnect-forfeit result'
+    );
+    process.stdout.write('Private duel browser smoke passed: ' +
+      JSON.stringify({ mode: boot.mode, sessionId: created.sessionId,
+        remotePlayersInLiveRound: live.remote, round: live.round,
+        resultAfterForfeit: result.round, resultStatus: result.status }) + '\n');
+  } finally {
+    if (peer.readyState < WebSocket.CLOSING) peer.close(1000, 'Private duel smoke cleanup');
+    await evaluate(cdp, "document.getElementById('leave-session-button')?.click()");
+    await sleep(100);
+  }
+}
+
 async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) {
   const mapQuery = mapId ? '&map=' + encodeURIComponent(mapId) : '';
   const url = baseUrl + '/?scene=' + sceneName + mapQuery + '&autostart=1&capture=1&scale=2';
@@ -482,6 +582,7 @@ try {
   await cdp.command('Emulation.setDeviceMetricsOverride', {
     width: 1440, height: 900, deviceScaleFactor: 1, mobile: false
   });
+  await runPrivateDuelClientSmoke(cdp);
   const outputDirectory = process.env.RUNNER_TEMP || tmpdir();
   await mkdir(outputDirectory, { recursive: true });
   await captureProductionScene(cdp, 'm08', path.join(outputDirectory, 'zero-hour-m0.8-baseline.png'));

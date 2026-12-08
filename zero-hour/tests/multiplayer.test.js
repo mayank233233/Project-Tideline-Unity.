@@ -1842,15 +1842,19 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   assert.equal(peerArmed.round.startsAt, armedCountdown.round.startsAt,
     'both clients must receive the identical authoritative start deadline');
 
+  // The shared start deadline is three seconds out; allow an extra server tick
+  // and runner scheduling delay beyond that fixed countdown.
   const livePromise = waitMessage(host, message =>
     message.type === 'snapshot' && message.mode === 'duel-1v1' &&
     message.players.length === 2 && message.round.phase === 'live' &&
-    message.readyCount === 2
+    message.readyCount === 2,
+    6000
   );
   const peerLivePromise = waitMessage(friend, message =>
     message.type === 'snapshot' && message.mode === 'duel-1v1' &&
     message.players.length === 2 && message.round.phase === 'live' &&
-    message.readyCount === 2
+    message.readyCount === 2,
+    6000
   );
   const [initial] = await Promise.all([livePromise, peerLivePromise]);
   assert.equal(initial.players.filter(player => player.team === 'attackers').length, 1);

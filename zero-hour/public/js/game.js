@@ -869,6 +869,10 @@ async function startGameClient() {
       network.objective = null;
       network.duelReady = false;
       network.duelReadyCount = 0;
+      network.duelCountdownReadyCount = 0;
+      network.duelCountdownAckRound = null;
+      network.duelCountdownStartAt = null;
+      network.duelCountdownRound = 0;
       resetTouchInteract();
       network.prediction = null;
       input.clear();
@@ -931,6 +935,10 @@ async function startGameClient() {
     get objective() { return network.objective ? { ...network.objective } : null; },
     get duelReady() { return network.duelReady; },
     get duelReadyCount() { return network.duelReadyCount; },
+    get duelCountdownReadyCount() { return network.duelCountdownReadyCount; },
+    get duelCountdownAckRound() { return network.duelCountdownAckRound; },
+    get duelCountdownStartAt() { return network.duelCountdownStartAt; },
+    get duelCountdownRound() { return network.duelCountdownRound; },
     get interactionHeld() {
       return Boolean(isKestrel && !isDuel && state.playing && !state.paused &&
         (input.keys.has('KeyE') || touchInteractHeld));

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M1.13",
+  "mapId": "duel-yard",
+  "name": "Duel Yard \u2014 compact private 1v1 arena prototype",
+  "assetOrigin": "Original project-authored Blender geometry",
+  "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
+  "playable": false,
+  "collisionData": "duel_yard_collision.json",
+  "collisionDataSchemaVersion": 1,
+  "collisionDataIsWalkableSurfaceOnly": true,
+  "blockerData": "duel_yard_blockers.json",
+  "blockerDataSchemaVersion": 1,
+  "blockerDataShape": "oriented-boxes",
+  "layoutFile": "maps/duel-yard/layout.json",
+  "dimensions": {
+    "width": 48,
+    "depth": 32,
+    "units": "metres",
+    "axis": "x east, z south",
+    "bounds": {
+      "minX": -24,
+      "maxX": 24,
+      "minZ": -16,
+      "maxZ": 16
+    }
+  },
+  "lanes": 3,
+  "spawnCount": 2,
+  "previewOnlyReason": "This is the first authored duel environment and collision pass. Spawn clearance, three fixed ground-level routes, blocker coverage and central spawn-to-spawn shot occlusion are CI-checked; live physical-device play, final sightline balance, full obstacle/shot-occlusion audit and final audiovisual presentation remain open.",
+  "assets": [
+    {
+      "name": "Duel Yard industrial duel arena",
+      "gltfFile": "duel_yard.gltf",
+      "blendSource": "duel_yard.blend",
+      "meshCount": 8,
+      "primitiveDrawCalls": 8,
+      "triangleCount": 1572,
+      "materialNames": [
+        "Concrete",
+        "Floor",
+        "Metal",
+        "PaintedMetal",
+        "Rubber",
+        "Warning",
+        "Signal",
+        "DarkMetal"
+      ],
+      "referencedImages": 0,
+      "license": "Original project-authored geometry; no third-party models or image assets"
+    }
+  ]
+}

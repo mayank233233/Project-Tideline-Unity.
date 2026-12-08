@@ -1771,11 +1771,33 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   assert.equal(joined.sessionId, created.sessionId);
   assert.equal(joined.mode, 'duel-1v1');
 
-  const initial = await waitMessage(host, message =>
+  const waiting = await waitMessage(host, message =>
     message.type === 'snapshot' && message.mode === 'duel-1v1' &&
-    message.players.length === 2 && message.round.phase === 'live'
+    message.players.length === 2 && message.round.phase === 'waiting' &&
+    message.readyCount === 0
   );
-  assert.equal(initial.objective.phase, 'idle', 'elimination duel must not run the 5v5 relay objective');
+  assert.equal(waiting.objective.phase, 'idle', 'elimination duel must not run the 5v5 relay objective');
+
+  const oneReadyPromise = waitMessage(host, message =>
+    message.type === 'snapshot' && message.round.phase === 'waiting' &&
+    message.readyCount === 1
+  );
+  host.send(JSON.stringify({ type: 'ready' }));
+  await oneReadyPromise;
+
+  const prematureFirePromise = waitMessage(host, message =>
+    message.type === 'error' && message.code === 'ROUND_NOT_LIVE'
+  );
+  host.send(JSON.stringify({ type: 'fire', sequence: 1 }));
+  await prematureFirePromise;
+
+  const livePromise = waitMessage(host, message =>
+    message.type === 'snapshot' && message.mode === 'duel-1v1' &&
+    message.players.length === 2 && message.round.phase === 'live' &&
+    message.readyCount === 2
+  );
+  friend.send(JSON.stringify({ type: 'ready' }));
+  const initial = await livePromise;
   assert.equal(initial.players.filter(player => player.team === 'attackers').length, 1);
   assert.equal(initial.players.filter(player => player.team === 'defenders').length, 1);
 
@@ -1798,10 +1820,10 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   const shooter = initial.players.find(player => player.id === created.playerId);
   const target = initial.players.find(player => player.id !== created.playerId);
   const shotPromise = waitMessage(host, message =>
-    message.type === 'shot-result' && message.sequence === 1 &&
+    message.type === 'shot-result' && message.sequence === 2 &&
     message.shooterId === created.playerId
   );
-  host.send(JSON.stringify({ type: 'fire', sequence: 1 }));
+  host.send(JSON.stringify({ type: 'fire', sequence: 2 }));
   const shot = await shotPromise;
   assert.equal(shot.outcome, 'hit');
   assert.equal(shot.targetId, target.id);

@@ -148,3 +148,66 @@ test('snapshot position bounds match the signed Duel Yard and positive Kestrel c
   assert.equal(isMapPlayerPositionValid('kestrel-lock', -0.001, 60), false);
   assert.equal(isMapPlayerPositionValid('kestrel-lock', 80, 120.001), false);
 });
+
+
+test('every authored Duel Yard blocker has exactly one rotationally mirrored OBB', () => {
+  const normalizedYaw = yaw => ((yaw % Math.PI) + Math.PI) % Math.PI;
+  for (const source of blockers.boxes) {
+    const matches = blockers.boxes.filter(candidate =>
+      Math.abs(candidate.center[0] + source.center[0]) <= 1e-4 &&
+      Math.abs(candidate.center[1] - source.center[1]) <= 1e-4 &&
+      Math.abs(candidate.center[2] + source.center[2]) <= 1e-4 &&
+      candidate.halfExtents.every((value, index) =>
+        Math.abs(value - source.halfExtents[index]) <= 1e-4) &&
+      Math.abs(normalizedYaw(candidate.yaw) - normalizedYaw(source.yaw)) <= 1e-4
+    );
+    assert.equal(matches.length, 1,
+      source.name + ' must have exactly one rotationally mirrored blocker');
+  }
+});
+
+test('the central Valve Hall route is traversable in both directions', () => {
+  for (const direction of [
+    { start: layout.spawnPoints[0], end: layout.spawnPoints[1], label: 'alpha-to-bravo' },
+    { start: layout.spawnPoints[1], end: layout.spawnPoints[0], label: 'bravo-to-alpha' }
+  ]) {
+    const position = {
+      x: direction.start.x, y: direction.start.y, z: direction.start.z
+    };
+    advanceTo(position, [direction.end.x, direction.end.z],
+      'central Valve Hall ' + direction.label);
+    assert.ok(Math.abs(position.y) < 1e-9,
+      'central Valve Hall traversal must remain on the ground plane');
+  }
+});
+
+test('Duel Yard authored cover creates the intended mirrored bidirectional sightline matrix', () => {
+  const sightlines = [
+    { x: 0, expected: 'hit', reason: 'open central firing corridor' },
+    { x: -4.25, expected: 'blocked', reason: 'west central shield' },
+    { x: 4.25, expected: 'blocked', reason: 'east central shield' },
+    { x: -7.3, expected: 'hit', reason: 'west low-shield eye-line peek' },
+    { x: 7.3, expected: 'hit', reason: 'east low-shield eye-line peek' },
+    { x: -13, expected: 'blocked', reason: 'west compressor casing' },
+    { x: 13, expected: 'blocked', reason: 'east compressor casing' },
+    { x: -19, expected: 'blocked', reason: 'west maintenance crate' },
+    { x: 19, expected: 'blocked', reason: 'east maintenance crate' }
+  ];
+
+  for (const sightline of sightlines) {
+    const north = {
+      id: 'north-' + sightline.x, team: 'attackers',
+      x: sightline.x, y: 0, z: -12.5, yaw: Math.PI, pitch: 0, alive: true
+    };
+    const south = {
+      id: 'south-' + sightline.x, team: 'defenders',
+      x: sightline.x, y: 0, z: 12.5, yaw: 0, pitch: 0, alive: true
+    };
+    const northbound = resolveKestrelShot(north, [north, south], blockers);
+    const southbound = resolveKestrelShot(south, [south, north], blockers);
+    assert.equal(northbound.outcome, sightline.expected,
+      sightline.reason + ' must resolve as expected from the north spawn');
+    assert.equal(southbound.outcome, sightline.expected,
+      sightline.reason + ' must resolve as expected from the south spawn');
+  }
+});

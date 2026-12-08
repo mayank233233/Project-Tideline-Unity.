@@ -19,13 +19,13 @@ function makePlayers() {
     {
       id: 'alpha-player', squad: 'alpha', team: 'attackers', spawnSlot: 0,
       x: 0, y: 0, z: 0, yaw: 0, pitch: 0, health: 13, alive: true,
-      lastFireAt: 0, inputQueue: [{ sequence: 1 }],
+      duelReady: true, lastFireAt: 0, inputQueue: [{ sequence: 1 }],
       lastReceivedInputSequence: 1, lastProcessedInputSequence: 0, interactUntil: 99
     },
     {
       id: 'bravo-player', squad: 'bravo', team: 'defenders', spawnSlot: 1,
       x: 1, y: 0, z: 0, yaw: 0, pitch: 0, health: 47, alive: true,
-      lastFireAt: 0, inputQueue: [{ sequence: 1 }],
+      duelReady: true, lastFireAt: 0, inputQueue: [{ sequence: 1 }],
       lastReceivedInputSequence: 1, lastProcessedInputSequence: 0, interactUntil: 99
     }
   ];
@@ -36,6 +36,46 @@ test('private duel rules are independent from the ten-player competitive rules',
   assert.equal(KESTREL_DUEL_RULES.firstTo, 5);
   assert.equal(KESTREL_DUEL_RULES.sideSwapAfterRound, 4);
   assert.equal(KESTREL_DUEL_RULES.regulationRounds, 8);
+});
+
+test('a duel round does not start until both players explicitly ready', () => {
+  const players = makePlayers();
+  players[0].duelReady = false;
+  players[1].duelReady = false;
+  const waiting = createKestrelDuelRoundState();
+
+  assert.equal(advanceKestrelDuelRound(waiting, players, spawns, 100), waiting);
+  players[0].duelReady = true;
+  assert.equal(startKestrelDuelRound(waiting, players, spawns, 100), waiting);
+  assert.equal(advanceKestrelDuelRound(waiting, players, spawns, 100), waiting);
+
+  players[1].duelReady = true;
+  const live = advanceKestrelDuelRound(waiting, players, spawns, 100);
+  assert.equal(live.phase, 'live');
+  assert.equal(live.number, 1);
+});
+
+test('a replacement duel opponent must ready before the next round can begin', () => {
+  const players = makePlayers();
+  const live = startKestrelDuelRound(createKestrelDuelRoundState(), players, spawns, 100);
+  const intermission = finishKestrelDuelRound(live, [players[0]], 200, 'forfeit', 'alpha');
+  const replacement = {
+    ...players[1],
+    id: 'replacement-bravo',
+    duelReady: false,
+    health: 100,
+    alive: true,
+    inputQueue: [],
+    lastReceivedInputSequence: 0,
+    lastProcessedInputSequence: 0
+  };
+  const roster = [players[0], replacement];
+
+  assert.equal(advanceKestrelDuelRound(intermission, roster, spawns, intermission.nextRoundAt), intermission);
+  replacement.duelReady = true;
+  const restarted = advanceKestrelDuelRound(intermission, roster, spawns, intermission.nextRoundAt);
+  assert.equal(restarted.phase, 'live');
+  assert.equal(restarted.number, 2);
 });
 
 test('a duel round waits for exactly two stable squad identities and resets both players', () => {

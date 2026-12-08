@@ -50,6 +50,7 @@ export function startKestrelDuelRound(round, players, spawns, now) {
     !validDuelRoundState(round) ||
     !['waiting', 'intermission'].includes(round.phase) ||
     !Array.isArray(players) || players.length !== KESTREL_DUEL_RULES.requiredPlayers ||
+    players.some(player => player?.duelReady !== true) ||
     !Array.isArray(spawns) || spawns.length !== 2 ||
     spawns[0]?.team !== 'attackers' || spawns[1]?.team !== 'defenders' ||
     spawns.some(spawn => !spawn ||
@@ -75,6 +76,7 @@ export function startKestrelDuelRound(round, players, spawns, now) {
       !Number.isSafeInteger(player.spawnSlot) || player.spawnSlot < 0 ||
       player.spawnSlot > 1 || slots.has(player.spawnSlot) ||
       player.spawnSlot !== (player.squad === 'alpha' ? 0 : 1) ||
+      player.duelReady !== true ||
       !Array.isArray(player.inputQueue) ||
       !Number.isSafeInteger(player.lastReceivedInputSequence) ||
       !Number.isSafeInteger(player.lastProcessedInputSequence)

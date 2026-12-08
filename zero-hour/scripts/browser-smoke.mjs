@@ -409,17 +409,47 @@ async function runPrivateDuelClientSmoke(cdp) {
       '; document.getElementById("join-session-button").click(); return true; })()'
     );
 
-    const liveExpression = '(() => { const n=window.__zeroHour?.network; return n && { connected:n.connected, sessionId:n.sessionId, remote:n.remotePlayerCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()';
+    const liveExpression = '(() => { const n=window.__zeroHour?.network; return n && { connected:n.connected, sessionId:n.sessionId, remote:n.remotePlayerCount, ready:n.duelReady, readyCount:n.duelReadyCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()';
+    const waitingPredicate = value => value && value.connected &&
+      value.sessionId === created.sessionId && value.remote === 1 &&
+      value.round?.phase === 'waiting' && value.readyCount === 0 &&
+      value.status === 'BOTH PLAYERS · READY UP' &&
+      value.score === 'ALPHA 0  —  0 BRAVO';
+    const [hostWaiting, peerWaiting] = await Promise.all([
+      waitForValue(cdp, liveExpression, waitingPredicate,
+        'Private duel host sees both clients waiting for explicit ready'),
+      waitForValue(peerCdp, liveExpression, waitingPredicate,
+        'Independent duel browser sees both clients waiting for explicit ready')
+    ]);
+
+    await evaluate(cdp, "document.getElementById('start-button').click()");
+    const hostOneReady = await waitForValue(cdp, liveExpression,
+      value => value && value.connected && value.remote === 1 &&
+        value.ready && value.readyCount === 1 && value.round?.phase === 'waiting' &&
+        value.status === '1/2 READY · WAITING',
+      'Host ready is recorded while the peer remains unready');
+
+    await evaluate(cdp,
+      'document.getElementById("game-canvas").dispatchEvent(new MouseEvent("mousedown",{button:0,bubbles:true}))'
+    );
+    await sleep(320);
+    const protectedPeerHealth = await evaluate(peerCdp, 'window.__zeroHour.network.health');
+    if (protectedPeerHealth !== 100) {
+      throw new Error('An unready duel player took damage before both clients readied: ' + protectedPeerHealth);
+    }
+
+    await evaluate(peerCdp, "document.getElementById('start-button').click()");
     const livePredicate = value => value && value.connected &&
       value.sessionId === created.sessionId && value.remote === 1 &&
+      value.ready && value.readyCount === 2 &&
       value.round?.phase === 'live' && value.round.number === 1 &&
       value.status === 'ROUND 1 · LIVE' &&
       value.score === 'ALPHA 0  —  0 BRAVO';
     const [hostLive, peerLive] = await Promise.all([
       waitForValue(cdp, liveExpression, livePredicate,
-        'Private duel host receives the shared live round'),
+        'Private duel host receives the shared live round after both ready'),
       waitForValue(peerCdp, liveExpression, livePredicate,
-        'Independent private duel browser receives the shared live round')
+        'Independent duel browser receives the shared live round after both ready')
     ]);
 
     const [hostYaw, peerYaw] = await Promise.all([
@@ -435,8 +465,6 @@ async function runPrivateDuelClientSmoke(cdp) {
         JSON.stringify({ hostYaw, peerYaw }));
     }
 
-    await evaluate(cdp, "document.getElementById('start-button').click()");
-    await evaluate(peerCdp, "document.getElementById('start-button').click()");
     await sleep(300);
 
     async function fireFrom(client, label) {
@@ -494,6 +522,8 @@ async function runPrivateDuelClientSmoke(cdp) {
         sessionId: created.sessionId,
         hostRemotePlayers: hostLive.remote,
         peerRemotePlayers: peerLive.remote,
+        hostReadyCountBeforePeerReady: hostOneReady.readyCount,
+        peerHealthWhileUnready: protectedPeerHealth,
         hostSpawnYaw: hostYaw,
         peerSpawnYaw: peerYaw,
         peerHealthAfterAlphaHit: firstHit,

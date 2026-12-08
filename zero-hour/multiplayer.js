@@ -349,7 +349,14 @@ function snapshot(session) {
     serverTime: Math.floor(performance.now()),
     mapId: session.mapId,
     ...(isThreeDimensionalMap(session.mapId)
-      ? { mode: session.mode, round: session.round, objective: session.objective }
+      ? {
+        mode: session.mode,
+        round: session.round,
+        objective: session.objective,
+        ...(isKestrelDuelSession(session)
+          ? { readyCount: Array.from(session.players.values()).filter(player => player.duelReady).length }
+          : {})
+      }
       : {}),
     players: Array.from(session.players.values(), player => ({
       id: player.id,
@@ -547,6 +554,7 @@ export function attachMultiplayer(server) {
       team: null,
       health: 100,
       alive: true,
+      duelReady: false,
       lastFireSequence: 0,
       lastFireAt: Number.NEGATIVE_INFINITY,
       interactUntil: 0,
@@ -680,6 +688,20 @@ export function attachMultiplayer(server) {
           type: 'joined', sessionId: session.code, playerId: player.id, mapId: session.mapId,
           ...(isThreeDimensionalMap(session.mapId) ? { mode: session.mode } : {})
         });
+        return;
+      }
+
+      if (message.type === 'ready') {
+        const session = player.session;
+        if (
+          Object.keys(message).length !== 1 ||
+          !isKestrelDuelSession(session) ||
+          !['waiting', 'intermission'].includes(session.round.phase)
+        ) {
+          send(socket, { type: 'error', code: 'INVALID_READY' });
+          return;
+        }
+        player.duelReady = true;
         return;
       }
 

@@ -4,7 +4,7 @@
 
 ZERO HOUR must support one shared live match with a Windows desktop player using keyboard/mouse and a mobile browser player using touch controls. The mobile player is not a spectator and must run the same game client, map, authoritative simulation, and match state.
 
-## Current baseline (verified through workflow #350, 8 December 2026)
+## Current baseline (verified through workflow #352, 8 December 2026)
 
 - The browser client and Node.js WebSocket server use one shared protocol.
 - The client derives the WebSocket endpoint from the page origin (`ws://` on HTTP, `wss://` on HTTPS), so a correctly deployed HTTPS origin naturally selects secure WebSockets.
@@ -26,7 +26,7 @@ A desktop or Android player creates a private duel and shares an invite code; on
 
 **Implementation slice:** the lobby has a selectable `duel-1v1` mode. Kestrel duel sessions use the existing 12-character invite code, enforce exactly two players and reject joins using the wrong mode or a third player. The server owns movement, pulse damage, health, round state and results. Duel rounds last 90 seconds, use a five-second intermission, award a point per round, swap attacker/defender sides after round four, and finish at five wins or after eight regulation rounds. A disconnect during a live round awards the remaining player a forfeit round. This path uses authored central-court spawn positions and does not run the 5v5 relay objective.
 
-Workflow [#350](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/47967590084) passed 147/147 Node tests, including the duel round-state tests and server integration test for invite-code creation/join, two-player capacity, mode mismatch, grounded authored spawns, server-authoritative damage and disconnect-forfeit scoring. The standard Chromium smoke still exercises the 5v5 mobile-client path; it does not yet run a full duel through the browser UI. Physical PC↔Android testing is still open.
+Workflow [#350](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/47967590084) passed 147/147 Node tests, including the duel round-state tests and server integration test for invite-code creation/join, two-player capacity, mode mismatch, grounded authored spawns, server-authoritative damage and disconnect-forfeit scoring. Workflow [#352](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/47968488052) additionally passed a Chromium duel-client smoke: the actual browser client selected `duel-1v1`, created the room, accepted a second protocol peer, displayed the live round, and displayed the forfeit result after that peer disconnected. The smoke uses a browser host plus a WebSocket protocol peer, not two independent browser clients or a physical Android phone. Physical PC↔Android testing in both host directions remains open.
 
 ### Core 5v5 competitive mode
 
@@ -69,7 +69,8 @@ The production target remains 5 attackers versus 5 defenders with round flow, ob
 - Verify on a real phone over cellular or a different Wi-Fi network, not only two tabs on localhost.
 - [ ] Implement and manually verify a real private 1v1 PC-browser-to-Android-phone match in both host/join directions before marking cross-play verified.
 - [x] CI server integration: the private 1v1 mode starts with exactly two players, rejects a third player and wrong-mode joins, applies server-authoritative damage, and scores a disconnect forfeit without weakening the 5v5 roster/round rules.
-- [ ] Exercise the duel mode through the actual browser UI and complete a duel from create to match result.
+- [x] CI Chromium duel-client smoke: select `duel-1v1`, create a room, join a second protocol peer, display the live round, and render the disconnect-forfeit result in the browser HUD.
+- [ ] Test two independent browser clients and complete a full private duel from creation through match result.
 - [ ] A mixed PC/Android 5v5 match completes a full round and objective cycle on physical devices.
 - Test mobile portrait and landscape, touch cancellation, app switching, and network interruption.
 - No claim of 30 FPS on the user's PC or any phone without measured device evidence.

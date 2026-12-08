@@ -368,11 +368,11 @@ def export_scene(layout, batches):
         "No third-party models, images, textures or runtime CDN assets are used. Surface shading reuses the existing M0.9 project atlas.\n",
         encoding="utf-8"
     )
+    blocker_data = json.loads((RUNTIME_DIR / "duel_yard_blockers.json").read_text(encoding="utf-8"))
     print("ZERO_HOUR_DUEL_YARD_BUILD " + json.dumps({
         "blend": str(BLEND_PATH), "gltf": str(GLTF_PATH),
         "triangles": triangles, "batches": primitive_count,
-        "spawns": len(layout["spawnPoints"]), "blockers": len(BUILDER.BLOCKER_PROXIES) +
-        sum(1 for obj in bpy.data.objects if obj.type == "MESH" and obj.get("zero_hour_blocker_box")),
+        "spawns": len(layout["spawnPoints"]), "blockers": blocker_data["boxCount"],
         "playable": False
     }, sort_keys=True))
 

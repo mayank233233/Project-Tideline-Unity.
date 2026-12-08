@@ -59,6 +59,8 @@ def main() -> int:
         raise RuntimeError("Duel Yard manifest must keep playable=false until acceptance.")
     if manifest.get("assets", [{}])[0].get("triangleCount") != build.get("triangles"):
         raise RuntimeError("Duel Yard manifest triangle count does not match the build marker.")
+    if blockers.get("boxCount") != build.get("blockers"):
+        raise RuntimeError("Duel Yard blocker count does not match the exported build marker.")
     print("Duel Yard generated assets verified: " + json.dumps(build, sort_keys=True))
     return 0
 

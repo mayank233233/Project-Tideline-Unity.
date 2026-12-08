@@ -851,7 +851,7 @@ async function startGameClient() {
     get round() { return network.round ? { ...network.round } : null; },
     get objective() { return network.objective ? { ...network.objective } : null; },
     get interactionHeld() {
-      return Boolean(isKestrel && state.playing && !state.paused &&
+      return Boolean(isKestrel && !isDuel && state.playing && !state.paused &&
         (input.keys.has('KeyE') || touchInteractHeld));
     },
     get pendingInputCount() { return network.prediction ? network.prediction.pendingInputs.length : 0; },
@@ -1193,7 +1193,7 @@ async function startGameClient() {
   resumeButton.addEventListener('click', resume);
   window.addEventListener('keydown', event => {
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Escape'].includes(event.code) ||
-        (event.code === 'KeyE' && isKestrel && state.playing && !state.paused)) {
+        (event.code === 'KeyE' && isKestrel && !isDuel && state.playing && !state.paused)) {
       event.preventDefault();
     }
     if (event.code === 'Escape' && !event.repeat) {
@@ -1298,7 +1298,7 @@ async function startGameClient() {
   });
   fireButton?.addEventListener('contextmenu', event => event.preventDefault());
   interactButton?.addEventListener('pointerdown', event => {
-    if (!state.playing || state.paused || !isKestrel ||
+    if (!state.playing || state.paused || !isKestrel || isDuel ||
         !network.connected || !network.alive || network.round?.phase !== 'live' ||
         touchInteractPointerId !== null || touchInteractTouchId !== null) return;
     event.preventDefault();
@@ -1315,7 +1315,7 @@ async function startGameClient() {
   interactButton?.addEventListener('pointercancel', endTouchInteract);
   interactButton?.addEventListener('lostpointercapture', endTouchInteract);
   interactButton?.addEventListener('touchstart', event => {
-    if (!state.playing || state.paused || !isKestrel ||
+    if (!state.playing || state.paused || !isKestrel || isDuel ||
         !network.connected || !network.alive || network.round?.phase !== 'live' ||
         touchInteractPointerId !== null || touchInteractTouchId !== null ||
         !event.changedTouches || event.changedTouches.length === 0) return;

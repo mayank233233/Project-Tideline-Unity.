@@ -68,3 +68,7 @@
     height:58px;
   }
 }
+
+
+/* Private Duel Yard is an elimination mode, so it has no relay-interact control. */
+.duel-yard-match #touch-interact{display:none!important}

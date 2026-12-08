@@ -360,6 +360,7 @@ async function startGameClient() {
     team: null, health: 100, alive: true, fireSequence: 0,
     round: null, objective: null, duelReady: false, duelReadyCount: 0,
     duelCountdownReadyCount: 0, duelCountdownAckRound: null,
+    duelCountdownStartAt: null, duelCountdownRound: 0,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
   };
   const remoteBodyMaterial = new BABYLON.StandardMaterial('remote-player-body', scene);
@@ -442,11 +443,19 @@ async function startGameClient() {
     if (isKestrel) {
       if (roundAdvanced) {
         for (const entry of network.remotePlayers.values()) entry.snapshots.clear();
+        if (isDuel) {
+          network.duelCountdownStartAt = null;
+          network.duelCountdownRound = 0;
+        }
       }
       network.round = message.round;
       if (isDuel) {
         network.duelReadyCount = message.readyCount;
         network.duelCountdownReadyCount = message.countdownReadyCount;
+        if (message.round.phase === 'countdown' && Number.isFinite(message.round.startsAt)) {
+          network.duelCountdownStartAt = message.round.startsAt;
+          network.duelCountdownRound = message.round.number;
+        }
         if (message.round.phase === 'countdown' &&
             network.duelCountdownAckRound !== message.round.number) {
           const socket = network.socket;
@@ -704,6 +713,8 @@ async function startGameClient() {
     network.duelReadyCount = 0;
     network.duelCountdownReadyCount = 0;
     network.duelCountdownAckRound = null;
+    network.duelCountdownStartAt = null;
+    network.duelCountdownRound = 0;
     network.health = 100;
     network.alive = true;
     network.fireSequence = 0;

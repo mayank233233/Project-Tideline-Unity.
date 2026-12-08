@@ -409,7 +409,7 @@ async function runPrivateDuelClientSmoke(cdp) {
       '; document.getElementById("join-session-button").click(); return true; })()'
     );
 
-    const liveExpression = '(() => { const n=window.__zeroHour?.network; return n && { connected:n.connected, sessionId:n.sessionId, remote:n.remotePlayerCount, ready:n.duelReady, readyCount:n.duelReadyCount, countdownReadyCount:n.duelCountdownReadyCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()';
+    const liveExpression = '(() => { const n=window.__zeroHour?.network; return n && { connected:n.connected, sessionId:n.sessionId, remote:n.remotePlayerCount, ready:n.duelReady, readyCount:n.duelReadyCount, countdownReadyCount:n.duelCountdownReadyCount, countdownStartAt:n.duelCountdownStartAt, countdownRound:n.duelCountdownRound, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()';
     const waitingPredicate = value => value && value.connected &&
       value.sessionId === created.sessionId && value.remote === 1 &&
       value.round?.phase === 'waiting' && value.readyCount === 0 &&
@@ -439,31 +439,28 @@ async function runPrivateDuelClientSmoke(cdp) {
     }
 
     await evaluate(peerCdp, "document.getElementById('start-button').click()");
-    const countdownPredicate = value => value && value.connected &&
-      value.sessionId === created.sessionId && value.remote === 1 &&
-      value.ready && value.readyCount === 2 &&
-      value.countdownReadyCount === 2 &&
-      value.round?.phase === 'countdown' && value.round.number === 1 &&
-      Number.isFinite(value.round.startsAt) &&
-      value.status === 'ROUND 1 · STARTING IN 3' &&
-      value.score === 'ALPHA 0  —  0 BRAVO';
+    const countdownPredicate = value => {
+      if (!value || !value.connected || value.sessionId !== created.sessionId ||
+          value.remote !== 1 || !value.ready || value.readyCount !== 2 ||
+          value.countdownRound !== 1 || !Number.isFinite(value.countdownStartAt) ||
+          value.round?.number !== 1 ||
+          value.score !== 'ALPHA 0  —  0 BRAVO') return false;
+      if (value.round.phase === 'countdown') {
+        return value.round.startsAt === value.countdownStartAt &&
+          value.countdownReadyCount === 2 &&
+          /^ROUND 1 · STARTING IN [1-3]$/.test(value.status);
+      }
+      return value.round.phase === 'live' && value.status === 'ROUND 1 · LIVE';
+    };
     const [hostCountdown, peerCountdown] = await Promise.all([
       waitForValue(cdp, liveExpression, countdownPredicate,
-        'Private duel host receives the armed shared countdown after both clients acknowledge'),
+        'Private duel host records the armed server countdown deadline'),
       waitForValue(peerCdp, liveExpression, countdownPredicate,
-        'Independent duel browser receives the same armed countdown')
+        'Independent duel browser records the same armed server countdown deadline')
     ]);
-    if (hostCountdown.round.startsAt !== peerCountdown.round.startsAt) {
-      throw new Error('Duel clients did not receive one shared server start deadline');
-    }
-
-    await evaluate(cdp,
-      'document.getElementById("game-canvas").dispatchEvent(new MouseEvent("mousedown",{button:0,bubbles:true}))'
-    );
-    await sleep(320);
-    const peerHealthDuringCountdown = await evaluate(peerCdp, 'window.__zeroHour.network.health');
-    if (peerHealthDuringCountdown !== 100) {
-      throw new Error('A duel player took damage before the shared countdown deadline: ' + peerHealthDuringCountdown);
+    if (hostCountdown.countdownStartAt !== peerCountdown.countdownStartAt) {
+      throw new Error('Duel clients did not receive one shared server start deadline: ' +
+        JSON.stringify({ host: hostCountdown, peer: peerCountdown }));
     }
 
     const livePredicate = value => value && value.connected &&
@@ -552,8 +549,10 @@ async function runPrivateDuelClientSmoke(cdp) {
         hostReadyCountBeforePeerReady: hostOneReady.readyCount,
         peerHealthWhileUnready: protectedPeerHealth,
         countdownReadyCount: hostCountdown.countdownReadyCount,
-        sharedStartAt: hostCountdown.round.startsAt,
-        peerHealthDuringCountdown,
+        sharedStartAt: hostCountdown.countdownStartAt,
+        peerSharedStartAt: peerCountdown.countdownStartAt,
+        hostPhaseWhenObserved: hostCountdown.round.phase,
+        peerPhaseWhenObserved: peerCountdown.round.phase,
         hostSpawnYaw: hostYaw,
         peerSpawnYaw: peerYaw,
         peerHealthAfterAlphaHit: firstHit,

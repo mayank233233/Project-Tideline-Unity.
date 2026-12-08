@@ -193,7 +193,7 @@ async function runMobileClientSmoke(cdp) {
   try {
     for (let index = 0; index < 9; index++) {
       const joined = await joinDesktopProtocolPeer(index);
-      if (joined.sessionId !== created.sessionId || joined.mapId !== 'duel-yard') {
+      if (joined.sessionId !== created.sessionId || joined.mapId !== 'kestrel-lock') {
         throw new Error('Desktop protocol peer ' + index + ' joined a different map/session');
       }
     }

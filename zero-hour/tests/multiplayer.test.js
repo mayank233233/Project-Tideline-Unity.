@@ -1808,11 +1808,11 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   host.send(JSON.stringify({ type: 'countdown-ack', round: 1 }));
   await oneCountdownAckPromise;
 
-  const prematureFirePromise = waitMessage(host, message =>
+  const countdownFirePromise = waitMessage(host, message =>
     message.type === 'error' && message.code === 'ROUND_NOT_LIVE'
   );
-  host.send(JSON.stringify({ type: 'fire', sequence: 1 }));
-  await prematureFirePromise;
+  host.send(JSON.stringify({ type: 'fire', sequence: 2 }));
+  await countdownFirePromise;
 
   const spawnBeforeMovement = firstCountdown.players.find(player => player.id === created.playerId);
   const inputAckPromise = waitMessage(host, message =>
@@ -1875,10 +1875,10 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   const shooter = initial.players.find(player => player.id === created.playerId);
   const target = initial.players.find(player => player.id !== created.playerId);
   const shotPromise = waitMessage(host, message =>
-    message.type === 'shot-result' && message.sequence === 2 &&
+    message.type === 'shot-result' && message.sequence === 3 &&
     message.shooterId === created.playerId
   );
-  host.send(JSON.stringify({ type: 'fire', sequence: 2 }));
+  host.send(JSON.stringify({ type: 'fire', sequence: 3 }));
   const shot = await shotPromise;
   assert.equal(shot.outcome, 'hit');
   assert.equal(shot.targetId, target.id);

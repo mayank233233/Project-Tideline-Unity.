@@ -91,7 +91,7 @@ test('west and east flank routes stay connected from both spawn directions', () 
       {
         start: bravo,
         end: alpha,
-        waypoints: route.waypoints.slice().reverse().map(([x, z]) => [-x, -z]),
+        waypoints: route.waypoints.slice().reverse(),
         label: 'bravo-to-alpha'
       }
     ]) {

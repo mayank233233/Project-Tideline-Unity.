@@ -11,6 +11,11 @@ import {
   finishKestrelRound
 } from './public/shared/kestrel-rounds.js';
 import {
+  createKestrelDuelRoundState,
+  advanceKestrelDuelRound,
+  finishKestrelDuelRound
+} from './public/shared/kestrel-duel-rounds.js';
+import {
   KESTREL_OBJECTIVE_RULES,
   createKestrelObjectiveState,
   advanceKestrelObjective
@@ -45,6 +50,18 @@ const AUTHORED_KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team =>
   )) throw new TypeError('Kestrel layout must define five finite XYZ spawn points for ' + team);
   return points.map(([x, y, z]) => Object.freeze({ team, x, y, z }));
 }));
+const KESTREL_DUEL_SPAWNS = Object.freeze((() => {
+  const points = KESTREL_LAYOUT.duelSpawns;
+  if (!Array.isArray(points) || points.length !== 2 ||
+      points[0]?.team !== 'attackers' || points[1]?.team !== 'defenders' ||
+      points.some(point => ![point.x, point.y, point.z].every(Number.isFinite))) {
+    throw new TypeError('Kestrel layout must define two finite authored duel spawn positions');
+  }
+  if (Math.hypot(points[0].x - points[1].x, points[0].z - points[1].z) < 4) {
+    throw new TypeError('Kestrel duel spawn positions must not overlap');
+  }
+  return points.map(({ team, x, y, z }) => Object.freeze({ team, x, y, z }));
+})());
 const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
     process.env.ZERO_HOUR_TEST_CONTACT === '1'
     ? [
@@ -164,6 +181,13 @@ function finiteYaw(value) {
 function finitePitch(value) {
   return typeof value === 'number' && Number.isFinite(value) &&
     value >= -(Math.PI / 2 - 0.05) && value <= Math.PI / 2 - 0.05;
+}
+
+function chooseKestrelDuelSpawnSlot(session) {
+  for (let slot = 0; slot < 2; slot++) {
+    if (!session.spawnSlots.has(slot)) return slot;
+  }
+  return -1;
 }
 
 function chooseKestrelSpawnSlot(session) {
@@ -304,7 +328,7 @@ function snapshot(session) {
     serverTime: Math.floor(performance.now()),
     mapId: session.mapId,
     ...(session.mapId === 'kestrel-lock'
-      ? { round: session.round, objective: session.objective }
+      ? { mode: session.mode, round: session.round, objective: session.objective }
       : {}),
     players: Array.from(session.players.values(), player => ({
       id: player.id,
@@ -319,9 +343,19 @@ function snapshot(session) {
 
 function isCompetitiveKestrelSession(session) {
   return Boolean(
-    session && session.mapId === 'kestrel-lock' && session.maxPlayers === 10 &&
+    session && session.mapId === 'kestrel-lock' && session.mode === 'competitive-5v5' &&
+    session.maxPlayers === 10 &&
     !(process.env.NODE_ENV === 'test' && process.env.ZERO_HOUR_TEST_DISABLE_ROUNDS === '1')
   );
+}
+
+function isKestrelDuelSession(session) {
+  return Boolean(session && session.mapId === 'kestrel-lock' &&
+    session.mode === 'duel-1v1' && session.maxPlayers === 2);
+}
+
+function isKestrelMatchSession(session) {
+  return isCompetitiveKestrelSession(session) || isKestrelDuelSession(session);
 }
 
 function removePlayer(player) {
@@ -339,7 +373,16 @@ function removePlayer(player) {
     sessions.delete(session.code);
     return;
   }
-  if (isCompetitiveKestrelSession(session) && session.round.phase === 'live' &&
+  if (isKestrelDuelSession(session) && session.round.phase === 'live') {
+    const remaining = Array.from(session.players.values())[0];
+    session.round = finishKestrelDuelRound(
+      session.round,
+      Array.from(session.players.values()),
+      performance.now(),
+      'forfeit',
+      remaining?.squad ?? null
+    );
+  } else if (isCompetitiveKestrelSession(session) && session.round.phase === 'live' &&
       session.players.size < session.maxPlayers) {
     session.round = finishKestrelRound(
       session.round,
@@ -411,7 +454,9 @@ export function attachMultiplayer(server) {
 
   function join(player, session) {
     const slot = session.mapId === 'kestrel-lock'
-      ? chooseKestrelSpawnSlot(session)
+      ? (isKestrelDuelSession(session)
+        ? chooseKestrelDuelSpawnSlot(session)
+        : chooseKestrelSpawnSlot(session))
       : SPAWN_X_POSITIONS.findIndex((_, index) => !session.spawnSlots.has(index));
     if (slot < 0) return false;
 
@@ -426,14 +471,25 @@ export function attachMultiplayer(server) {
       player.lastFireSequence = 0;
       player.lastFireAt = Number.NEGATIVE_INFINITY;
       player.interactUntil = 0;
-      const spawn = KESTREL_SPAWNS[slot];
-      const alphaTeam = session.round?.sidesSwapped ? 'defenders' : 'attackers';
-      player.team = spawn.team;
-      player.squad = spawn.team === alphaTeam ? 'alpha' : 'bravo';
-      player.x = spawn.x;
-      player.y = spawn.y;
-      player.z = spawn.z;
-      // Both protected compounds open toward the south route (+Z).
+      if (isKestrelDuelSession(session)) {
+        player.squad = slot === 0 ? 'alpha' : 'bravo';
+        player.team = session.round?.sidesSwapped
+          ? (player.squad === 'alpha' ? 'defenders' : 'attackers')
+          : (player.squad === 'alpha' ? 'attackers' : 'defenders');
+        const spawn = KESTREL_DUEL_SPAWNS.find(point => point.team === player.team);
+        player.x = spawn.x;
+        player.y = spawn.y;
+        player.z = spawn.z;
+      } else {
+        const spawn = KESTREL_SPAWNS[slot];
+        const alphaTeam = session.round?.sidesSwapped ? 'defenders' : 'attackers';
+        player.team = spawn.team;
+        player.squad = spawn.team === alphaTeam ? 'alpha' : 'bravo';
+        player.x = spawn.x;
+        player.y = spawn.y;
+        player.z = spawn.z;
+      }
+      // Kestrel spawn lanes face the authored south-facing route (+Z).
       player.yaw = Math.PI;
     } else {
       player.team = null;
@@ -518,10 +574,21 @@ export function attachMultiplayer(server) {
 
       if (message.type === 'create') {
         const mapId = message.mapId === undefined ? 'training-range' : message.mapId;
+        const hasMode = Object.hasOwn(message, 'mode');
+        const mode = hasMode
+          ? message.mode
+          : (mapId === 'kestrel-lock' ? 'competitive-5v5' : 'training-range');
+        const validMode = mapId === 'training-range'
+          ? mode === 'training-range'
+          : mapId === 'kestrel-lock'
+            ? ['competitive-5v5', 'duel-1v1'].includes(mode)
+            : false;
         if (
           player.session ||
           !['training-range', 'kestrel-lock'].includes(mapId) ||
-          Object.keys(message).length !== (message.mapId === undefined ? 1 : 2)
+          !validMode ||
+          (message.mapId === undefined && hasMode) ||
+          Object.keys(message).length !== (message.mapId === undefined ? 1 : 2) + (hasMode ? 1 : 0)
         ) {
           send(socket, { type: 'error', code: 'INVALID_CREATE' });
           return;
@@ -535,28 +602,34 @@ export function attachMultiplayer(server) {
         do {
           sessionCode = randomBytes(6).toString('hex').toUpperCase();
         } while (sessions.has(sessionCode));
-        const maxPlayers = mapId === 'kestrel-lock' ? KESTREL_MAX_PLAYERS : MAX_PLAYERS;
+        const maxPlayers = mode === 'duel-1v1'
+          ? 2
+          : (mapId === 'kestrel-lock' ? KESTREL_MAX_PLAYERS : MAX_PLAYERS);
         const session = {
-          code: sessionCode, mapId, maxPlayers,
+          code: sessionCode, mapId, mode, maxPlayers,
           players: new Map(), spawnSlots: new Set(), sequence: 0,
-          round: mapId === 'kestrel-lock' ? createKestrelRoundState() : null,
+          round: mapId === 'kestrel-lock'
+            ? (mode === 'duel-1v1' ? createKestrelDuelRoundState() : createKestrelRoundState())
+            : null,
           objective: mapId === 'kestrel-lock' ? createKestrelObjectiveState() : null
         };
         sessions.set(sessionCode, session);
         join(player, session);
         send(socket, {
-          type: 'created', sessionId: sessionCode, playerId: player.id, mapId
+          type: 'created', sessionId: sessionCode, playerId: player.id, mapId,
+          ...(mapId === 'kestrel-lock' ? { mode } : {})
         });
         return;
       }
 
       if (message.type === 'join') {
+        const hasMode = Object.hasOwn(message, 'mode');
         if (
           player.session ||
           typeof message.sessionId !== 'string' ||
           !/^[A-F0-9]{12}$/.test(message.sessionId) ||
           !['training-range', 'kestrel-lock'].includes(message.mapId) ||
-          Object.keys(message).length !== 3
+          Object.keys(message).length !== 3 + (hasMode ? 1 : 0)
         ) {
           send(socket, { type: 'error', code: 'INVALID_JOIN' });
           return;
@@ -570,13 +643,22 @@ export function attachMultiplayer(server) {
           send(socket, { type: 'error', code: 'SESSION_MAP_MISMATCH' });
           return;
         }
+        const requestedMode = hasMode
+          ? message.mode
+          : (session.mapId === 'kestrel-lock' ? 'competitive-5v5' : 'training-range');
+        if (!['training-range', 'competitive-5v5', 'duel-1v1'].includes(requestedMode) ||
+            requestedMode !== session.mode) {
+          send(socket, { type: 'error', code: 'SESSION_MODE_MISMATCH' });
+          return;
+        }
         if (session.players.size >= session.maxPlayers) {
           send(socket, { type: 'error', code: 'SESSION_FULL' });
           return;
         }
         join(player, session);
         send(socket, {
-          type: 'joined', sessionId: session.code, playerId: player.id, mapId: session.mapId
+          type: 'joined', sessionId: session.code, playerId: player.id, mapId: session.mapId,
+          ...(session.mapId === 'kestrel-lock' ? { mode: session.mode } : {})
         });
         return;
       }
@@ -599,7 +681,7 @@ export function attachMultiplayer(server) {
           return;
         }
         player.lastFireSequence = message.sequence;
-        if (isCompetitiveKestrelSession(player.session) &&
+        if (isKestrelMatchSession(player.session) &&
             player.session.round.phase !== 'live') {
           send(socket, { type: 'error', code: 'ROUND_NOT_LIVE' });
           return;
@@ -750,7 +832,7 @@ export function attachMultiplayer(server) {
               player.interactUntil = 0;
               continue;
             }
-            if (isCompetitiveKestrelSession(session) && session.round.phase !== 'live') {
+            if (isKestrelMatchSession(session) && session.round.phase !== 'live') {
               player.interactUntil = 0;
               continue;
             }
@@ -792,7 +874,17 @@ export function attachMultiplayer(server) {
           }
         }
 
-        if (isCompetitiveKestrelSession(session)) {
+        if (isKestrelDuelSession(session)) {
+          const players = Array.from(session.players.values());
+          const previousRoundNumber = session.round.number;
+          session.round = advanceKestrelDuelRound(
+            session.round, players, KESTREL_DUEL_SPAWNS, now
+          );
+          if (session.round.number > previousRoundNumber) {
+            session.objective = createKestrelObjectiveState();
+            for (const player of players) player.interactUntil = 0;
+          }
+        } else if (isCompetitiveKestrelSession(session)) {
           const players = Array.from(session.players.values());
           const previousRoundNumber = session.round.number;
           if (session.round.phase === 'live') {

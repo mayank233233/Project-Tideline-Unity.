@@ -53,6 +53,13 @@
       </label>
       <div class="network-lobby" aria-label="Multiplayer session controls">
         <div class="network-heading">MULTIPLAYER SESSION</div>
+        <label class="render-setting" for="session-mode"><span>PLAY MODE</span>
+          <select id="session-mode" aria-label="Select game mode">
+            <option value="training-range">LOCAL TRAINING RANGE</option>
+            <option value="competitive-5v5">COMPETITIVE · 5V5</option>
+            <option value="duel-1v1">PRIVATE FRIEND DUEL · 1V1</option>
+          </select>
+        </label>
         <div class="network-actions"><button id="create-session-button" type="button">CREATE SESSION</button><input id="session-code" type="text" maxlength="12" inputmode="text" autocomplete="off" spellcheck="false" placeholder="12-CHAR CODE" aria-label="Session code"><button id="join-session-button" type="button">JOIN</button></div>
         <div class="network-status-row"><span id="network-status" role="status">NOT CONNECTED · LOCAL PRACTICE AVAILABLE</span><button id="leave-session-button" type="button">LEAVE</button></div>
       </div>

@@ -775,5 +775,21 @@
     "Provide at least two materially different attacker route families to each objective.",
     "A and B must differ in elevation, enclosure, silhouette and cover rhythm.",
     "All route-time figures are design estimates, not measured playtest timings."
+  ],
+  "duelSpawns": [
+    {
+      "team": "attackers",
+      "x": 80,
+      "y": 0,
+      "z": 50,
+      "label": "central duel west"
+    },
+    {
+      "team": "defenders",
+      "x": 80,
+      "y": 0,
+      "z": 60,
+      "label": "central duel east"
+    }
   ]
 }

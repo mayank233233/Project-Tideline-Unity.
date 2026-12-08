@@ -7,6 +7,7 @@ import { wouldExceedBufferedLimit, MAX_BUFFERED_BYTES } from '../shared/network-
 import { stepMovement } from '../shared/movement.js';
 import { createKestrelMovementProfile } from '../shared/kestrel-movement.js';
 import { isValidKestrelRoundSnapshot } from '../shared/kestrel-rounds.js';
+import { isValidKestrelDuelRoundSnapshot } from '../shared/kestrel-duel-rounds.js';
 import { isValidKestrelObjectiveSnapshot } from '../shared/kestrel-objectives.js';
 
 const $ = id => document.getElementById(id);
@@ -165,14 +166,23 @@ async function startGameClient() {
   const previewMode = urlParams.get('autostart') === '1';
   const captureMode = previewMode || urlParams.get('capture') === '1';
   const ciSmokeMode = urlParams.get('ci-smoke') === '1';
-  const selectedMapId = urlParams.get('map') === 'kestrel-lock' ? 'kestrel-lock' : 'training-range';
+  const requestedMode = urlParams.get('mode');
+  const selectedMode = ['training-range', 'competitive-5v5', 'duel-1v1'].includes(requestedMode)
+    ? requestedMode
+    : (urlParams.get('map') === 'kestrel-lock' ? 'competitive-5v5' : 'training-range');
+  const selectedMapId = selectedMode === 'training-range' ? 'training-range' : 'kestrel-lock';
   const isKestrel = selectedMapId === 'kestrel-lock';
+  const isDuel = selectedMode === 'duel-1v1';
   const environmentVersion = isKestrel ? 'kestrel' : (urlParams.get('scene') === 'm08' ? 'm08' : 'm09');
   const sceneLabel = isKestrel ? 'KESTREL LOCK' : environmentVersion.toUpperCase();
   const brandSubtitle = document.querySelector('.brand small');
-  if (brandSubtitle) brandSubtitle.textContent = isKestrel ? 'KESTREL LOCK // COMPETITIVE GREYBOX' : 'INDUSTRIAL RANGE // ' + sceneLabel;
+  if (brandSubtitle) brandSubtitle.textContent = isKestrel
+    ? (isDuel ? 'KESTREL LOCK // PRIVATE 1V1 DUEL' : 'KESTREL LOCK // COMPETITIVE 5V5')
+    : 'INDUSTRIAL RANGE // ' + sceneLabel;
   const footerLabel = document.querySelector('.footer span:last-child');
-  if (footerLabel) footerLabel.textContent = isKestrel ? 'MAP MOVEMENT TEST · ORIGINAL BLENDER GEOMETRY' : 'LOCAL PRACTICE BUILD · ORIGINAL ' + sceneLabel + ' BLENDER ASSETS';
+  if (footerLabel) footerLabel.textContent = isKestrel
+    ? (isDuel ? 'PRIVATE DUEL TEST · CENTRAL COURT SPAWNS' : 'MAP MOVEMENT TEST · ORIGINAL BLENDER GEOMETRY')
+    : 'LOCAL PRACTICE BUILD · ORIGINAL ' + sceneLabel + ' BLENDER ASSETS';
   const allowedScales = [1, 1.5, 2, 2.5, 3];
   let savedScale = 2;
   try {
@@ -278,9 +288,17 @@ async function startGameClient() {
     const copy = menu?.querySelector('.panel-copy');
     if (eyebrow) eyebrow.textContent = 'KESTREL LOCK // MAP TEST';
     if (heading) heading.innerHTML = 'KESTREL <span>LOCK</span>';
-    if (subtitle) subtitle.textContent = 'Competitive map greybox with server-authoritative 3D movement.';
-    if (copy) copy.textContent = 'Restore either relay and defend it, or isolate an active relay. Rounds, pulse damage and respawns are server-authoritative; complete map collision is still under development.';
-    if (startButton) startButton.textContent = 'ENTER KESTREL LOCK';
+    if (subtitle) subtitle.textContent = isDuel
+      ? 'Private 1v1 friend duel · server-authoritative elimination rounds.'
+      : 'Competitive 5v5 map greybox with server-authoritative 3D movement.';
+    if (copy) copy.textContent = isDuel
+      ? 'Private two-player elimination rounds. First to five round wins; sides swap after round four. The initial duel uses Kestrel central-court spawn points, not a finished dedicated duel map.'
+      : 'Restore either relay and defend it, or isolate an active relay. Rounds, pulse damage and respawns are server-authoritative; complete map collision is still under development.';
+    if (startButton) startButton.textContent = isDuel ? 'ENTER PRIVATE DUEL' : 'ENTER KESTREL LOCK';
+    const modeSelect = $('session-mode');
+    if (modeSelect) modeSelect.value = selectedMode;
+    const objectivePanel = $('objective-panel');
+    if (objectivePanel && isDuel) objectivePanel.classList.add('hidden');
     const mission = document.querySelector('.mission-label');
     if (mission) mission.textContent = 'MAP TEST / KESTREL LOCK';
     const objective = document.querySelector('.objective');
@@ -391,8 +409,11 @@ async function startGameClient() {
       !Number.isSafeInteger(message.sequence) || message.sequence < 0 ||
       !Number.isSafeInteger(message.serverTime) || message.serverTime <= 0 || message.serverTime <= network.lastServerTime ||
       !Array.isArray(message.players) || message.players.length < 1 ||
-      message.players.length > (isKestrel ? 10 : 4) ||
-      (isKestrel && !isValidKestrelRoundSnapshot(message.round)) ||
+      message.players.length > (isKestrel ? (isDuel ? 2 : 10) : 4) ||
+      (isKestrel && message.mode !== selectedMode) ||
+      (isKestrel && (isDuel
+        ? !isValidKestrelDuelRoundSnapshot(message.round)
+        : !isValidKestrelRoundSnapshot(message.round))) ||
       (isKestrel && !isValidKestrelObjectiveSnapshot(message.objective)) ||
       (!isKestrel && (Object.hasOwn(message, 'round') || Object.hasOwn(message, 'objective')))
     ) {
@@ -412,7 +433,7 @@ async function startGameClient() {
       const roundScore = $('round-score');
       if (roundStatus) {
         if (message.round.phase === 'waiting') {
-          roundStatus.textContent = 'WAITING · ' + message.players.length + '/10 PLAYERS';
+          roundStatus.textContent = 'WAITING · ' + message.players.length + '/' + (isDuel ? 2 : 10) + ' PLAYERS';
         } else if (message.round.phase === 'live') {
           roundStatus.textContent = 'ROUND ' + message.round.number + ' · LIVE';
         } else if (message.round.phase === 'intermission') {
@@ -633,8 +654,8 @@ async function startGameClient() {
       network.initialMessageSent = true;
       try {
         socket.send(JSON.stringify(mode === 'create'
-          ? { type: 'create', mapId: selectedMapId }
-          : { type: 'join', sessionId: code, mapId: selectedMapId }));
+          ? { type: 'create', mapId: selectedMapId, ...(isKestrel ? { mode: selectedMode } : {}) }
+          : { type: 'join', sessionId: code, mapId: selectedMapId, ...(isKestrel ? { mode: selectedMode } : {}) }));
       } catch (error) {
         network.lastSocketError = String(error && error.message ? error.message : error);
         setNetworkStatus('SESSION REQUEST SEND FAILED');
@@ -654,8 +675,9 @@ async function startGameClient() {
       if (message.type === 'created' || message.type === 'joined') {
         if (
           message.type !== (mode === 'create' ? 'created' : 'joined') ||
-          Object.keys(message).length !== 4 ||
+          Object.keys(message).length !== (isKestrel ? 5 : 4) ||
           message.mapId !== selectedMapId ||
+          (isKestrel && message.mode !== selectedMode) ||
           !/^[A-F0-9]{12}$/.test(message.sessionId || '') ||
           (mode === 'join' && message.sessionId !== code) ||
           !/^[a-f0-9]{16}$/.test(message.playerId || '') ||
@@ -669,7 +691,7 @@ async function startGameClient() {
         network.playerId = message.playerId;
         network.sessionId = message.sessionId;
         if (sessionCodeInput) sessionCodeInput.value = message.sessionId;
-        setNetworkStatus('CONNECTED · SHARE SESSION CODE ' + message.sessionId);
+        setNetworkStatus('CONNECTED · ' + (isDuel ? 'PRIVATE DUEL' : isKestrel ? 'COMPETITIVE 5V5' : 'TRAINING RANGE') + ' · SHARE SESSION CODE ' + message.sessionId);
         say('MULTIPLAYER SESSION CONNECTED', 1600);
       } else if (message.type === 'snapshot') {
         applyNetworkSnapshot(message);
@@ -1126,6 +1148,31 @@ async function startGameClient() {
     requestLock();
   }
 
+  const sessionModeSelect = $('session-mode');
+  if (sessionModeSelect) {
+    sessionModeSelect.value = selectedMode;
+    sessionModeSelect.addEventListener('change', () => {
+      const nextMode = sessionModeSelect.value;
+      if (!['training-range', 'competitive-5v5', 'duel-1v1'].includes(nextMode)) {
+        sessionModeSelect.value = selectedMode;
+        return;
+      }
+      if (network.connected || network.connecting) {
+        sessionModeSelect.value = selectedMode;
+        say('LEAVE THE CURRENT SESSION BEFORE CHANGING MODE', 1400);
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      if (nextMode === 'training-range') {
+        params.delete('mode');
+        params.delete('map');
+      } else {
+        params.set('mode', nextMode);
+        params.set('map', 'kestrel-lock');
+      }
+      window.location.search = params.toString();
+    });
+  }
   $('create-session-button')?.addEventListener('click', () => connectNetwork('create'));
   $('join-session-button')?.addEventListener('click', () => {
     const code = (sessionCodeInput?.value || '').trim().toUpperCase();

@@ -1722,3 +1722,115 @@ test('Kestrel WebSocket peers cannot overlap during simultaneous head-on movemen
   assert.equal(stationaryContactReached, true,
     'a moving WebSocket peer should reach and sustain contact with a stationary peer');
 });
+
+
+test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, and forfeit scoring', async t => {
+  const duelPort = port + 5000;
+  const duelBase = 'http://127.0.0.1:' + duelPort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(duelPort) },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(duelBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'private duel authority server did not start');
+
+  const sockets = await Promise.all(Array.from({ length: 3 }, () =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket('ws://127.0.0.1:' + duelPort + '/ws');
+      socket.once('open', () => resolve(socket));
+      socket.once('error', reject);
+    })
+  ));
+  const [host, friend, third] = sockets;
+  t.after(() => { for (const socket of sockets) socket.close(); });
+
+  const createdPromise = waitMessage(host, message => message.type === 'created');
+  host.send(JSON.stringify({
+    type: 'create', mapId: 'kestrel-lock', mode: 'duel-1v1'
+  }));
+  const created = await createdPromise;
+  assert.equal(created.mode, 'duel-1v1');
+  assert.equal(created.mapId, 'kestrel-lock');
+
+  const joinedPromise = waitMessage(friend, message => message.type === 'joined');
+  friend.send(JSON.stringify({
+    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock', mode: 'duel-1v1'
+  }));
+  const joined = await joinedPromise;
+  assert.equal(joined.sessionId, created.sessionId);
+  assert.equal(joined.mode, 'duel-1v1');
+
+  const initial = await waitMessage(host, message =>
+    message.type === 'snapshot' && message.mode === 'duel-1v1' &&
+    message.players.length === 2 && message.round.phase === 'live'
+  );
+  assert.equal(initial.objective.phase, 'idle', 'elimination duel must not run the 5v5 relay objective');
+  assert.equal(initial.players.filter(player => player.team === 'attackers').length, 1);
+  assert.equal(initial.players.filter(player => player.team === 'defenders').length, 1);
+
+  const layout = JSON.parse(readFileSync(
+    new URL('../maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
+  ));
+  for (const player of initial.players) {
+    const authoredSpawn = layout.duelSpawns.find(point => point.team === player.team);
+    assert.ok(authoredSpawn, 'each duel team must have an authored central-court spawn');
+    assert.deepEqual([player.x, player.y, player.z],
+      [authoredSpawn.x, authoredSpawn.y, authoredSpawn.z]);
+    assert.deepEqual(stepKestrelAuthority(
+      { x: player.x, y: player.y, z: player.z },
+      { forward: 0, strafe: 0, yaw: player.yaw }
+    ), { x: player.x, y: player.y, z: player.z },
+    'duel spawn must be grounded and blocker-free under the shared movement solver');
+  }
+
+  const shooter = initial.players.find(player => player.id === created.playerId);
+  const target = initial.players.find(player => player.id !== created.playerId);
+  const shotPromise = waitMessage(host, message =>
+    message.type === 'shot-result' && message.sequence === 1 &&
+    message.shooterId === created.playerId
+  );
+  host.send(JSON.stringify({ type: 'fire', sequence: 1 }));
+  const shot = await shotPromise;
+  assert.equal(shot.outcome, 'hit');
+  assert.equal(shot.targetId, target.id);
+  assert.equal(shot.damage, 34);
+  assert.equal(shot.health, 66);
+
+  const mismatchPromise = waitMessage(third, message =>
+    message.type === 'error' && message.code === 'SESSION_MODE_MISMATCH'
+  );
+  third.send(JSON.stringify({
+    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock',
+    mode: 'competitive-5v5'
+  }));
+  await mismatchPromise;
+
+  const fullPromise = waitMessage(third, message =>
+    message.type === 'error' && message.code === 'SESSION_FULL'
+  );
+  third.send(JSON.stringify({
+    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock',
+    mode: 'duel-1v1'
+  }));
+  await fullPromise;
+
+  friend.close();
+  const forfeitSnapshot = await waitMessage(host, message =>
+    message.type === 'snapshot' && message.players.length === 1 &&
+    message.round.phase === 'intermission'
+  );
+  assert.equal(forfeitSnapshot.round.roundWinner, shooter.squad);
+  assert.equal(forfeitSnapshot.round.scoreAlpha, 1);
+  assert.equal(forfeitSnapshot.round.scoreBravo, 0);
+  assert.equal(forfeitSnapshot.round.resultReason, 'forfeit');
+});

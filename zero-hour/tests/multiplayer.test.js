@@ -1830,7 +1830,7 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
     message.type === 'snapshot' && message.players.length === 1 &&
     message.round.phase === 'intermission'
   );
-  assert.equal(forfeitSnapshot.round.roundWinner, shooter.squad);
+  assert.equal(forfeitSnapshot.round.roundWinner, 'alpha', 'the host owns the first stable squad slot');
   assert.equal(forfeitSnapshot.round.scoreAlpha, 1);
   assert.equal(forfeitSnapshot.round.scoreBravo, 0);
   assert.equal(forfeitSnapshot.round.resultReason, 'forfeit');

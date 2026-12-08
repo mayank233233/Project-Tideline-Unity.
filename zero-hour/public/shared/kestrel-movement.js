@@ -155,6 +155,10 @@ export function findKestrelPlayerOverlaps(players, radius = KESTREL_PLAYER_RADIU
  * the same versioned data, then call the same step function.
  */
 export function createKestrelMovementProfile(surfaceData, blockerData, config = {}) {
+  if (!surfaceData || !blockerData || surfaceData.mapId !== blockerData.mapId ||
+      !['kestrel-lock', 'duel-yard'].includes(surfaceData.mapId)) {
+    throw new TypeError('movement profile requires matching supported map collision payloads');
+  }
   const surfaceIndex = buildKestrelSurfaceIndex(surfaceData);
   const blockerIndex = buildKestrelBlockerIndex(blockerData);
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
@@ -170,5 +174,5 @@ export function createKestrelMovementProfile(surfaceData, blockerData, config = 
       surfaceIndex, blockerIndex, fixedConfig
     );
   };
-  return Object.freeze({ mapId: 'kestrel-lock', step });
+  return Object.freeze({ mapId: surfaceData.mapId, step });
 }

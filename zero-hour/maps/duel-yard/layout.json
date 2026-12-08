@@ -1,0 +1,236 @@
+{
+  "id": "duel-yard",
+  "name": "DUEL YARD",
+  "revision": 1,
+  "status": "purpose-built private duel map prototype; acceptance in progress",
+  "formatAssumption": "Symmetric 1v1 industrial duel arena with one readable central lane and two traversable flank lanes.",
+  "dimensions": {
+    "width": 48,
+    "depth": 32,
+    "units": "metres",
+    "axis": "x east, z south",
+    "bounds": {
+      "minX": -24,
+      "maxX": 24,
+      "minZ": -16,
+      "maxZ": 16
+    }
+  },
+  "spawnPoints": [
+    {
+      "id": "alpha_spawn",
+      "team": "attackers",
+      "label": "NORTH SERVICE GATE",
+      "x": 0,
+      "y": 0,
+      "z": -12.5,
+      "yaw": 3.141592653589793
+    },
+    {
+      "id": "bravo_spawn",
+      "team": "defenders",
+      "label": "SOUTH SERVICE GATE",
+      "x": 0,
+      "y": 0,
+      "z": 12.5,
+      "yaw": 0
+    }
+  ],
+  "lanes": [
+    {
+      "id": "central",
+      "name": "VALVE HALL",
+      "role": "long central view with a deliberate firing corridor between the mirrored machinery banks",
+      "widthM": 6.1
+    },
+    {
+      "id": "west",
+      "name": "WEST MAINTENANCE WALK",
+      "role": "outer flank route with machinery cover and a longer rotation",
+      "widthM": 8.3
+    },
+    {
+      "id": "east",
+      "name": "EAST SWITCH WALK",
+      "role": "mirrored flank route with matching cover and rotation length",
+      "widthM": 8.3
+    }
+  ],
+  "routes": [
+    {
+      "id": "west-flank",
+      "waypoints": [
+        [
+          -10,
+          -8
+        ],
+        [
+          -19.5,
+          -4
+        ],
+        [
+          -19.5,
+          4
+        ],
+        [
+          -10,
+          8
+        ]
+      ],
+      "spawnTeam": "attackers",
+      "role": "west flank traversal"
+    },
+    {
+      "id": "east-flank",
+      "waypoints": [
+        [
+          10,
+          -8
+        ],
+        [
+          19.5,
+          -4
+        ],
+        [
+          19.5,
+          4
+        ],
+        [
+          10,
+          8
+        ]
+      ],
+      "spawnTeam": "attackers",
+      "role": "east flank traversal"
+    }
+  ],
+  "cover": [
+    {
+      "id": "west-compressor-bank",
+      "center": [
+        -13,
+        0
+      ],
+      "dimensions": [
+        4.2,
+        5.4
+      ],
+      "height": 2.83
+    },
+    {
+      "id": "east-compressor-bank",
+      "center": [
+        13,
+        0
+      ],
+      "dimensions": [
+        4.2,
+        5.4
+      ],
+      "height": 2.83
+    },
+    {
+      "id": "west-central-shield",
+      "center": [
+        -4.25,
+        0
+      ],
+      "dimensions": [
+        2.4,
+        3.8
+      ],
+      "height": 2.64
+    },
+    {
+      "id": "east-central-shield",
+      "center": [
+        4.25,
+        0
+      ],
+      "dimensions": [
+        2.4,
+        3.8
+      ],
+      "height": 2.64
+    },
+    {
+      "id": "west-low-shield",
+      "center": [
+        -7.3,
+        -5.6
+      ],
+      "dimensions": [
+        4.2,
+        0.95
+      ],
+      "height": 1.52
+    },
+    {
+      "id": "east-low-shield",
+      "center": [
+        7.3,
+        5.6
+      ],
+      "dimensions": [
+        4.2,
+        0.95
+      ],
+      "height": 1.52
+    },
+    {
+      "id": "west-service-crate",
+      "center": [
+        -19,
+        -7.5
+      ],
+      "dimensions": [
+        2.4,
+        2.2
+      ],
+      "height": 1.8
+    },
+    {
+      "id": "east-service-crate",
+      "center": [
+        19,
+        7.5
+      ],
+      "dimensions": [
+        2.4,
+        2.2
+      ],
+      "height": 1.8
+    },
+    {
+      "id": "west-low-bollard",
+      "center": [
+        -18.6,
+        5.5
+      ],
+      "dimensions": [
+        0.7,
+        0.7
+      ],
+      "height": 1.1
+    },
+    {
+      "id": "east-low-bollard",
+      "center": [
+        18.6,
+        -5.5
+      ],
+      "dimensions": [
+        0.7,
+        0.7
+      ],
+      "height": 1.1
+    }
+  ],
+  "objective": null,
+  "notes": [
+    "The map is rotationally symmetric around the arena centre.",
+    "The central corridor remains open between matched machinery banks; both players receive the same central-lane opportunity.",
+    "The flank routes pass around the machinery banks and include mirrored low cover.",
+    "All movement remains on a single ground plane in this first duel-map slice; no jump, crouch or multi-level traversal is claimed."
+  ]
+}

@@ -65,7 +65,7 @@ function loadImageTexture(url, scene) {
 }
 
 async function loadSurfaceMaps(scene, version) {
-  if (version === 'm09') {
+  if (version === 'm09' || version === 'duel-yard') {
     const atlas = await loadImageTexture('./assets/m09/textures/industrial_atlas.svg', scene);
     atlas.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
     atlas.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
@@ -169,19 +169,22 @@ async function startGameClient() {
   const requestedMode = urlParams.get('mode');
   const selectedMode = ['training-range', 'competitive-5v5', 'duel-1v1'].includes(requestedMode)
     ? requestedMode
-    : (urlParams.get('map') === 'kestrel-lock' ? 'competitive-5v5' : 'training-range');
-  const selectedMapId = selectedMode === 'training-range' ? 'training-range' : 'kestrel-lock';
-  const isKestrel = selectedMapId === 'kestrel-lock';
+    : (urlParams.get('map') === 'kestrel-lock' ? 'competitive-5v5'
+      : urlParams.get('map') === 'duel-yard' ? 'duel-1v1' : 'training-range');
+  const selectedMapId = selectedMode === 'training-range' ? 'training-range'
+    : selectedMode === 'duel-1v1' ? 'duel-yard' : 'kestrel-lock';
   const isDuel = selectedMode === 'duel-1v1';
-  const environmentVersion = isKestrel ? 'kestrel' : (urlParams.get('scene') === 'm08' ? 'm08' : 'm09');
+  const isKestrel = selectedMapId === 'kestrel-lock' || selectedMapId === 'duel-yard';
+  const environmentVersion = isDuel ? 'duel-yard'
+    : isKestrel ? 'kestrel' : (urlParams.get('scene') === 'm08' ? 'm08' : 'm09');
   const sceneLabel = isKestrel ? 'KESTREL LOCK' : environmentVersion.toUpperCase();
   const brandSubtitle = document.querySelector('.brand small');
   if (brandSubtitle) brandSubtitle.textContent = isKestrel
-    ? (isDuel ? 'KESTREL LOCK // PRIVATE 1V1 DUEL' : 'KESTREL LOCK // COMPETITIVE 5V5')
+    ? (isDuel ? 'DUEL YARD // PRIVATE 1V1' : 'KESTREL LOCK // COMPETITIVE 5V5')
     : 'INDUSTRIAL RANGE // ' + sceneLabel;
   const footerLabel = document.querySelector('.footer span:last-child');
   if (footerLabel) footerLabel.textContent = isKestrel
-    ? (isDuel ? 'PRIVATE DUEL TEST · CENTRAL COURT SPAWNS' : 'MAP MOVEMENT TEST · ORIGINAL BLENDER GEOMETRY')
+    ? (isDuel ? 'DUEL YARD · AUTHORED COLLISION / COVER TEST' : 'MAP MOVEMENT TEST · ORIGINAL BLENDER GEOMETRY')
     : 'LOCAL PRACTICE BUILD · ORIGINAL ' + sceneLabel + ' BLENDER ASSETS';
   const allowedScales = [1, 1.5, 2, 2.5, 3];
   let savedScale = 2;
@@ -223,7 +226,8 @@ async function startGameClient() {
 
   const camera = new BABYLON.UniversalCamera('player-camera',
     isKestrel
-      ? (captureMode ? new BABYLON.Vector3(-37, 1.65, 60) : new BABYLON.Vector3(-12, 1.65, 60))
+      ? (isDuel ? new BABYLON.Vector3(0, 1.65, -12.5)
+        : (captureMode ? new BABYLON.Vector3(-37, 1.65, 60) : new BABYLON.Vector3(-12, 1.65, 60)))
       : new BABYLON.Vector3(0, 1.65, 8.5), scene);
   camera.inputs.clear();
   camera.fov = 1.08;
@@ -254,10 +258,11 @@ async function startGameClient() {
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
     renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
-    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (captureMode ? [-37, 1.65, 60] : [-12, 1.65, 60]) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (captureMode ? Math.PI / 2 : Math.PI) : 0, cameraFov: 1.08, renderScale }
+    captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (isDuel ? [0, 1.65, -12.5] : (captureMode ? [-37, 1.65, 60] : [-12, 1.65, 60])) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (isDuel ? (captureMode ? Math.PI / 2 : Math.PI) : (captureMode ? Math.PI / 2 : Math.PI)) : 0, cameraFov: 1.08, renderScale }
   };
 
-  const surfaceMaps = await loadSurfaceMaps(scene, isKestrel ? 'kestrel' : environmentVersion);
+  const surfaceMaps = await loadSurfaceMaps(scene, environmentVersion === 'duel-yard'
+    ? 'duel-yard' : isKestrel ? 'kestrel' : environmentVersion);
   let m08;
   try {
     m08 = await loadEnvironmentAssets(scene, surfaceMaps, environmentVersion);
@@ -267,13 +272,14 @@ async function startGameClient() {
   }
   let kestrelMovementProfile = null;
   if (isKestrel) {
+    const collisionRoot = isDuel ? './assets/duel-yard/duel_yard_' : './assets/kestrel/kestrel_lock_';
     const [surfaceResponse, blockerResponse] = await Promise.all([
-      fetch('./assets/kestrel/kestrel_lock_collision.json', { cache: 'no-cache' }),
-      fetch('./assets/kestrel/kestrel_lock_blockers.json', { cache: 'no-cache' })
+      fetch(collisionRoot + 'collision.json', { cache: 'no-cache' }),
+      fetch(collisionRoot + 'blockers.json', { cache: 'no-cache' })
     ]);
     if (!surfaceResponse.ok || !blockerResponse.ok) {
       engine.dispose();
-      throw new Error('Kestrel collision payloads failed to load.');
+      throw new Error((isDuel ? 'Duel Yard' : 'Kestrel') + ' collision payloads failed to load.');
     }
     const [surfaceData, blockerData] = await Promise.all([
       surfaceResponse.json(), blockerResponse.json()
@@ -286,21 +292,22 @@ async function startGameClient() {
     const heading = menu?.querySelector('h1');
     const subtitle = menu?.querySelector('.subtitle');
     const copy = menu?.querySelector('.panel-copy');
-    if (eyebrow) eyebrow.textContent = 'KESTREL LOCK // MAP TEST';
-    if (heading) heading.innerHTML = 'KESTREL <span>LOCK</span>';
+    if (eyebrow) eyebrow.textContent = isDuel ? 'DUEL YARD // PRIVATE MATCH TEST' : 'KESTREL LOCK // MAP TEST';
+    if (heading) heading.innerHTML = isDuel ? 'DUEL <span>YARD</span>' : 'KESTREL <span>LOCK</span>';
     if (subtitle) subtitle.textContent = isDuel
-      ? 'Private 1v1 friend duel · server-authoritative elimination rounds.'
+      ? 'Purpose-built compact 1v1 industrial arena · three ground-level routes.'
       : 'Competitive 5v5 map greybox with server-authoritative 3D movement.';
     if (copy) copy.textContent = isDuel
-      ? 'Private two-player elimination rounds. First to five round wins; sides swap after round four. The initial duel uses Kestrel central-court spawn points, not a finished dedicated duel map.'
+      ? 'A symmetric arena with a central firing lane, two machinery flanks and mirrored cover. First to five round wins; sides swap after round four. Geometry and collision are a prototype and require gameplay balance testing.'
       : 'Restore either relay and defend it, or isolate an active relay. Rounds, pulse damage and respawns are server-authoritative; complete map collision is still under development.';
     if (startButton) startButton.textContent = isDuel ? 'ENTER PRIVATE DUEL' : 'ENTER KESTREL LOCK';
     const modeSelect = $('session-mode');
     if (modeSelect) modeSelect.value = selectedMode;
     const objectivePanel = $('objective-panel');
     if (objectivePanel && isDuel) objectivePanel.classList.add('hidden');
+    if (isDuel) document.body.classList.add('duel-yard-match');
     const mission = document.querySelector('.mission-label');
-    if (mission) mission.textContent = 'MAP TEST / KESTREL LOCK';
+    if (mission) mission.textContent = isDuel ? 'PRIVATE DUEL / DUEL YARD' : 'MAP TEST / KESTREL LOCK';
     const objective = document.querySelector('.objective');
     if (objective) objective.firstChild.textContent = 'Win rounds by eliminating the opposing squad ';
   }
@@ -813,7 +820,7 @@ async function startGameClient() {
       strafe: movement.strafe,
       yaw,
       pitch: input.pitch,
-      ...(isKestrel ? {
+      ...(!isDuel && isKestrel ? {
         interact: canMove && (input.keys.has('KeyE') || touchInteractHeld)
       } : {})
     };
@@ -1168,7 +1175,7 @@ async function startGameClient() {
         params.delete('map');
       } else {
         params.set('mode', nextMode);
-        params.set('map', 'kestrel-lock');
+        params.set('map', nextMode === 'duel-1v1' ? 'duel-yard' : 'kestrel-lock');
       }
       window.location.search = params.toString();
     });

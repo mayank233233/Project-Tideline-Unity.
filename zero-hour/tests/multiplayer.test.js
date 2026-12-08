@@ -12,6 +12,7 @@ import {
   discardExpiredInputPrefix, isUnjoinedConnectionExpired, planServerTickCatchUp,
   MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_SESSIONS, MAX_SERVER_CATCHUP_TICKS, TICK_MS,
   stepKestrelAuthority,
+  stepDuelYardAuthority,
   UNJOINED_CONNECTION_TIMEOUT_MS
 } from '../multiplayer.js';
 
@@ -1756,15 +1757,15 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
 
   const createdPromise = waitMessage(host, message => message.type === 'created');
   host.send(JSON.stringify({
-    type: 'create', mapId: 'kestrel-lock', mode: 'duel-1v1'
+    type: 'create', mapId: 'duel-yard', mode: 'duel-1v1'
   }));
   const created = await createdPromise;
   assert.equal(created.mode, 'duel-1v1');
-  assert.equal(created.mapId, 'kestrel-lock');
+  assert.equal(created.mapId, 'duel-yard');
 
   const joinedPromise = waitMessage(friend, message => message.type === 'joined');
   friend.send(JSON.stringify({
-    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock', mode: 'duel-1v1'
+    type: 'join', sessionId: created.sessionId, mapId: 'duel-yard', mode: 'duel-1v1'
   }));
   const joined = await joinedPromise;
   assert.equal(joined.sessionId, created.sessionId);
@@ -1779,15 +1780,15 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   assert.equal(initial.players.filter(player => player.team === 'defenders').length, 1);
 
   const layout = JSON.parse(readFileSync(
-    new URL('../maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
+    new URL('../maps/duel-yard/layout.json', import.meta.url), 'utf8'
   ));
   for (const player of initial.players) {
-    const authoredSpawn = layout.duelSpawns.find(point => point.team === player.team);
-    assert.ok(authoredSpawn, 'each duel team must have an authored central-court spawn');
+    const authoredSpawn = layout.spawnPoints.find(point => point.team === player.team);
+    assert.ok(authoredSpawn, 'each duel team must have an authored arena spawn');
     assert.deepEqual([player.x, player.y, player.z],
       [authoredSpawn.x, authoredSpawn.y, authoredSpawn.z]);
-    assert.equal(player.yaw, authoredSpawn.yaw, 'duel players must face each other from the central court');
-    assert.deepEqual(stepKestrelAuthority(
+    assert.equal(player.yaw, authoredSpawn.yaw, 'duel players must face each other from the duel arena');
+    assert.deepEqual(stepDuelYardAuthority(
       { x: player.x, y: player.y, z: player.z },
       { forward: 0, strafe: 0, yaw: player.yaw }
     ), { x: player.x, y: player.y, z: player.z },
@@ -1811,7 +1812,7 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
     message.type === 'error' && message.code === 'SESSION_MODE_MISMATCH'
   );
   third.send(JSON.stringify({
-    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock',
+    type: 'join', sessionId: created.sessionId, mapId: 'duel-yard',
     mode: 'competitive-5v5'
   }));
   await mismatchPromise;
@@ -1820,7 +1821,7 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
     message.type === 'error' && message.code === 'SESSION_FULL'
   );
   third.send(JSON.stringify({
-    type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock',
+    type: 'join', sessionId: created.sessionId, mapId: 'duel-yard',
     mode: 'duel-1v1'
   }));
   await fullPromise;

@@ -7,7 +7,7 @@
  */
 export function validateKestrelCollisionData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
-      data.schemaVersion !== 1 || data.mapId !== 'kestrel-lock' ||
+      data.schemaVersion !== 1 || !['kestrel-lock', 'duel-yard'].includes(data.mapId) ||
       data.coordinateSystem !== 'Y-up; metres; x east, z south' ||
       !Array.isArray(data.triangles) || data.triangles.length === 0 ||
       data.triangleCount !== data.triangles.length) {
@@ -102,7 +102,7 @@ export function sampleKestrelWalkableHeight(index, x, z, referenceY = 0, maxVert
  */
 export function validateKestrelBlockerData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
-      data.schemaVersion !== 1 || data.mapId !== 'kestrel-lock' ||
+      data.schemaVersion !== 1 || !['kestrel-lock', 'duel-yard'].includes(data.mapId) ||
       data.coordinateSystem !== 'Y-up; metres; x east, z south' ||
       !Array.isArray(data.boxes) ||
       data.boxCount !== data.boxes.length) {

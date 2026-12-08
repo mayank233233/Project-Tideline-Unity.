@@ -183,7 +183,7 @@ async function runMobileClientSmoke(cdp) {
   try {
     for (let index = 0; index < 9; index++) {
       const joined = await joinDesktopProtocolPeer(index);
-      if (joined.sessionId !== created.sessionId || joined.mapId !== 'kestrel-lock') {
+      if (joined.sessionId !== created.sessionId || joined.mapId !== 'duel-yard') {
         throw new Error('Desktop protocol peer ' + index + ' joined a different map/session');
       }
     }
@@ -341,14 +341,31 @@ async function runMobileClientSmoke(cdp) {
 
 async function runPrivateDuelClientSmoke(cdp) {
   await cdp.command('Page.navigate', {
-    url: baseUrl + '/?map=kestrel-lock&mode=duel-1v1&ci-smoke=1'
+    url: baseUrl + '/?map=duel-yard&mode=duel-1v1&ci-smoke=1'
   });
   const boot = await waitForValue(cdp,
     '(() => { const r=window.__zeroHour; const mode=document.getElementById("session-mode"); const objective=document.getElementById("objective-panel"); return r && { ready:r.ready, scene:r.environmentVersion, loaded:r.assetLoaded, mode:mode?.value, objectiveHidden:objective?.classList.contains("hidden") }; })()',
-    value => value && value.ready && value.scene === 'kestrel' &&
+    value => value && value.ready && value.scene === 'duel-yard' &&
       value.loaded && value.mode === 'duel-1v1' && value.objectiveHidden,
     'Private duel browser boot and selected mode'
   );
+
+  await waitForValue(cdp,
+    '(() => { const r=window.__zeroHour; return r ? { ready:r.ready, frames:r.renderFrames || 0 } : null; })()',
+    value => value && value.ready && value.frames >= 10,
+    'Duel Yard rendered frame evidence'
+  );
+  await cdp.command('Emulation.setDeviceMetricsOverride', {
+    width: 1440, height: 900, deviceScaleFactor: 1, mobile: false
+  });
+  const duelCapture = await cdp.command('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: false
+  });
+  if (!duelCapture.result?.data) throw new Error('Duel Yard preview capture returned no PNG data');
+  const outputDirectory = process.env.RUNNER_TEMP || tmpdir();
+  await mkdir(outputDirectory, { recursive: true });
+  const duelPreviewPath = path.join(outputDirectory, 'zero-hour-duel-yard-preview.png');
+  await writeFile(duelPreviewPath, Buffer.from(duelCapture.result.data, 'base64'));
 
   await evaluate(cdp, "document.getElementById('create-session-button').click()");
   const created = await waitForValue(cdp,
@@ -371,7 +388,7 @@ async function runPrivateDuelClientSmoke(cdp) {
       peer.once('open', () => peer.send(JSON.stringify({
         type: 'join',
         sessionId: created.sessionId,
-        mapId: 'kestrel-lock',
+        mapId: 'duel-yard',
         mode: 'duel-1v1'
       })));
       peer.on('message', raw => {
@@ -429,8 +446,8 @@ async function runPrivateDuelClientSmoke(cdp) {
       'Private duel browser client receives disconnect-forfeit result'
     );
     process.stdout.write('Private duel browser smoke passed: ' +
-      JSON.stringify({ mode: boot.mode, sessionId: created.sessionId,
-        remotePlayersInLiveRound: live.remote, round: live.round,
+      JSON.stringify({ mode: boot.mode, scene: boot.scene, previewPath: duelPreviewPath,
+        sessionId: created.sessionId, remotePlayersInLiveRound: live.remote, round: live.round,
         resultAfterForfeit: result.round, resultStatus: result.status }) + '\n');
   } finally {
     if (peer.readyState < WebSocket.CLOSING) peer.close(1000, 'Private duel smoke cleanup');

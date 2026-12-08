@@ -50,19 +50,6 @@ const AUTHORED_KESTREL_SPAWNS = Object.freeze(KESTREL_TEAM_NAMES.flatMap(team =>
   )) throw new TypeError('Kestrel layout must define five finite XYZ spawn points for ' + team);
   return points.map(([x, y, z]) => Object.freeze({ team, x, y, z }));
 }));
-const KESTREL_DUEL_SPAWNS = Object.freeze((() => {
-  const points = KESTREL_LAYOUT.duelSpawns;
-  if (!Array.isArray(points) || points.length !== 2 ||
-      points[0]?.team !== 'attackers' || points[1]?.team !== 'defenders' ||
-      points.some(point => ![point.x, point.y, point.z, point.yaw].every(Number.isFinite) ||
-        point.yaw < -Math.PI || point.yaw > Math.PI)) {
-    throw new TypeError('Kestrel layout must define two finite authored duel spawn positions');
-  }
-  if (Math.hypot(points[0].x - points[1].x, points[0].z - points[1].z) < 4) {
-    throw new TypeError('Kestrel duel spawn positions must not overlap');
-  }
-  return points.map(({ team, x, y, z, yaw }) => Object.freeze({ team, x, y, z, yaw }));
-})());
 const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
     process.env.ZERO_HOUR_TEST_CONTACT === '1'
     ? [
@@ -147,9 +134,42 @@ const KESTREL_MOVEMENT_PROFILE = createKestrelMovementProfile(
   KESTREL_COLLISION_DATA,
   KESTREL_BLOCKERS
 );
+const DUEL_YARD_LAYOUT = JSON.parse(readFileSync(
+  new URL('./maps/duel-yard/layout.json', import.meta.url), 'utf8'
+));
+const DUEL_YARD_SPAWNS = Object.freeze((() => {
+  const points = DUEL_YARD_LAYOUT.spawnPoints;
+  if (!Array.isArray(points) || points.length !== 2 ||
+      points[0]?.team !== 'attackers' || points[1]?.team !== 'defenders' ||
+      points.some(point => ![point.x, point.y, point.z, point.yaw].every(Number.isFinite) ||
+        point.yaw < -Math.PI || point.yaw > Math.PI)) {
+    throw new TypeError('Duel Yard layout must define two finite opposing spawn points');
+  }
+  if (Math.hypot(points[0].x - points[1].x, points[0].z - points[1].z) < 8) {
+    throw new TypeError('Duel Yard spawn positions must have a safe separation');
+  }
+  return points.map(({ team, x, y, z, yaw }) => Object.freeze({ team, x, y, z, yaw }));
+})());
+const DUEL_YARD_COLLISION_DATA = JSON.parse(readFileSync(
+  new URL('./public/assets/duel-yard/duel_yard_collision.json', import.meta.url), 'utf8'
+));
+const DUEL_YARD_BLOCKERS = JSON.parse(readFileSync(
+  new URL('./public/assets/duel-yard/duel_yard_blockers.json', import.meta.url), 'utf8'
+));
+const DUEL_YARD_MOVEMENT_PROFILE = createKestrelMovementProfile(
+  DUEL_YARD_COLLISION_DATA, DUEL_YARD_BLOCKERS
+);
 
 export function stepKestrelAuthority(position, command) {
   return KESTREL_MOVEMENT_PROFILE.step(position, command, TICK_MS / 1000);
+}
+
+export function stepDuelYardAuthority(position, command) {
+  return DUEL_YARD_MOVEMENT_PROFILE.step(position, command, TICK_MS / 1000);
+}
+
+function isThreeDimensionalMap(mapId) {
+  return mapId === 'kestrel-lock' || mapId === 'duel-yard';
 }
 
 export const MAX_SERVER_CATCHUP_TICKS = 4;
@@ -328,13 +348,13 @@ function snapshot(session) {
     sequence: session.sequence,
     serverTime: Math.floor(performance.now()),
     mapId: session.mapId,
-    ...(session.mapId === 'kestrel-lock'
+    ...(isThreeDimensionalMap(session.mapId)
       ? { mode: session.mode, round: session.round, objective: session.objective }
       : {}),
     players: Array.from(session.players.values(), player => ({
       id: player.id,
       x: player.x,
-      ...(session.mapId === 'kestrel-lock' ? { y: player.y, team: player.team, health: player.health, alive: player.alive } : {}),
+      ...(isThreeDimensionalMap(session.mapId) ? { y: player.y, team: player.team, health: player.health, alive: player.alive } : {}),
       z: player.z,
       yaw: player.yaw,
       lastProcessedInputSequence: player.lastProcessedInputSequence
@@ -351,7 +371,7 @@ function isCompetitiveKestrelSession(session) {
 }
 
 function isKestrelDuelSession(session) {
-  return Boolean(session && session.mapId === 'kestrel-lock' &&
+  return Boolean(session && session.mapId === 'duel-yard' &&
     session.mode === 'duel-1v1' && session.maxPlayers === 2);
 }
 
@@ -454,18 +474,18 @@ export function attachMultiplayer(server) {
   });
 
   function join(player, session) {
-    const slot = session.mapId === 'kestrel-lock'
-      ? (isKestrelDuelSession(session)
-        ? chooseKestrelDuelSpawnSlot(session)
-        : chooseKestrelSpawnSlot(session))
-      : SPAWN_X_POSITIONS.findIndex((_, index) => !session.spawnSlots.has(index));
+    const slot = session.mapId === 'duel-yard'
+      ? chooseKestrelDuelSpawnSlot(session)
+      : session.mapId === 'kestrel-lock'
+        ? chooseKestrelSpawnSlot(session)
+        : SPAWN_X_POSITIONS.findIndex((_, index) => !session.spawnSlots.has(index));
     if (slot < 0) return false;
 
     clearTimeout(player.connectionTimeout);
     session.spawnSlots.add(slot);
     player.spawnSlot = slot;
     player.session = session;
-    if (session.mapId === 'kestrel-lock') {
+    if (isThreeDimensionalMap(session.mapId)) {
       player.health = 100;
       player.alive = true;
       player.pitch = 0;
@@ -477,7 +497,7 @@ export function attachMultiplayer(server) {
         player.team = session.round?.sidesSwapped
           ? (player.squad === 'alpha' ? 'defenders' : 'attackers')
           : (player.squad === 'alpha' ? 'attackers' : 'defenders');
-        const spawn = KESTREL_DUEL_SPAWNS.find(point => point.team === player.team);
+        const spawn = DUEL_YARD_SPAWNS.find(point => point.team === player.team);
         player.x = spawn.x;
         player.y = spawn.y;
         player.z = spawn.z;
@@ -490,9 +510,8 @@ export function attachMultiplayer(server) {
         player.y = spawn.y;
         player.z = spawn.z;
       }
-      // Kestrel spawn lanes face the authored south-facing route (+Z).
       player.yaw = isKestrelDuelSession(session)
-        ? KESTREL_DUEL_SPAWNS.find(point => point.team === player.team).yaw
+        ? DUEL_YARD_SPAWNS.find(point => point.team === player.team).yaw
         : Math.PI;
     } else {
       player.team = null;
@@ -578,17 +597,15 @@ export function attachMultiplayer(server) {
       if (message.type === 'create') {
         const mapId = message.mapId === undefined ? 'training-range' : message.mapId;
         const hasMode = Object.hasOwn(message, 'mode');
-        const mode = hasMode
-          ? message.mode
-          : (mapId === 'kestrel-lock' ? 'competitive-5v5' : 'training-range');
-        const validMode = mapId === 'training-range'
-          ? mode === 'training-range'
-          : mapId === 'kestrel-lock'
-            ? ['competitive-5v5', 'duel-1v1'].includes(mode)
-            : false;
+        const defaultMode = mapId === 'kestrel-lock' ? 'competitive-5v5'
+          : mapId === 'duel-yard' ? 'duel-1v1' : 'training-range';
+        const mode = hasMode ? message.mode : defaultMode;
+        const validMode = (mapId === 'training-range' && mode === 'training-range') ||
+          (mapId === 'kestrel-lock' && mode === 'competitive-5v5') ||
+          (mapId === 'duel-yard' && mode === 'duel-1v1');
         if (
           player.session ||
-          !['training-range', 'kestrel-lock'].includes(mapId) ||
+          !['training-range', 'kestrel-lock', 'duel-yard'].includes(mapId) ||
           !validMode ||
           (message.mapId === undefined && hasMode) ||
           Object.keys(message).length !== (message.mapId === undefined ? 1 : 2) + (hasMode ? 1 : 0)
@@ -611,16 +628,16 @@ export function attachMultiplayer(server) {
         const session = {
           code: sessionCode, mapId, mode, maxPlayers,
           players: new Map(), spawnSlots: new Set(), sequence: 0,
-          round: mapId === 'kestrel-lock'
+          round: isThreeDimensionalMap(mapId)
             ? (mode === 'duel-1v1' ? createKestrelDuelRoundState() : createKestrelRoundState())
             : null,
-          objective: mapId === 'kestrel-lock' ? createKestrelObjectiveState() : null
+          objective: isThreeDimensionalMap(mapId) ? createKestrelObjectiveState() : null
         };
         sessions.set(sessionCode, session);
         join(player, session);
         send(socket, {
           type: 'created', sessionId: sessionCode, playerId: player.id, mapId,
-          ...(mapId === 'kestrel-lock' ? { mode } : {})
+          ...(isThreeDimensionalMap(mapId) ? { mode } : {})
         });
         return;
       }
@@ -631,7 +648,7 @@ export function attachMultiplayer(server) {
           player.session ||
           typeof message.sessionId !== 'string' ||
           !/^[A-F0-9]{12}$/.test(message.sessionId) ||
-          !['training-range', 'kestrel-lock'].includes(message.mapId) ||
+          !['training-range', 'kestrel-lock', 'duel-yard'].includes(message.mapId) ||
           Object.keys(message).length !== 3 + (hasMode ? 1 : 0)
         ) {
           send(socket, { type: 'error', code: 'INVALID_JOIN' });
@@ -646,9 +663,9 @@ export function attachMultiplayer(server) {
           send(socket, { type: 'error', code: 'SESSION_MAP_MISMATCH' });
           return;
         }
-        const requestedMode = hasMode
-          ? message.mode
-          : (session.mapId === 'kestrel-lock' ? 'competitive-5v5' : 'training-range');
+        const defaultJoinMode = session.mapId === 'kestrel-lock' ? 'competitive-5v5'
+          : session.mapId === 'duel-yard' ? 'duel-1v1' : 'training-range';
+        const requestedMode = hasMode ? message.mode : defaultJoinMode;
         if (!['training-range', 'competitive-5v5', 'duel-1v1'].includes(requestedMode) ||
             requestedMode !== session.mode) {
           send(socket, { type: 'error', code: 'SESSION_MODE_MISMATCH' });
@@ -661,14 +678,14 @@ export function attachMultiplayer(server) {
         join(player, session);
         send(socket, {
           type: 'joined', sessionId: session.code, playerId: player.id, mapId: session.mapId,
-          ...(session.mapId === 'kestrel-lock' ? { mode: session.mode } : {})
+          ...(isThreeDimensionalMap(session.mapId) ? { mode: session.mode } : {})
         });
         return;
       }
 
       if (message.type === 'fire') {
         if (
-          !player.session || player.session.mapId !== 'kestrel-lock' ||
+          !player.session || !isThreeDimensionalMap(player.session.mapId) ||
           !Number.isSafeInteger(message.sequence) || message.sequence < 1 ||
           Object.keys(message).length !== 2
         ) {
@@ -703,7 +720,7 @@ export function attachMultiplayer(server) {
         const shot = resolveKestrelShot(
           player,
           Array.from(session.players.values()),
-          KESTREL_BLOCKERS
+          session.mapId === 'duel-yard' ? DUEL_YARD_BLOCKERS : KESTREL_BLOCKERS
         );
         let target = null;
         let damage = 0;
@@ -843,13 +860,12 @@ export function attachMultiplayer(server) {
               ? command.receivedAt + KESTREL_OBJECTIVE_RULES.interactionFreshnessMs
               : 0;
             player.yaw = command.yaw;
-            if (session.mapId === 'kestrel-lock') player.pitch = command.pitch;
+            if (isThreeDimensionalMap(session.mapId)) player.pitch = command.pitch;
 
-            const next = session.mapId === 'kestrel-lock'
-              ? stepKestrelAuthority(
-                { x: player.x, y: player.y, z: player.z },
-                command
-              )
+            const next = isThreeDimensionalMap(session.mapId)
+              ? (session.mapId === 'duel-yard'
+                ? stepDuelYardAuthority({ x: player.x, y: player.y, z: player.z }, command)
+                : stepKestrelAuthority({ x: player.x, y: player.y, z: player.z }, command))
               : stepMovement(
                 { x: player.x, z: player.z },
                 command,
@@ -858,11 +874,11 @@ export function attachMultiplayer(server) {
               );
             if (!next) continue;
             player.x = next.x;
-            if (session.mapId === 'kestrel-lock') player.y = next.y;
+            if (isThreeDimensionalMap(session.mapId)) player.y = next.y;
             player.z = next.z;
           }
 
-          if (session.mapId === 'kestrel-lock') {
+          if (isThreeDimensionalMap(session.mapId)) {
             const rollbacks = findKestrelContactRollbacks(
               Array.from(session.players.values()).filter(player => player.alive),
               previous
@@ -881,7 +897,7 @@ export function attachMultiplayer(server) {
           const players = Array.from(session.players.values());
           const previousRoundNumber = session.round.number;
           session.round = advanceKestrelDuelRound(
-            session.round, players, KESTREL_DUEL_SPAWNS, now
+            session.round, players, DUEL_YARD_SPAWNS, now
           );
           if (session.round.number > previousRoundNumber) {
             session.objective = createKestrelObjectiveState();

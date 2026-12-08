@@ -48,7 +48,7 @@ jobs:
           # Normalize it to the Azure mirror observed working in the previous CI run.
           for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
             [ -f "$source" ] || continue
-            sudo sed -i -E 's#https?://[A-Za-z0-9-]+\\.ec2\\.archive\\.ubuntu\\.com/ubuntu#http://azure.archive.ubuntu.com/ubuntu#g' "$source"
+            sudo sed -i -E 's#https?://[A-Za-z0-9-]+\.ec2\.archive\.ubuntu\.com/ubuntu#http://azure.archive.ubuntu.com/ubuntu#g' "$source"
           done
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y --no-install-recommends blender python3-numpy

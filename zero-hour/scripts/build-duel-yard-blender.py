@@ -231,6 +231,7 @@ def remap_material_atlas_uvs():
                 )
 
 def export_collision():
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     triangles = []
     for obj in bpy.data.objects:
         if obj.type != "MESH" or not obj.get("zero_hour_walkable"):

@@ -782,14 +782,16 @@
       "x": 80,
       "y": 0,
       "z": 50,
-      "label": "central duel west"
+      "label": "central duel west",
+      "yaw": 3.141592653589793
     },
     {
       "team": "defenders",
       "x": 80,
       "y": 0,
       "z": 60,
-      "label": "central duel east"
+      "label": "central duel east",
+      "yaw": 0
     }
   ]
 }

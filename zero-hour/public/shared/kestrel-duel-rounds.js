@@ -52,7 +52,9 @@ export function startKestrelDuelRound(round, players, spawns, now) {
     !Array.isArray(players) || players.length !== KESTREL_DUEL_RULES.requiredPlayers ||
     !Array.isArray(spawns) || spawns.length !== 2 ||
     spawns[0]?.team !== 'attackers' || spawns[1]?.team !== 'defenders' ||
-    spawns.some(spawn => !spawn || ![spawn.x, spawn.y, spawn.z].every(Number.isFinite)) ||
+    spawns.some(spawn => !spawn ||
+      ![spawn.x, spawn.y, spawn.z, spawn.yaw].every(Number.isFinite) ||
+      spawn.yaw < -Math.PI || spawn.yaw > Math.PI) ||
     !Number.isFinite(now)
   ) return round;
 
@@ -98,7 +100,7 @@ export function startKestrelDuelRound(round, players, spawns, now) {
     player.x = spawn.x;
     player.y = spawn.y;
     player.z = spawn.z;
-    player.yaw = Math.PI;
+    player.yaw = spawn.yaw;
     player.pitch = 0;
     player.health = 100;
     player.alive = true;

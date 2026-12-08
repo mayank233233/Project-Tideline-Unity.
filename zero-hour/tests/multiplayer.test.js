@@ -1786,6 +1786,7 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
     assert.ok(authoredSpawn, 'each duel team must have an authored central-court spawn');
     assert.deepEqual([player.x, player.y, player.z],
       [authoredSpawn.x, authoredSpawn.y, authoredSpawn.z]);
+    assert.equal(player.yaw, authoredSpawn.yaw, 'duel players must face each other from the central court');
     assert.deepEqual(stepKestrelAuthority(
       { x: player.x, y: player.y, z: player.z },
       { forward: 0, strafe: 0, yaw: player.yaw }

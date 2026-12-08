@@ -10,8 +10,8 @@ import {
 } from '../public/shared/kestrel-duel-rounds.js';
 
 const spawns = [
-  { team: 'attackers', x: 80, y: 0, z: 50 },
-  { team: 'defenders', x: 80, y: 0, z: 60 }
+  { team: 'attackers', x: 80, y: 0, z: 50, yaw: Math.PI },
+  { team: 'defenders', x: 80, y: 0, z: 60, yaw: 0 }
 ];
 
 function makePlayers() {
@@ -52,6 +52,7 @@ test('a duel round waits for exactly two stable squad identities and resets both
     ['attackers', 80, 0, 50, 100, true],
     ['defenders', 80, 0, 60, 100, true]
   ]);
+  assert.deepEqual(players.map(player => player.yaw), [Math.PI, 0]);
   assert.ok(players.every(player => player.inputQueue.length === 0 && player.lastProcessedInputSequence === 1));
   assert.equal(isValidKestrelDuelRoundSnapshot(live), true);
 });

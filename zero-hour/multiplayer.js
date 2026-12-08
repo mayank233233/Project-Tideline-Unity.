@@ -54,13 +54,14 @@ const KESTREL_DUEL_SPAWNS = Object.freeze((() => {
   const points = KESTREL_LAYOUT.duelSpawns;
   if (!Array.isArray(points) || points.length !== 2 ||
       points[0]?.team !== 'attackers' || points[1]?.team !== 'defenders' ||
-      points.some(point => ![point.x, point.y, point.z].every(Number.isFinite))) {
+      points.some(point => ![point.x, point.y, point.z, point.yaw].every(Number.isFinite) ||
+        point.yaw < -Math.PI || point.yaw > Math.PI)) {
     throw new TypeError('Kestrel layout must define two finite authored duel spawn positions');
   }
   if (Math.hypot(points[0].x - points[1].x, points[0].z - points[1].z) < 4) {
     throw new TypeError('Kestrel duel spawn positions must not overlap');
   }
-  return points.map(({ team, x, y, z }) => Object.freeze({ team, x, y, z }));
+  return points.map(({ team, x, y, z, yaw }) => Object.freeze({ team, x, y, z, yaw }));
 })());
 const TEST_KESTREL_SPAWNS = process.env.NODE_ENV === 'test' &&
     process.env.ZERO_HOUR_TEST_CONTACT === '1'
@@ -490,7 +491,9 @@ export function attachMultiplayer(server) {
         player.z = spawn.z;
       }
       // Kestrel spawn lanes face the authored south-facing route (+Z).
-      player.yaw = Math.PI;
+      player.yaw = isKestrelDuelSession(session)
+        ? KESTREL_DUEL_SPAWNS.find(point => point.team === player.team).yaw
+        : Math.PI;
     } else {
       player.team = null;
       player.squad = null;

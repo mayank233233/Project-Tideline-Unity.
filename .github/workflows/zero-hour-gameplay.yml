@@ -46,8 +46,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '18.20.8'
-          cache: npm
-          cache-dependency-path: zero-hour/package-lock.json
 
       - name: Set up Python for asset-test helpers
         uses: actions/setup-python@v5
@@ -59,7 +57,7 @@ jobs:
 
       - name: Install pinned runtime dependencies
         working-directory: zero-hour
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Syntax check
         working-directory: zero-hour

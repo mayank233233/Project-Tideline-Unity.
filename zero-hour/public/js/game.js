@@ -9,6 +9,7 @@ import { createKestrelMovementProfile } from '../shared/kestrel-movement.js';
 import { isValidKestrelRoundSnapshot } from '../shared/kestrel-rounds.js';
 import { isValidKestrelDuelRoundSnapshot } from '../shared/kestrel-duel-rounds.js';
 import { isValidKestrelObjectiveSnapshot } from '../shared/kestrel-objectives.js';
+import { isMapPlayerPositionValid } from '../shared/map-bounds.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game-canvas');
@@ -519,8 +520,10 @@ async function startGameClient() {
         !player || typeof player.id !== 'string' ||
         Object.keys(player).length !== (isKestrel ? 9 : 5) ||
         !/^[a-f0-9]{16}$/.test(player.id) || ids.has(player.id) ||
-        !Number.isFinite(player.x) || (isKestrel ? (player.x < 0 || player.x > 160) : Math.abs(player.x) > 12.9) ||
-        !Number.isFinite(player.z) || (isKestrel ? (player.z < 0 || player.z > 120) : Math.abs(player.z) > 12.9) ||
+        !Number.isFinite(player.x) || !Number.isFinite(player.z) ||
+        (isKestrel
+          ? !isMapPlayerPositionValid(selectedMapId, player.x, player.z)
+          : (Math.abs(player.x) > 12.9 || Math.abs(player.z) > 12.9)) ||
         (isKestrel && (!Number.isFinite(player.y) || player.y < -4 || player.y > 8)) ||
         (isKestrel && !['attackers', 'defenders'].includes(player.team)) ||
         (isKestrel && (!Number.isInteger(player.health) || player.health < 0 || player.health > 100 ||

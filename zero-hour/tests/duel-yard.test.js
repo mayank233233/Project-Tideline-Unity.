@@ -12,6 +12,7 @@ import {
 } from '../public/shared/kestrel-collision.js';
 import { createKestrelMovementProfile } from '../public/shared/kestrel-movement.js';
 import { KESTREL_WEAPON, resolveKestrelShot } from '../public/shared/kestrel-combat.js';
+import { MAP_PLAYER_BOUNDS, isMapPlayerPositionValid } from '../public/shared/map-bounds.js';
 
 const readJson = relative => JSON.parse(readFileSync(
   fileURLToPath(new URL(relative, import.meta.url)), 'utf8'
@@ -129,4 +130,21 @@ test('central firing lane is clear while mirrored compressor banks block flank s
   const eastTarget = { ...bravo, x: 13, z: 12.5 };
   const east = resolveKestrelShot(eastShooter, [eastShooter, eastTarget], blockers);
   assert.equal(east.outcome, 'blocked', 'east compressor casing must stop a lane shot');
+});
+
+
+test('snapshot position bounds match the signed Duel Yard and positive Kestrel coordinate spaces', () => {
+  assert.deepEqual(MAP_PLAYER_BOUNDS['duel-yard'], layout.dimensions.bounds);
+  for (const spawn of layout.spawnPoints) {
+    assert.equal(isMapPlayerPositionValid('duel-yard', spawn.x, spawn.z), true,
+      spawn.id + ' must be accepted by client snapshot validation');
+  }
+  assert.equal(isMapPlayerPositionValid('duel-yard', -24, -16), true);
+  assert.equal(isMapPlayerPositionValid('duel-yard', 24, 16), true);
+  assert.equal(isMapPlayerPositionValid('duel-yard', -24.001, 0), false);
+  assert.equal(isMapPlayerPositionValid('duel-yard', 0, 16.001), false);
+  assert.equal(isMapPlayerPositionValid('kestrel-lock', 0, 0), true);
+  assert.equal(isMapPlayerPositionValid('kestrel-lock', 160, 120), true);
+  assert.equal(isMapPlayerPositionValid('kestrel-lock', -0.001, 60), false);
+  assert.equal(isMapPlayerPositionValid('kestrel-lock', 80, 120.001), false);
 });

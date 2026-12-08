@@ -468,18 +468,26 @@
       "to": "sluice_approach",
       "route": "drain",
       "seconds": 12,
-      "drainRailGap": {
-        "side": "right",
-        "startFraction": 0.01,
-        "endFraction": 0.1,
-        "segmentIndex": 1
-      },
       "waypoints": [
         [
           68,
           -2.4,
           103.2
         ]
+      ],
+      "drainRailGaps": [
+        {
+          "side": "right",
+          "startFraction": 0.01,
+          "endFraction": 0.1,
+          "segmentIndex": 1
+        },
+        {
+          "side": "right",
+          "startFraction": 0.01,
+          "endFraction": 0.1,
+          "segmentIndex": 2
+        }
       ]
     },
     {

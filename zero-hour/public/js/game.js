@@ -198,16 +198,18 @@ async function startGameClient() {
   sceneInstrumentation.captureFrameTime = true;
   sceneInstrumentation.captureRenderTime = true;
   sceneInstrumentation.captureActiveMeshesEvaluationTime = true;
-  // Kestrel is an exposed spillway: blend the upper scene into the same
-  // muted overcast haze used at distance instead of the indoor near-black clear.
+  // Kestrel is an exposed spillway under overcast daylight. A lighter,
+  // neutral haze keeps far architectural silhouettes legible without extra
+  // lights, shadows or post-processing on the WebGL 1 target.
+  const kestrelHaze = new BABYLON.Color3(0.25, 0.29, 0.28);
   scene.clearColor = isKestrel
-    ? new BABYLON.Color4(0.12, 0.16, 0.15, 1)
+    ? new BABYLON.Color4(0.25, 0.29, 0.28, 1)
     : new BABYLON.Color4(0.035, 0.052, 0.054, 1);
   scene.skipPointerMovePicking = true;
   scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
-  scene.fogColor = new BABYLON.Color3(0.12, 0.16, 0.15);
-  scene.fogStart = 23;
-  scene.fogEnd = 62;
+  scene.fogColor = isKestrel ? kestrelHaze : new BABYLON.Color3(0.12, 0.16, 0.15);
+  scene.fogStart = isKestrel ? 34 : 23;
+  scene.fogEnd = isKestrel ? 92 : 62;
 
   const camera = new BABYLON.UniversalCamera('player-camera',
     isKestrel
@@ -216,7 +218,7 @@ async function startGameClient() {
   camera.inputs.clear();
   camera.fov = 1.08;
   camera.minZ = 0.08;
-  camera.maxZ = 58;
+  camera.maxZ = isKestrel ? 96 : 58;
   camera.inertia = 0;
   camera.rotation.set(0, 0, 0);
   // Babylon cameras face +Z by default; aim explicitly along the game's original -Z forward axis.

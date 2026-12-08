@@ -286,11 +286,27 @@ def build_route_network(layout):
         waypoints = edge.get("waypoints", [])
         if not isinstance(waypoints, list):
             raise ValueError("Route waypoints must be an ordered list: " + edge["from"] + " -> " + edge["to"])
-        drain_gap = edge.get("drainRailGap")
-        drain_gap_segment = None
-        if drain_gap is not None:
+        legacy_drain_gap = edge.get("drainRailGap")
+        drain_gaps = edge.get("drainRailGaps")
+        if drain_gaps is None:
+            drain_gaps = [] if legacy_drain_gap is None else [legacy_drain_gap]
+        elif legacy_drain_gap is not None:
+            raise ValueError("Use drainRailGap or drainRailGaps, not both.")
+        if not isinstance(drain_gaps, list):
+            raise ValueError("Drain rail gaps must be an ordered list.")
+        path = [start]
+        for index, waypoint in enumerate(waypoints):
+            if not isinstance(waypoint, list) or len(waypoint) != 3 or not all(
+                isinstance(value, (int, float)) and math.isfinite(value) for value in waypoint
+            ):
+                raise ValueError("Route waypoint must be a finite [x, y, z] triple at index " + str(index))
+            path.append(tuple(float(value) for value in waypoint))
+        path.append(end)
+
+        drain_gaps_by_segment = {}
+        for drain_gap in drain_gaps:
             if route != "drain" or not isinstance(drain_gap, dict):
-                raise ValueError("A drain rail gap must belong to a drain route edge.")
+                raise ValueError("Drain rail gaps must belong to a drain route edge.")
             if drain_gap.get("side") not in ("left", "right"):
                 raise ValueError("Drain rail gap side must be left or right.")
             start_fraction = drain_gap.get("startFraction")
@@ -301,25 +317,16 @@ def build_route_network(layout):
                     not 0 <= start_fraction < end_fraction <= 1):
                 raise ValueError("Drain rail gap fractions must be finite and ordered within [0, 1].")
             drain_gap_segment = drain_gap.get("segmentIndex")
-            if drain_gap_segment is not None and (
-                    not isinstance(drain_gap_segment, int) or isinstance(drain_gap_segment, bool) or
-                    drain_gap_segment < 1):
-                raise ValueError("Drain rail gap segmentIndex must be a positive integer when specified.")
-        path = [start]
-        for index, waypoint in enumerate(waypoints):
-            if not isinstance(waypoint, list) or len(waypoint) != 3 or not all(
-                isinstance(value, (int, float)) and math.isfinite(value) for value in waypoint
-            ):
-                raise ValueError("Route waypoint must be a finite [x, y, z] triple at index " + str(index))
-            path.append(tuple(float(value) for value in waypoint))
-        path.append(end)
-        if drain_gap is not None:
             if drain_gap_segment is None:
                 if len(path) != 2:
                     raise ValueError("A drain rail gap on a waypointed edge requires segmentIndex.")
                 drain_gap_segment = 1
-            if drain_gap_segment > len(path) - 1:
+            if (not isinstance(drain_gap_segment, int) or isinstance(drain_gap_segment, bool) or
+                    drain_gap_segment < 1 or drain_gap_segment > len(path) - 1):
                 raise ValueError("Drain rail gap segmentIndex must reference an authored route segment.")
+            if drain_gap_segment in drain_gaps_by_segment:
+                raise ValueError("Only one drain rail gap may be authored per route segment.")
+            drain_gaps_by_segment[drain_gap_segment] = drain_gap
 
         for segment_index, (segment_start, segment_end) in enumerate(zip(path, path[1:]), start=1):
             segment_name = (
@@ -344,9 +351,7 @@ def build_route_network(layout):
                                    width / 2, min(segment_start[1], segment_end[1]), 1.0, "Metal")
             elif route == "drain":
                 rail_base_y = min(segment_start[1], segment_end[1])
-                segment_drain_gap = (
-                    drain_gap if drain_gap is not None and segment_index == drain_gap_segment else None
-                )
+                segment_drain_gap = drain_gaps_by_segment.get(segment_index)
                 for side, offset in (("left", width / 2), ("right", -width / 2)):
                     rail_name = "Flood drain retaining curb" + segment_suffix
                     if segment_drain_gap and segment_drain_gap["side"] == side:
@@ -543,6 +548,126 @@ def build_landmarks():
         add_cylinder("Machinery isolator", (x, 0.55, z), 0.42, 0.7, "Rubber", 10)
 
 
+
+def build_location_art_details():
+    """Add restrained, visual-only industrial architecture using the existing eight material batches."""
+    detail_start = len(OBJECTS)
+
+    # Turbine Hall: tall wall ribs and overhead trusses establish the room's
+    # 14 m scale without adding a continuous roof or reducing entry clearance.
+    for index, x in enumerate((105.0, 112.0, 119.0, 126.0, 130.0), start=1):
+        add_box("Turbine hall north rib " + str(index),
+                (x, 7.5, 10.18), (0.42, 12.8, 0.42), "DarkMetal")
+        add_box("Turbine hall south rib " + str(index),
+                (x, 7.5, 36.82), (0.42, 12.8, 0.42), "DarkMetal")
+    for index, x in enumerate((108.0, 118.0, 128.0), start=1):
+        add_box("Turbine hall roof truss " + str(index),
+                (x, 14.35, 23.5), (0.72, 0.62, 25.0), "Metal")
+        add_box("Turbine hall roof tie " + str(index),
+                (x, 13.9, 23.5), (0.34, 0.22, 24.4), "DarkMetal")
+
+    # Exposed service conduit follows the south wall, safely outside all
+    # authored player routes. Brackets and access panels remain visual-only.
+    add_box("Turbine hall service conduit upper",
+            (117.0, 4.55, 36.38), (22.0, 0.24, 0.24), "Metal")
+    add_box("Turbine hall service conduit lower",
+            (117.0, 4.05, 36.38), (22.0, 0.16, 0.16), "DarkMetal")
+    for index, x in enumerate((107.0, 112.0, 117.0, 122.0, 127.0), start=1):
+        add_box("Turbine hall conduit bracket " + str(index),
+                (x, 4.3, 36.15), (0.22, 0.76, 0.34), "PaintedMetal")
+    add_box("Turbine hall maintenance cabinet",
+            (129.9, 5.0, 34.7), (1.25, 2.25, 0.22), "PaintedMetal")
+    add_box("Turbine hall cabinet status strip",
+            (129.76, 5.65, 34.55), (0.08, 0.16, 0.72), "Signal")
+    for y in (4.25, 4.65, 5.05):
+        add_box("Turbine hall cabinet indicator",
+                (129.75, y, 34.55), (0.08, 0.08, 0.24), "Warning")
+
+    # Transformer foundations, face louvers and the upper busbar frame give
+    # each bank a layered electrical identity while preserving the cover OBBs.
+    banks = (
+        (63.0, 2.5, 53.0, 9.0, 4.0, 6.0),
+        (82.0, 2.5, 66.0, 8.0, 4.0, 5.5),
+        (91.0, 2.1, 52.0, 6.5, 3.2, 5.0),
+    )
+    for bank_index, (x, y, z, width, height, depth) in enumerate(banks, start=1):
+        add_box("Transformer bank service footing " + str(bank_index),
+                (x, 0.32, z), (width + 0.55, 0.32, depth + 0.55), "Concrete")
+        face_z = z + depth / 2 + 0.19
+        for louver_index, offset in enumerate((-0.30, -0.10, 0.10, 0.30), start=1):
+            add_box("Transformer bank face louver " + str(bank_index) + "_" + str(louver_index),
+                    (x + width * offset, y + height * 0.46, face_z),
+                    (0.12, max(0.42, height * 0.12), 0.08), "Metal")
+        add_box("Transformer bank service label " + str(bank_index),
+                (x, y + height * 0.46 + 0.48, face_z),
+                (width * 0.24, 0.12, 0.08), "Warning")
+
+    for rail_index, z in enumerate((55.5, 60.0, 64.5), start=1):
+        add_box("Switch court upper busbar " + str(rail_index),
+                (76.0, 10.1, z), (25.0, 0.20, 0.20), "DarkMetal")
+    for index, x in enumerate((68.0, 76.0, 84.0), start=1):
+        add_cylinder("Switch court busbar insulator " + str(index),
+                     (x, 10.55, 60.0), 0.24, 0.72, "PaintedMetal", 8)
+        add_box("Switch court busbar saddle " + str(index),
+                (x, 10.25, 60.0), (0.75, 0.16, 1.0), "Metal")
+
+    # Flood Drain: twin raised service pipes stay outside the 7 m route deck.
+    # The 2.4 m underside clearance keeps the narrow lane readable and clear.
+    drain_yaw = math.atan2(6.0, 30.0)
+    for index, (y, z_offset) in enumerate(((-0.55, 0.0), (-0.18, 0.82)), start=1):
+        add_box("Flood drain high-level service pipe " + str(index),
+                (79.82, y, 105.20 + z_offset), (30.8, 0.20, 0.20),
+                "DarkMetal" if index == 1 else "Metal", drain_yaw)
+    for index, t in enumerate((0.14, 0.32, 0.50, 0.68, 0.86), start=1):
+        x = 64.0 + 30.0 * t + 0.82
+        z = 104.0 - 6.0 * t + 4.12
+        add_box("Flood drain pipe hanger " + str(index),
+                (x, -0.42, z), (0.28, 0.62, 0.34), "PaintedMetal")
+
+    # Spillway Control: vertical dam-face stiffeners, expansion joints and
+    # downpipes make the dam read as engineered concrete rather than a flat wall.
+    for index, z in enumerate((44.0, 52.0, 60.0, 68.0, 76.0, 84.0), start=1):
+        add_box("Dam face vertical stiffener " + str(index),
+                (145.43, 9.0, z), (0.16, 17.0, 0.42), "Concrete")
+    for index, y in enumerate((4.0, 9.0, 14.0), start=1):
+        add_box("Dam face expansion joint " + str(index),
+                (145.38, y, 65.0), (0.18, 0.16, 48.0), "DarkMetal")
+    for index, z in enumerate((43.5, 87.0), start=1):
+        add_box("Dam face service downpipe " + str(index),
+                (145.20, 8.0, z), (0.22, 13.0, 0.22), "Metal")
+        for band_index, y in enumerate((3.0, 7.0, 11.0, 15.0), start=1):
+            add_box("Dam downpipe clamp " + str(index) + "_" + str(band_index),
+                    (145.02, y, z), (0.48, 0.18, 0.48), "PaintedMetal")
+
+    detail_objects = OBJECTS[detail_start:]
+    if not detail_objects:
+        raise RuntimeError("Kestrel location art pass produced no visual details.")
+    if any(obj.get("zero_hour_walkable") or obj.get("zero_hour_blocker_box")
+           for obj in detail_objects):
+        raise RuntimeError("Kestrel visual details must never enter walkable or blocker exports.")
+    if len(MATERIALS) != 8 or set(MATERIALS) != set(MATERIAL_SPECS):
+        raise RuntimeError("Kestrel art pass must keep the existing eight material batches.")
+    required = (
+        "Turbine hall north rib",
+        "Turbine hall roof truss",
+        "Transformer bank service footing",
+        "Switch court upper busbar",
+        "Flood drain high-level service pipe",
+        "Dam face vertical stiffener",
+    )
+    missing = [prefix for prefix in required
+               if not any(obj.name.startswith(prefix) for obj in detail_objects)]
+    if missing:
+        raise RuntimeError("Kestrel art pass is missing required location details: " + ", ".join(missing))
+    print("ZERO_HOUR_KESTREL_ART " + json.dumps({
+        "visualDetailObjects": len(detail_objects),
+        "materialBatches": len(MATERIALS),
+        "collisionTaggedDetails": 0,
+        "categories": ["Turbine Hall", "Transformer Court", "Flood Drain", "Spillway Control"],
+    }, sort_keys=True))
+
+
+
 def export_walkable_surfaces():
     """Export collision walkable tops before render meshes are joined by material.
 
@@ -716,7 +841,7 @@ def export_scene(layout, batches):
         "blockerData": "kestrel_lock_blockers.json",
         "blockerDataSchemaVersion": 1,
         "blockerDataShape": "oriented-boxes",
-        "previewOnlyReason": "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative movement and fictional pulse damage, team-wipe/time/forfeit rounds, authored-spawn respawns and relay objectives at both authored sites. Live WebSocket tests verify attacker restoration and defender isolation at both sites using test-only active-relay seeds; same-round attacker-restore/withdrawal/defender-counter sequences are also verified at both sites with authoritative movement and near-site test-only spawn fixtures. These tests do not prove ingress from the normal team spawns. Complete obstacle and shot-occlusion coverage, continuous collision, ready-up, production match validation and physical-device compatibility are not accepted.",
+        "previewOnlyReason": "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative movement and fictional pulse damage, team-wipe/time/forfeit rounds, authored-spawn respawns and relay objectives at both authored sites. Live WebSocket tests verify attacker restoration and defender isolation at both sites using test-only active-relay seeds; same-round attacker-restore/withdrawal/defender-counter sequences are also verified at both sites with authoritative movement and near-site test-only spawn fixtures. A separate fixed-heading route audit verifies 29/29 authored edges and 35/35 production-spawn ingress cases across seven selected route variants, reaching both sites from all five team spawns per side. These route checks do not constitute live objective play from production spawns. Complete obstacle and shot-occlusion coverage, continuous swept collision, ready-up, production match validation and physical-device compatibility are not accepted.",
         "layoutFile": "maps/kestrel-lock/layout.json",
         "dimensions": layout["dimensions"],
         "routeCount": len(layout["routes"]),
@@ -747,10 +872,10 @@ def export_scene(layout, batches):
         "Editable source: source-assets/m1.4/kestrel_lock_greybox.blend.",
         "WebGL 1 runtime: public/assets/kestrel/kestrel_lock_greybox.gltf and its binary buffer.",
         "No third-party models, textures, AI-generated image assets or runtime CDN dependencies are used.",
-        "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative fictional pulse damage, team-wipe/time/forfeit rounds, squad scoring, authored-spawn respawns and two server-owned relay objectives. Live WebSocket tests verify attackers restore and defenders isolate both sites from test-seeded active relays; additional tests verify same-round attacker restore, withdrawal and defender counterplay at both sites using authoritative movement and near-site test-only spawn fixtures. Those tests do not prove ingress from normal team spawns. It is not a playable competitive match: ready-up, matchmaking and production acceptance remain unverified, while collision/shot-occlusion coverage is incomplete.",
+        "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative fictional pulse damage, team-wipe/time/forfeit rounds, squad scoring, authored-spawn respawns and two server-owned relay objectives. Live WebSocket tests verify attackers restore and defenders isolate both sites from test-seeded active relays; same-round attacker restore, withdrawal and defender counterplay at both sites use authoritative movement and near-site test-only spawn fixtures. Separately, CI verifies 29/29 authored route polylines and 35/35 fixed-heading production-spawn ingress cases across seven route variants. This confirms selected route access from every team spawn to both sites, not live objective play from those spawns. It is not a playable competitive match: ready-up, matchmaking and production acceptance remain unverified, while complete collision/shot-occlusion coverage is incomplete.",
         "Explicit walkable route-deck and node-plaza triangles are exported to public/assets/kestrel/kestrel_lock_collision.json.",
         "Explicit structural and cover blocker boxes are exported to public/assets/kestrel/kestrel_lock_blockers.json.",
-        "Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement and the current ray-hit blocker test. Player contact uses conservative server rollback; continuous swept collision, complete obstacle/shot-occlusion coverage, production-spawn ingress validation, ready-up, production deployment and physical-device validation remain future work.",
+        "Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement and the current ray-hit blocker test. Selected production-spawn ingress routes are CI-tested; player contact still uses conservative server rollback, while continuous swept collision, complete obstacle/shot-occlusion coverage, ready-up, production deployment and physical-device validation remain future work.",
         "",
         "Route graph nodes: " + str(len(layout["nodes"])),
         "Route graph edges: " + str(len(layout["edges"])),
@@ -786,6 +911,7 @@ def main():
     build_central_court()
     build_spawn_pockets(layout)
     build_landmarks()
+    build_location_art_details()
     export_walkable_surfaces()
     export_blocker_boxes()
     batches = join_material_batches()

@@ -28,6 +28,16 @@ async function findPageTarget() {
   throw new Error('Chrome DevTools page target did not become available');
 }
 
+async function createPageTarget(url = 'about:blank') {
+  const response = await fetch(endpoint + '/json/new?' + encodeURIComponent(url), {
+    method: 'PUT'
+  });
+  if (!response.ok) {
+    throw new Error('Could not create a second Chromium page target: HTTP ' + response.status);
+  }
+  return response.json();
+}
+
 function connectCdp(url) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
@@ -347,7 +357,7 @@ async function runPrivateDuelClientSmoke(cdp) {
     '(() => { const r=window.__zeroHour; const mode=document.getElementById("session-mode"); const objective=document.getElementById("objective-panel"); return r && { ready:r.ready, scene:r.environmentVersion, loaded:r.assetLoaded, mode:mode?.value, objectiveHidden:objective?.classList.contains("hidden") }; })()',
     value => value && value.ready && value.scene === 'duel-yard' &&
       value.loaded && value.mode === 'duel-1v1' && value.objectiveHidden,
-    'Private duel browser boot and selected mode'
+    'Private duel host browser boot and selected mode'
   );
 
   await waitForValue(cdp,
@@ -367,91 +377,142 @@ async function runPrivateDuelClientSmoke(cdp) {
   const duelPreviewPath = path.join(outputDirectory, 'zero-hour-duel-yard-preview.png');
   await writeFile(duelPreviewPath, Buffer.from(duelCapture.result.data, 'base64'));
 
-  await evaluate(cdp, "document.getElementById('create-session-button').click()");
-  const created = await waitForValue(cdp,
-    '(() => { const n=window.__zeroHour?.network; return n?.connected ? { sessionId:n.sessionId, playerId:n.playerId } : null; })()',
-    value => value && /^[A-F0-9]{12}$/.test(value.sessionId || '') &&
-      /^[a-f0-9]{16}$/.test(value.playerId || ''),
-    'Private duel browser host session creation'
-  );
-
-  const peer = new WebSocket(baseUrl.replace(/^http/, 'ws') + '/ws');
+  let peerTarget = null;
+  let peerCdp = null;
   try {
-    const joined = await new Promise((resolve, reject) => {
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          reject(new Error('Private duel browser peer join timed out'));
-        }
-      }, 10000);
-      peer.once('open', () => peer.send(JSON.stringify({
-        type: 'join',
-        sessionId: created.sessionId,
-        mapId: 'duel-yard',
-        mode: 'duel-1v1'
-      })));
-      peer.on('message', raw => {
-        let message;
-        try { message = JSON.parse(raw.toString()); }
-        catch {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            reject(new Error('Private duel peer received malformed JSON'));
-          }
-          return;
-        }
-        if (!settled && message.type === 'joined') {
-          settled = true;
-          clearTimeout(timer);
-          resolve(message);
-        } else if (!settled && message.type === 'error') {
-          settled = true;
-          clearTimeout(timer);
-          reject(new Error('Private duel peer rejected: ' + message.code));
-        }
-      });
-      peer.once('error', error => {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          reject(error);
-        }
-      });
-    });
-    if (joined.sessionId !== created.sessionId || joined.mapId !== 'kestrel-lock' ||
-        joined.mode !== 'duel-1v1') {
-      throw new Error('Private duel peer joined the wrong session or mode');
-    }
-
-    const live = await waitForValue(cdp,
-      '(() => { const n=window.__zeroHour?.network; return n && { connected:n.connected, remote:n.remotePlayerCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()',
-      value => value && value.connected && value.remote === 1 &&
-        value.round?.phase === 'live' && value.round.number === 1 &&
-        value.status === 'ROUND 1 · LIVE' &&
-        value.score === 'ALPHA 0  —  0 BRAVO',
-      'Private duel browser client receives live two-player round'
+    await evaluate(cdp, "document.getElementById('create-session-button').click()");
+    const created = await waitForValue(cdp,
+      '(() => { const n=window.__zeroHour?.network; return n?.connected ? { sessionId:n.sessionId, playerId:n.playerId } : null; })()',
+      value => value && /^[A-F0-9]{12}$/.test(value.sessionId || '') &&
+        /^[a-f0-9]{16}$/.test(value.playerId || ''),
+      'Private duel host session creation'
     );
 
-    peer.close(1000, 'Private duel browser smoke complete');
+    // Use a second rendered Chromium page, not a raw WebSocket protocol peer.
+    peerTarget = await createPageTarget('about:blank');
+    peerCdp = await connectCdp(peerTarget.webSocketDebuggerUrl);
+    await peerCdp.command('Runtime.enable');
+    await peerCdp.command('Page.enable');
+    await peerCdp.command('Page.navigate', {
+      url: baseUrl + '/?map=duel-yard&mode=duel-1v1&ci-smoke=1'
+    });
+    await waitForValue(peerCdp,
+      '(() => { const r=window.__zeroHour; return r && { ready:r.ready, scene:r.environmentVersion, loaded:r.assetLoaded, mode:document.getElementById("session-mode")?.value }; })()',
+      value => value && value.ready && value.scene === 'duel-yard' &&
+        value.loaded && value.mode === 'duel-1v1',
+      'Private duel second browser boot'
+    );
+
+    await evaluate(peerCdp,
+      '(() => { const field=document.getElementById("session-code"); if(!field) throw new Error("session code field missing"); field.value=' +
+      JSON.stringify(created.sessionId) +
+      '; document.getElementById("join-session-button").click(); return true; })()'
+    );
+
+    const liveExpression = '(() => { const n=window.__zeroHour?.network; return n && { connected:n.connected, sessionId:n.sessionId, remote:n.remotePlayerCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()';
+    const livePredicate = value => value && value.connected &&
+      value.sessionId === created.sessionId && value.remote === 1 &&
+      value.round?.phase === 'live' && value.round.number === 1 &&
+      value.status === 'ROUND 1 · LIVE' &&
+      value.score === 'ALPHA 0  —  0 BRAVO';
+    const [hostLive, peerLive] = await Promise.all([
+      waitForValue(cdp, liveExpression, livePredicate,
+        'Private duel host receives the shared live round'),
+      waitForValue(peerCdp, liveExpression, livePredicate,
+        'Independent private duel browser receives the shared live round')
+    ]);
+
+    const [hostYaw, peerYaw] = await Promise.all([
+      evaluate(cdp, 'window.__zeroHour.network.inputYawForTest()'),
+      evaluate(peerCdp, 'window.__zeroHour.network.inputYawForTest()')
+    ]);
+    const angularError = (actual, expected) =>
+      Math.abs(Math.atan2(Math.sin(actual - expected), Math.cos(actual - expected)));
+    if (!Number.isFinite(hostYaw) || !Number.isFinite(peerYaw) ||
+        angularError(hostYaw, Math.PI) > 0.02 ||
+        angularError(peerYaw, 0) > 0.02) {
+      throw new Error('Clients did not adopt their server-assigned opposing spawn yaw: ' +
+        JSON.stringify({ hostYaw, peerYaw }));
+    }
+
+    await evaluate(cdp, "document.getElementById('start-button').click()");
+    await evaluate(peerCdp, "document.getElementById('start-button').click()");
+    await sleep(300);
+
+    async function fireFrom(client, label) {
+      const state = await evaluate(client,
+        '(() => { if(!document.body.classList.contains("playing")) document.getElementById("resume-button")?.click(); const canvas=document.getElementById("game-canvas"); if(!canvas) throw new Error("game canvas missing"); canvas.dispatchEvent(new MouseEvent("mousedown",{button:0,bubbles:true})); return { playing:document.body.classList.contains("playing"), status:document.getElementById("network-status")?.textContent }; })()'
+      );
+      if (!state?.playing) throw new Error(label + ' could not enter the live match before firing: ' + JSON.stringify(state));
+    }
+
+    await fireFrom(cdp, 'Alpha');
+    const firstHit = await waitForValue(peerCdp,
+      'window.__zeroHour.network.health',
+      value => value === 66,
+      'Alpha shot damages the opposing browser client'
+    );
+
+    await sleep(320);
+    await fireFrom(peerCdp, 'Bravo');
+    const returnHit = await waitForValue(cdp,
+      'window.__zeroHour.network.health',
+      value => value === 66,
+      'Bravo return shot uses the opposing spawn direction and damages Alpha'
+    );
+
+    await sleep(320);
+    await fireFrom(cdp, 'Alpha');
+    const secondHit = await waitForValue(peerCdp,
+      'window.__zeroHour.network.health',
+      value => value === 32,
+      'Second Alpha hit is applied by the authoritative server'
+    );
+
+    await sleep(320);
+    await fireFrom(cdp, 'Alpha');
+    const eliminated = await waitForValue(peerCdp,
+      'window.__zeroHour.network.health',
+      value => value === 0,
+      'Third Alpha hit eliminates Bravo'
+    );
     const result = await waitForValue(cdp,
       '(() => { const n=window.__zeroHour?.network; return n && { remote:n.remotePlayerCount, round:n.round, status:document.getElementById("round-status")?.textContent, score:document.getElementById("round-score")?.textContent }; })()',
-      value => value && value.remote === 0 &&
+      value => value && value.remote === 1 &&
         value.round?.phase === 'intermission' &&
         value.round.scoreAlpha === 1 && value.round.scoreBravo === 0 &&
         value.round.roundWinner === 'alpha' &&
         value.status === 'ROUND 1 · ALPHA WON' &&
         value.score === 'ALPHA 1  —  0 BRAVO',
-      'Private duel browser client receives disconnect-forfeit result'
+      'Server-authoritative duel elimination and round result'
     );
-    process.stdout.write('Private duel browser smoke passed: ' +
-      JSON.stringify({ mode: boot.mode, scene: boot.scene, previewPath: duelPreviewPath,
-        sessionId: created.sessionId, remotePlayersInLiveRound: live.remote, round: live.round,
-        resultAfterForfeit: result.round, resultStatus: result.status }) + '\n');
+    process.stdout.write('Private duel two-browser gameplay smoke passed: ' +
+      JSON.stringify({
+        mode: boot.mode,
+        scene: boot.scene,
+        previewPath: duelPreviewPath,
+        sessionId: created.sessionId,
+        hostRemotePlayers: hostLive.remote,
+        peerRemotePlayers: peerLive.remote,
+        hostSpawnYaw: hostYaw,
+        peerSpawnYaw: peerYaw,
+        peerHealthAfterAlphaHit: firstHit,
+        hostHealthAfterBravoReturn: returnHit,
+        peerHealthAfterSecondHit: secondHit,
+        peerHealthAfterElimination: eliminated,
+        roundResult: result.round,
+        resultStatus: result.status
+      }) + '\\n'
+    );
   } finally {
-    if (peer.readyState < WebSocket.CLOSING) peer.close(1000, 'Private duel smoke cleanup');
-    await evaluate(cdp, "document.getElementById('leave-session-button')?.click()");
+    if (peerCdp) {
+      try { await evaluate(peerCdp, "document.getElementById('leave-session-button')?.click()"); } catch {}
+      peerCdp.close();
+    }
+    if (peerTarget?.id) {
+      try { await fetch(endpoint + '/json/close/' + encodeURIComponent(peerTarget.id)); } catch {}
+    }
+    try { await evaluate(cdp, "document.getElementById('leave-session-button')?.click()"); } catch {}
     await sleep(100);
   }
 }

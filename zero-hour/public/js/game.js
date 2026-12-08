@@ -539,7 +539,11 @@ async function startGameClient() {
       rejectNetworkSnapshot('Local player missing from authoritative snapshot');
       return;
     }
-    if (roundAdvanced) {
+    // A late-joining duel client can receive its first snapshot after round 1
+    // has already started. In that case roundAdvanced is false, but the
+    // server-assigned south spawn faces the opposite direction from the
+    // default north-spawn camera orientation.
+    if (roundAdvanced || !network.prediction) {
       input.yaw = localPlayer.yaw;
       input.pitch = 0;
     }
@@ -875,6 +879,7 @@ async function startGameClient() {
       network.remotePlayers.values(),
       entry => ({ x: entry.root.position.x, z: entry.root.position.z })
     );
+    networkApi.inputYawForTest = () => input.yaw;
   }
   window.__zeroHour.network = networkApi;
 

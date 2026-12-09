@@ -38,19 +38,19 @@
 		},
 		{
 			"mesh":4,
-			"name":"Kestrel_Warning"
-		},
-		{
-			"mesh":5,
 			"name":"Kestrel_Rubber"
 		},
 		{
+			"mesh":5,
+			"name":"Kestrel_PaintedMetal"
+		},
+		{
 			"mesh":6,
-			"name":"Kestrel_Metal"
+			"name":"Kestrel_Warning"
 		},
 		{
 			"mesh":7,
-			"name":"Kestrel_PaintedMetal"
+			"name":"Kestrel_Metal"
 		}
 	],
 	"materials":[
@@ -112,20 +112,6 @@
 		},
 		{
 			"doubleSided":true,
-			"name":"Warning",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.8199999928474426,
-					0.47999998927116394,
-					0.18000000715255737,
-					1
-				],
-				"metallicFactor":0.07999999821186066,
-				"roughnessFactor":0.7799999713897705
-			}
-		},
-		{
-			"doubleSided":true,
 			"name":"Rubber",
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
@@ -140,20 +126,6 @@
 		},
 		{
 			"doubleSided":true,
-			"name":"Metal",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.47999998927116394,
-					0.5600000023841858,
-					0.5699999928474426,
-					1
-				],
-				"metallicFactor":0.550000011920929,
-				"roughnessFactor":0.6200000047683716
-			}
-		},
-		{
-			"doubleSided":true,
 			"name":"PaintedMetal",
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
@@ -164,6 +136,34 @@
 				],
 				"metallicFactor":0.23999999463558197,
 				"roughnessFactor":0.7799999713897705
+			}
+		},
+		{
+			"doubleSided":true,
+			"name":"Warning",
+			"pbrMetallicRoughness":{
+				"baseColorFactor":[
+					0.8199999928474426,
+					0.47999998927116394,
+					0.18000000715255737,
+					1
+				],
+				"metallicFactor":0.07999999821186066,
+				"roughnessFactor":0.7799999713897705
+			}
+		},
+		{
+			"doubleSided":true,
+			"name":"Metal",
+			"pbrMetallicRoughness":{
+				"baseColorFactor":[
+					0.47999998927116394,
+					0.5600000023841858,
+					0.5699999928474426,
+					1
+				],
+				"metallicFactor":0.550000011920929,
+				"roughnessFactor":0.6200000047683716
 			}
 		}
 	],
@@ -225,7 +225,7 @@
 			]
 		},
 		{
-			"name":"Kestrel_Warning_mesh",
+			"name":"Kestrel_Rubber_mesh",
 			"primitives":[
 				{
 					"attributes":{
@@ -239,7 +239,7 @@
 			]
 		},
 		{
-			"name":"Kestrel_Rubber_mesh",
+			"name":"Kestrel_PaintedMetal_mesh",
 			"primitives":[
 				{
 					"attributes":{
@@ -253,7 +253,7 @@
 			]
 		},
 		{
-			"name":"Kestrel_Metal_mesh",
+			"name":"Kestrel_Warning_mesh",
 			"primitives":[
 				{
 					"attributes":{
@@ -267,7 +267,7 @@
 			]
 		},
 		{
-			"name":"Kestrel_PaintedMetal_mesh",
+			"name":"Kestrel_Metal_mesh",
 			"primitives":[
 				{
 					"attributes":{
@@ -421,40 +421,6 @@
 		{
 			"bufferView":16,
 			"componentType":5126,
-			"count":1176,
-			"max":[
-				147.75,
-				18.174999237060547,
-				108.75
-			],
-			"min":[
-				57.25,
-				-3.9000000953674316,
-				8
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":17,
-			"componentType":5126,
-			"count":1176,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":18,
-			"componentType":5126,
-			"count":1176,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":19,
-			"componentType":5123,
-			"count":1788,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":20,
-			"componentType":5126,
 			"count":672,
 			"max":[
 				93.04000091552734,
@@ -469,61 +435,27 @@
 			"type":"VEC3"
 		},
 		{
-			"bufferView":21,
+			"bufferView":17,
 			"componentType":5126,
 			"count":672,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":22,
+			"bufferView":18,
 			"componentType":5126,
 			"count":672,
 			"type":"VEC2"
 		},
 		{
-			"bufferView":23,
+			"bufferView":19,
 			"componentType":5123,
 			"count":1188,
 			"type":"SCALAR"
 		},
 		{
-			"bufferView":24,
+			"bufferView":20,
 			"componentType":5126,
-			"count":1848,
-			"max":[
-				145.30999755859375,
-				19.75,
-				112.5
-			],
-			"min":[
-				8.351943016052246,
-				-0.8999999761581421,
-				7.5
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":25,
-			"componentType":5126,
-			"count":1848,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":26,
-			"componentType":5126,
-			"count":1848,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":27,
-			"componentType":5123,
-			"count":2796,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":28,
-			"componentType":5126,
-			"count":1584,
+			"count":7304,
 			"max":[
 				161,
 				15.09000015258789,
@@ -537,21 +469,89 @@
 			"type":"VEC3"
 		},
 		{
+			"bufferView":21,
+			"componentType":5126,
+			"count":7304,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":22,
+			"componentType":5126,
+			"count":7304,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":23,
+			"componentType":5123,
+			"count":21324,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":24,
+			"componentType":5126,
+			"count":4845,
+			"max":[
+				147.75,
+				18.174999237060547,
+				108.75
+			],
+			"min":[
+				57.25,
+				-3.9000000953674316,
+				8
+			],
+			"type":"VEC3"
+		},
+		{
+			"bufferView":25,
+			"componentType":5126,
+			"count":4845,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":26,
+			"componentType":5126,
+			"count":4845,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":27,
+			"componentType":5123,
+			"count":9903,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":28,
+			"componentType":5126,
+			"count":5408,
+			"max":[
+				145.30999755859375,
+				19.75,
+				112.5
+			],
+			"min":[
+				8.351943016052246,
+				-0.8999999761581421,
+				7.5
+			],
+			"type":"VEC3"
+		},
+		{
 			"bufferView":29,
 			"componentType":5126,
-			"count":1584,
+			"count":5408,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":30,
 			"componentType":5126,
-			"count":1584,
+			"count":5408,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":31,
 			"componentType":5123,
-			"count":2520,
+			"count":16800,
 			"type":"SCALAR"
 		}
 	],
@@ -654,104 +654,104 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":14112,
+			"byteLength":8064,
 			"byteOffset":174396,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":14112,
-			"byteOffset":188508,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":9408,
-			"byteOffset":202620,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":3576,
-			"byteOffset":212028,
-			"target":34963
-		},
-		{
-			"buffer":0,
 			"byteLength":8064,
-			"byteOffset":215604,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":8064,
-			"byteOffset":223668,
+			"byteOffset":182460,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":5376,
-			"byteOffset":231732,
+			"byteOffset":190524,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2376,
-			"byteOffset":237108,
+			"byteOffset":195900,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":22176,
-			"byteOffset":239484,
+			"byteLength":87648,
+			"byteOffset":198276,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":22176,
-			"byteOffset":261660,
+			"byteLength":87648,
+			"byteOffset":285924,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":14784,
-			"byteOffset":283836,
+			"byteLength":58432,
+			"byteOffset":373572,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5592,
-			"byteOffset":298620,
+			"byteLength":42648,
+			"byteOffset":432004,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":19008,
-			"byteOffset":304212,
+			"byteLength":58140,
+			"byteOffset":474652,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":19008,
-			"byteOffset":323220,
+			"byteLength":58140,
+			"byteOffset":532792,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":12672,
-			"byteOffset":342228,
+			"byteLength":38760,
+			"byteOffset":590932,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5040,
-			"byteOffset":354900,
+			"byteLength":19806,
+			"byteOffset":629692,
+			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteLength":64896,
+			"byteOffset":649500,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":64896,
+			"byteOffset":714396,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":43264,
+			"byteOffset":779292,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":33600,
+			"byteOffset":822556,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":359940,
+			"byteLength":856156,
 			"uri":"kestrel_lock_greybox.bin"
 		}
 	]

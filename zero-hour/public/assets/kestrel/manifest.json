@@ -3,7 +3,7 @@
   "milestone": "M1.4",
   "mapId": "kestrel-lock",
   "name": "Kestrel Lock \u2014 competitive-map greybox",
-  "assetOrigin": "Original project-authored Blender geometry",
+  "assetOrigin": "Original Blender geometry plus retained CC0 Poly Haven prop meshes",
   "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
   "playable": false,
   "collisionData": "kestrel_lock_collision.json",
@@ -32,7 +32,7 @@
       "blendSource": "kestrel_lock_greybox.blend",
       "meshCount": 8,
       "primitiveDrawCalls": 8,
-      "triangleCount": 5270,
+      "triangleCount": 18911,
       "materialNames": [
         "Concrete",
         "Floor",
@@ -47,7 +47,42 @@
       "routeNodeCount": 22,
       "routeEdgeCount": 29,
       "referencedImages": 0,
-      "license": "Original project-authored geometry; no third-party models or image assets"
+      "license": "Original project geometry plus CC0 1.0 Universal Poly Haven prop meshes; no runtime external images",
+      "integratedProps": [
+        {
+          "slug": "utility_box_02",
+          "name": "Utility Box 02",
+          "author": "James Ray Cock",
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/utility_box_02",
+          "sourceGltf": "public/assets/m07/utility_box_02/utility_box_02.gltf",
+          "triangleCount": 6268,
+          "runtimeMaterial": "PaintedMetal",
+          "collisionTagged": false
+        },
+        {
+          "slug": "fire_alarm",
+          "name": "Fire Alarm",
+          "author": "Slinc",
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/fire_alarm",
+          "sourceGltf": "public/assets/m07/fire_alarm/fire_alarm.gltf",
+          "triangleCount": 2705,
+          "runtimeMaterial": "Warning",
+          "collisionTagged": false
+        },
+        {
+          "slug": "security_light",
+          "name": "Security Light",
+          "author": "Maximilian Schuster",
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/security_light",
+          "sourceGltf": "public/assets/m07/security_light/security_light.gltf",
+          "triangleCount": 4668,
+          "runtimeMaterial": "Metal",
+          "collisionTagged": false
+        }
+      ]
     }
   ]
 }

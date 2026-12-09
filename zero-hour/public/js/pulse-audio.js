@@ -92,6 +92,21 @@ export class PulseAudio {
     return true;
   }
 
+  playRecharge() {
+    const context = this.getContext();
+    if (!context) return false;
+    const startAt = context.currentTime;
+    rampTone(context, {
+      startAt, startFrequency: 540, endFrequency: 760,
+      duration: 0.07, peak: 0.12, type: 'sine', volume: this.volume
+    });
+    rampTone(context, {
+      startAt: startAt + 0.075, startFrequency: 760, endFrequency: 980,
+      duration: 0.085, peak: 0.15, type: 'sine', volume: this.volume
+    });
+    return true;
+  }
+
   playDamageAlert() {
     const context = this.getContext();
     if (!context) return false;

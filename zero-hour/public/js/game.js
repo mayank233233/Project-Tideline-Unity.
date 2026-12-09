@@ -1,6 +1,7 @@
 import { InputController } from './input.js';
 import { createPulseEmitter } from './pulse-emitter.js';
 import { PulseAudio } from './pulse-audio.js';
+import { ArcPulseTargeting, calculateFocusScale } from './arc-pulse-targeting.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
 import { FixedStepClock } from './fixed-step-clock.js';
@@ -244,6 +245,7 @@ async function startGameClient() {
     : new BABYLON.Vector3(0, 1.65, 7.5));
   scene.activeCamera = camera;
   const pulseEmitter = createPulseEmitter({ BABYLON, scene, camera });
+  const pulseTargeting = new ArcPulseTargeting({ scene, camera, maxDistance: 28 });
   const pulseAudio = new PulseAudio();
   window.addEventListener('pagehide', () => pulseAudio.dispose(), { once: true });
 
@@ -263,7 +265,8 @@ async function startGameClient() {
     environmentVersion, renderScale, captureMode,
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
-    pulseEmitterLoaded: Boolean(pulseEmitter), pulseAudioAvailable: pulseAudio.available,
+    pulseEmitterLoaded: Boolean(pulseEmitter), pulseTargetingReady: Boolean(pulseTargeting),
+    pulseAudioAvailable: pulseAudio.available,
     renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
     captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (isDuel ? [0, 1.65, -12.5] : (captureMode ? [-37, 1.65, 60] : [-12, 1.65, 60])) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (isDuel ? (captureMode ? Math.PI / 2 : Math.PI) : (captureMode ? Math.PI / 2 : Math.PI)) : 0, cameraFov: 1.08, renderScale }
   };
@@ -355,7 +358,9 @@ async function startGameClient() {
     fpsStart: performance.now(),
     frameCount: 0,
     frameSamples: [],
-    toastUntil: 0
+    toastUntil: 0,
+    movementSpeed: 0,
+    rechargeFeedbackAt: 0
   };
   const network = {
     socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
@@ -1034,10 +1039,10 @@ async function startGameClient() {
       }, scene);
       ring.position.set(p[0], p[1], p[2] + 0.07);
     }
-    mesh.isPickable = false;
+    mesh.isPickable = true;
     ring.material = ringMaterial;
     ring.isPickable = false;
-    return { x: p[0], y: p[1], z: p[2], active: true, respawn: 0, phase: i * 0.9, mesh, ring };
+    return { x: p[0], y: p[1], z: p[2], radius: 0.48, active: true, respawn: 0, phase: i * 0.9, mesh, ring };
   });
 
   function collectRuntimeSceneProfile() {
@@ -1162,30 +1167,17 @@ async function startGameClient() {
       }
       network.fireSequence = sequence;
       socket.send(payload);
+      state.rechargeFeedbackAt = now + 260;
       pulseEmitter.discharge();
       pulseAudio.playDischarge();
       say('PULSE DISCHARGED', 350);
       return;
     }
+    state.rechargeFeedbackAt = now + 260;
     pulseEmitter.discharge();
     pulseAudio.playDischarge();
-    const origin = [camera.position.x, camera.position.y, camera.position.z];
-    const cp = Math.cos(input.pitch);
-    const dir = [Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp];
-    let hit = null;
-    let best = Infinity;
-    for (const target of targets) {
-      if (!target.active) continue;
-      const to = [target.x - origin[0], target.y - origin[1], target.z - origin[2]];
-      const along = to[0] * dir[0] + to[1] * dir[1] + to[2] * dir[2];
-      if (along <= 0 || along > 28) continue;
-      const distanceSquared = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
-      const perpendicularSquared = Math.max(0, distanceSquared - along * along);
-      if (perpendicularSquared <= 0.56 * 0.56 && along < best) {
-        hit = target;
-        best = along;
-      }
-    }
+    const hitResult = pulseTargeting.pick(targets, state.movementSpeed);
+    const hit = hitResult ? hitResult.target : null;
     if (hit) {
       hit.active = false;
       hit.respawn = now + 2100;
@@ -1496,6 +1488,17 @@ async function startGameClient() {
       entry.root.position.z = sample.z;
       entry.root.rotation.y = isKestrel ? -sample.yaw : sample.yaw;
     }
+    const movementInput = state.playing && !state.paused
+      ? input.getMovement()
+      : { forward: 0, strafe: 0 };
+    const commandedSpeed = Math.min(4, Math.hypot(movementInput.forward, movementInput.strafe) * 4);
+    const focusBlend = dt > 0 ? 1 - Math.exp(-dt / 0.09) : 0;
+    state.movementSpeed += (commandedSpeed - state.movementSpeed) * focusBlend;
+    const crosshair = $('crosshair');
+    if (crosshair) {
+      crosshair.style.transform = 'translate(-50%,-50%) scale(' +
+        calculateFocusScale(state.movementSpeed).toFixed(3) + ')';
+    }
     const pitchCos = Math.cos(input.pitch);
     const lookDirection = new BABYLON.Vector3(
       (isKestrel ? -1 : 1) * Math.sin(input.yaw) * pitchCos,
@@ -1515,6 +1518,10 @@ async function startGameClient() {
         target.mesh.position.y = target.y + bob;
         if (environmentVersion === 'm09') target.ring.position.y = target.y + bob;
       }
+    }
+    if (state.rechargeFeedbackAt > 0 && now >= state.rechargeFeedbackAt) {
+      pulseAudio.playRecharge();
+      state.rechargeFeedbackAt = 0;
     }
     if (now - state.lastShot > 260) $('charge-fill')?.style && ($('charge-fill').style.transform = 'scaleX(1)');
     if (now > state.toastUntil) toast.textContent = '';

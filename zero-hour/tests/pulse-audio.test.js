@@ -45,6 +45,7 @@ test('audio safely reports unavailable when the browser has no Web Audio API', (
   assert.equal(audio.available, false);
   assert.equal(audio.playDischarge(), false);
   assert.equal(audio.playHitConfirm(), false);
+  assert.equal(audio.playRecharge(), false);
   assert.equal(audio.playDamageAlert(), false);
 });
 
@@ -76,4 +77,14 @@ test('hit confirmation and incoming-hit alert each schedule distinct UI tones', 
   assert.equal(context.oscillators.length, 4);
   assert.ok(context.oscillators[1].startedAt > context.oscillators[0].startedAt);
   assert.ok(context.oscillators[3].startedAt > context.oscillators[2].startedAt);
+});
+
+test('charge-ready feedback schedules a short two-tone synthetic chime', () => {
+  FakeAudioContext.instances.length = 0;
+  const audio = new PulseAudio({ AudioContextClass: FakeAudioContext });
+  assert.equal(audio.playRecharge(), true);
+  const context = FakeAudioContext.instances[0];
+  assert.equal(context.oscillators.length, 2);
+  assert.ok(context.oscillators[1].startedAt > context.oscillators[0].startedAt);
+  assert.ok(context.oscillators.every(node => node.stoppedAt > node.startedAt));
 });

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   ArcPulseTargeting,
   calculateAccuracyRadius,
-  calculateFocusScale
+  calculateFocusScale,
+  calculateHorizontalFocusSpeed
 } from '../public/js/arc-pulse-targeting.js';
 
 const mesh = { position: { x: 0, y: 2, z: -8 } };
@@ -77,8 +78,8 @@ test('invalid construction and accuracy parameters fail explicitly', () => {
   assert.throws(() => calculateFocusScale(0, 0), /invalid Arc Pulse focus/);
 });
 
-test('focus accuracy uses measured horizontal displacement, not movement-button intent', async () => {
-  const { calculateHorizontalFocusSpeed: measure } = await import('../public/js/arc-pulse-targeting.js');
+test('focus accuracy uses measured horizontal displacement, not movement-button intent', () => {
+  const measure = calculateHorizontalFocusSpeed;
   assert.equal(measure({ x: 0, z: 0 }, { x: 0, z: 0 }, 0.05), 0);
   assert.equal(measure({ x: 0, z: 0 }, { x: 0.1, z: 0 }, 0.05), 2);
   assert.equal(measure({ x: 0, z: 0 }, { x: 0.2, z: 0 }, 0.05), 4);

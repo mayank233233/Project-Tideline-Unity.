@@ -1482,15 +1482,18 @@ async function startGameClient() {
       entry.root.rotation.y = isKestrel ? -sample.yaw : sample.yaw;
     }
     const focusDeltaSeconds = frameElapsedMs / 1000;
-    const measuredSpeed = calculateHorizontalFocusSpeed(
-      { x: state.focusLastX, z: state.focusLastZ },
-      { x: camera.position.x, z: camera.position.z },
-      focusDeltaSeconds
-    );
+    const hasFocusSample = state.focusPositionReady;
+    const measuredSpeed = hasFocusSample
+      ? calculateHorizontalFocusSpeed(
+        { x: state.focusLastX, z: state.focusLastZ },
+        { x: camera.position.x, z: camera.position.z },
+        focusDeltaSeconds
+      )
+      : 0;
     state.focusLastX = camera.position.x;
     state.focusLastZ = camera.position.z;
     state.focusPositionReady = true;
-    const stableFocusSpeed = state.focusPositionReady ? measuredSpeed : 0;
+    const stableFocusSpeed = hasFocusSample ? measuredSpeed : 0;
     const focusBlend = focusDeltaSeconds > 0 && focusDeltaSeconds <= 0.15
       ? 1 - Math.exp(-focusDeltaSeconds / 0.09)
       : 1;

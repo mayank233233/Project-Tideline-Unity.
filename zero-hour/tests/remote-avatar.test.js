@@ -80,7 +80,7 @@ test('remote avatar falls back to component meshes when merging is unavailable',
   const root = createRemoteAvatarModel({
     BABYLON, scene: {}, id: 'fallback', bodyMaterial: {}, headMaterial: {}
   });
-  assert.equal(merged.length, 2);
+  assert.equal(merged.length, 0, 'the fallback path does not call MergeMeshes');
   assert.equal(created.filter(part => part.parent === root).length, 10);
   assert.ok(created.every(part => part.isPickable === false));
 });

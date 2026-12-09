@@ -21,7 +21,10 @@ class FakeMeshBuilder {
   static CreateTorus(name,options) { return this.make('torus',name,options); }
   static CreateSphere(name,options) { return this.make('sphere',name,options); }
 }
-class FakeColor3 { constructor(r,g,b){this.r=r;this.g=g;this.b=b;} }
+class FakeColor3 {
+  constructor(r,g,b){this.r=r;this.g=g;this.b=b;}
+  set(r,g,b){this.r=r;this.g=g;this.b=b;}
+}
 const fakeBabylon={
   TransformNode:FakeTransformNode, StandardMaterial:FakeMaterial, MeshBuilder:FakeMeshBuilder,
   Color3:FakeColor3

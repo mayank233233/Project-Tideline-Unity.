@@ -1,4 +1,6 @@
 import { InputController } from './input.js';
+import { createPulseEmitter } from './pulse-emitter.js';
+import { PulseAudio } from './pulse-audio.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
 import { FixedStepClock } from './fixed-step-clock.js';
@@ -241,6 +243,9 @@ async function startGameClient() {
     ? new BABYLON.Vector3(camera.position.x, 1.65, camera.position.z + 1)
     : new BABYLON.Vector3(0, 1.65, 7.5));
   scene.activeCamera = camera;
+  const pulseEmitter = createPulseEmitter({ BABYLON, scene, camera });
+  const pulseAudio = new PulseAudio();
+  window.addEventListener('pagehide', () => pulseAudio.dispose(), { once: true });
 
   const ambient = new BABYLON.HemisphericLight('soft-ambient', new BABYLON.Vector3(-0.35, 1, 0.25), scene);
   // Shared, restrained directional contrast for both comparison scenes.
@@ -258,6 +263,7 @@ async function startGameClient() {
     environmentVersion, renderScale, captureMode,
     m08AssetsLoaded: false, m08AssetCount: 0, m08ModuleCount: 0, m08TriangleCount: 0,
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
+    pulseEmitterLoaded: Boolean(pulseEmitter), pulseAudioAvailable: pulseAudio.available,
     renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
     captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (isDuel ? [0, 1.65, -12.5] : (captureMode ? [-37, 1.65, 60] : [-12, 1.65, 60])) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (isDuel ? (captureMode ? Math.PI / 2 : Math.PI) : (captureMode ? Math.PI / 2 : Math.PI)) : 0, cameraFov: 1.08, renderScale }
   };
@@ -822,6 +828,7 @@ async function startGameClient() {
           return;
         }
         if (message.targetId === network.playerId && hit) {
+          pulseAudio.playDamageAlert();
           network.health = message.health;
           network.alive = !message.eliminated;
           const healthReadout = $('player-health');
@@ -831,6 +838,7 @@ async function startGameClient() {
             : 'HIT RECEIVED · HP ' + message.health, 1100);
         } else if (message.shooterId === network.playerId) {
           if (hit) {
+            pulseAudio.playHitConfirm();
             $('hit-marker').classList.remove('show');
             void $('hit-marker').offsetWidth;
             $('hit-marker').classList.add('show');
@@ -1154,9 +1162,13 @@ async function startGameClient() {
       }
       network.fireSequence = sequence;
       socket.send(payload);
+      pulseEmitter.discharge();
+      pulseAudio.playDischarge();
       say('PULSE DISCHARGED', 350);
       return;
     }
+    pulseEmitter.discharge();
+    pulseAudio.playDischarge();
     const origin = [camera.position.x, camera.position.y, camera.position.z];
     const cp = Math.cos(input.pitch);
     const dir = [Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp];

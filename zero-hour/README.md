@@ -35,6 +35,8 @@ Open `http://127.0.0.1:8080` for the industrial practice range, `http://127.0.0.
 - `Esc`: release Pointer Lock / pause
 - Touch devices: left virtual joystick, right-side drag-look, and FIRE button
 
+The current presentation pass adds a camera-mounted, low-poly Arc Pulse focus device. Its discharge, hit-confirmation and incoming-hit cues are synthesized with the Web Audio API; they are intentionally fictional electronic effects, not recordings or recreations of real firearms. The presentation layer does not change the server's cooldown, aim validation, hit resolution or damage rules.
+
 The camera's vertical input sign is inverted exactly once in `InputController.applyMouseDelta()`. Pointer Lock and right-mouse fallback share the same sensitivity and pitch clamp. Touch movement is combined with keyboard movement; touch look uses the same look-delta path. Input state is cleared on focus loss, tab visibility loss, pause and disconnect. The touch FIRE button currently invokes the local pulse interaction; it is not server-authoritative multiplayer weapon or damage logic.
 
 ## M0.3 renderer and environment

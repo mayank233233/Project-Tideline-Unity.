@@ -228,6 +228,13 @@ async function runMobileClientSmoke(cdp) {
       'Mobile controls and nine remote players in shared session'
     );
 
+    const remoteAvatarModels = await waitForValue(cdp,
+      '(() => { const scene=window.__zeroHour?.scene; if (!scene) return null; const meshes=scene.meshes.filter(mesh => mesh.parent?.name?.startsWith("remote-player-")); const roots=[...new Set(meshes.map(mesh => mesh.parent))]; return { rootCount:roots.length, meshCount:meshes.length, perRoot:roots.map(root => ({ name:root.name, body:meshes.filter(mesh => mesh.parent===root && mesh.name.startsWith("remote-body-")).length, head:meshes.filter(mesh => mesh.parent===root && mesh.name.startsWith("remote-head-")).length })) }; })()',
+      value => value && value.rootCount === 9 &&
+        value.perRoot.every(root => root.body >= 1 && root.head >= 1),
+      'Nine remote avatars with body and head assemblies in the Babylon scene'
+    );
+
     const movePoint = await evaluate(cdp,
       '(() => { const r=document.getElementById("touch-move-zone").getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()');
     const beforeMove = controls.predicted;

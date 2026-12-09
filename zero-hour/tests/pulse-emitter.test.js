@@ -14,7 +14,7 @@ class FakeMaterial {
 class FakeMeshBuilder {
   static calls=[];
   static make(kind,name,options) {
-    const mesh={kind,name,options,parent:null,position:{set(){}},material:null,isPickable:true};
+    const mesh={kind,name,options,parent:null,position:{set(){}},rotation:{x:0,y:0,z:0,set(){}},material:null,isPickable:true};
     this.calls.push(mesh); return mesh;
   }
   static CreateBox(name,options) { return this.make('box',name,options); }
@@ -45,10 +45,13 @@ test('Arc Pulse view model starts hidden and contains only compact abstract geom
   assert.equal(FakeMeshBuilder.calls.some(x=>x.kind==='sphere'),true);
   assert.equal(FakeMeshBuilder.calls.some(x=>x.kind==='box'),true);
   assert.equal(FakeMeshBuilder.calls.some(x=>x.kind==='lines'),false,'no long screen-spanning line cage');
+  assert.equal(FakeMeshBuilder.calls.length,3,'view model stays within a three-mesh budget');
   const ring=FakeMeshBuilder.calls.find(x=>x.name==='arc-pulse-focus-ring');
   const core=FakeMeshBuilder.calls.find(x=>x.name==='arc-pulse-energy-core');
   assert.equal(ring.options.diameter,0.27);
+  assert.equal(ring.rotation.x,Math.PI/2,'focus ring faces the first-person camera');
   assert.equal(core.options.diameter,0.085);
+  assert.ok(core.position.z > 0.15,'energy core sits in front of the housing');
   emitter.setVisible(true); assert.equal(emitter.root.enabled,true);
   emitter.setVisible(false); assert.equal(emitter.root.enabled,false);
   emitter.discharge(); callbacks[0]();

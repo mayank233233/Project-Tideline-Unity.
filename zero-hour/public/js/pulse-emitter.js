@@ -30,27 +30,14 @@ export function createPulseEmitter({ BABYLON, scene, camera }) {
   housing.material = frameMaterial;
   housing.isPickable = false;
 
-  const leftCoil = BABYLON.MeshBuilder.CreateBox('arc-pulse-left-coil', {
-    width: 0.055, height: 0.115, depth: 0.18
-  }, scene);
-  leftCoil.parent = root;
-  leftCoil.position.set(-0.19, 0, -0.025);
-  leftCoil.material = frameMaterial;
-  leftCoil.isPickable = false;
-
-  const rightCoil = BABYLON.MeshBuilder.CreateBox('arc-pulse-right-coil', {
-    width: 0.055, height: 0.115, depth: 0.18
-  }, scene);
-  rightCoil.parent = root;
-  rightCoil.position.set(0.19, 0, -0.025);
-  rightCoil.material = frameMaterial;
-  rightCoil.isPickable = false;
-
   const focusRing = BABYLON.MeshBuilder.CreateTorus('arc-pulse-focus-ring', {
     diameter: 0.27, thickness: 0.032, tessellation: 18
   }, scene);
   focusRing.parent = root;
-  focusRing.position.z = 0.105;
+  focusRing.position.z = 0.15;
+  // Babylon's torus lies in its local XZ plane by default. Rotate it onto
+  // the camera-facing XY plane so it reads as a focus ring, not an edge-on bar.
+  focusRing.rotation.x = Math.PI / 2;
   focusRing.material = frameMaterial;
   focusRing.isPickable = false;
 
@@ -58,17 +45,10 @@ export function createPulseEmitter({ BABYLON, scene, camera }) {
     diameter: 0.085, segments: 8
   }, scene);
   core.parent = root;
-  core.position.z = 0.12;
+  // Keep the energy core in front of the housing's near face.
+  core.position.z = 0.185;
   core.material = coreMaterial;
   core.isPickable = false;
-
-  const lowerMarker = BABYLON.MeshBuilder.CreateBox('arc-pulse-lower-indicator', {
-    width: 0.075, height: 0.012, depth: 0.018
-  }, scene);
-  lowerMarker.parent = root;
-  lowerMarker.position.set(0, -0.095, -0.01);
-  lowerMarker.material = coreMaterial;
-  lowerMarker.isPickable = false;
 
   let flashUntil = 0;
   const clock = () => typeof performance !== 'undefined' ? performance.now() : Date.now();

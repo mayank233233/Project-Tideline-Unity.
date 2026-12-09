@@ -4,16 +4,16 @@
  * Uses the same authored surface and blocker indexes on server and client.
  * The legacy 2D training-range movement module is intentionally untouched.
  *
- * Collision is resolved in bounded horizontal substeps, X then Z, allowing
- * wall sliding and preventing ordinary-speed tunnelling. This is not a
- * mathematically continuous capsule sweep; callers must use the fixed 20 Hz
- * simulation step and the configured displacement bound.
+ * Blocker collision uses a continuous horizontal circle-vs-oriented-box sweep
+ * for each axis-separated substep. X-then-Z resolution preserves wall sliding;
+ * authored floor-height transitions remain sampled at bounded substeps.
  */
 import {
   buildKestrelSurfaceIndex,
   buildKestrelBlockerIndex,
   sampleKestrelWalkableHeight,
-  isKestrelPlayerOverlappingBlocker
+  isKestrelPlayerOverlappingBlocker,
+  sweepKestrelPlayerBlockers
 } from './kestrel-collision.js';
 
 export const KESTREL_MOVE_SPEED = 4;
@@ -93,19 +93,28 @@ export function stepKestrelMovement(position, movement, yaw, deltaSeconds,
   let z = position.z;
   let y = startY;
 
-  for (let i = 0; i < steps; i++) {
-    const nextX = x + stepX;
-    const floorX = canOccupy(surfaceIndex, blockerIndex, nextX, y, z, options);
-    if (floorX !== null) {
+  const moveAxis = (deltaX, deltaZ) => {
+    if (Math.abs(deltaX) + Math.abs(deltaZ) <= 1e-12) return;
+    const hitTime = sweepKestrelPlayerBlockers(
+      blockerIndex, x, y, z, deltaX, deltaZ, options.radius, options.height
+    );
+    const distance = Math.hypot(deltaX, deltaZ);
+    const safeFraction = hitTime === null
+      ? 1
+      : Math.max(0, hitTime - Math.min(1e-4, distance * 0.25) / distance);
+    const nextX = x + deltaX * safeFraction;
+    const nextZ = z + deltaZ * safeFraction;
+    const nextY = canOccupy(surfaceIndex, blockerIndex, nextX, y, nextZ, options);
+    if (nextY !== null) {
       x = nextX;
-      y = floorX;
-    }
-    const nextZ = z + stepZ;
-    const floorZ = canOccupy(surfaceIndex, blockerIndex, x, y, nextZ, options);
-    if (floorZ !== null) {
+      y = nextY;
       z = nextZ;
-      y = floorZ;
     }
+  };
+
+  for (let i = 0; i < steps; i++) {
+    moveAxis(stepX, 0);
+    moveAxis(0, stepZ);
   }
   return { x, y, z };
 }

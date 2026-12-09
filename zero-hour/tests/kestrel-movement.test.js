@@ -87,3 +87,19 @@ test('Kestrel player collision rejects malformed and duplicate player states', (
     { id: 'b', x: NaN, y: 0, z: 0 }
   ]), TypeError);
 });
+
+
+test('Kestrel movement continuously stops before a thin blocker under a long fixed-step displacement', () => {
+  const surface = flatSurface(-10, 10);
+  const block = blockers([{
+    name: 'thin sweep wall', center: [0, 0.9, 0], halfExtents: [0.05, 0.9, 1], yaw: 0
+  }]);
+  const result = stepKestrelMovement(
+    { x: -2, y: 0, z: 0 },
+    { forward: 1, strafe: 0 }, Math.PI / 2, 0.05, surface, block,
+    { speed: 100 }
+  );
+  assert.ok(result);
+  assert.ok(result.x < -0.35 && result.x > -0.351,
+    'player centre should stop just outside the wall plus capsule radius');
+});

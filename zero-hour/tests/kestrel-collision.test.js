@@ -6,6 +6,7 @@ import {
   buildKestrelSurfaceIndex,
   isKestrelPlayerOverlappingBlocker,
   sampleKestrelWalkableHeight,
+  sweepKestrelPlayerBlockers,
   validateKestrelBlockerData,
   validateKestrelCollisionData
 } from '../public/shared/kestrel-collision.js';
@@ -119,4 +120,48 @@ test('blocker validation rejects non-finite and non-positive extents', () => {
     boxCount: 1
   };
   assert.throws(() => validateKestrelBlockerData(invalid), TypeError);
+});
+
+
+test('continuous blocker sweep stops at a thin wall without tunnelling', () => {
+  const index = buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'thin wall', center: [0, 1, 0], halfExtents: [0.05, 1, 0.2], yaw: 0 }]
+  });
+  const hit = sweepKestrelPlayerBlockers(index, -2, 0, 0, 4, 0, 0.3, 1.8);
+  assert.ok(Math.abs(hit - 0.4125) < 1e-9);
+  assert.equal(sweepKestrelPlayerBlockers(index, -2, 3, 0, 4, 0, 0.3, 1.8), null,
+    'vertically separated motion must pass');
+});
+
+test('continuous blocker sweep handles rotated boxes and rejects a rounded-corner graze', () => {
+  const rotated = buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'rotated thin wall', center: [0, 1, 0], halfExtents: [2, 1, 0.1], yaw: Math.PI / 2 }]
+  });
+  const hit = sweepKestrelPlayerBlockers(rotated, -2, 0, 0, 4, 0, 0.3, 1.8);
+  assert.ok(Math.abs(hit - 0.4) < 1e-9);
+
+  const corner = buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'corner wall', center: [0, 1, 0], halfExtents: [0.05, 1, 0.2], yaw: 0 }]
+  });
+  assert.equal(sweepKestrelPlayerBlockers(corner, -2, 0, 0.5001, 4, 0, 0.3, 1.8), null,
+    'a path outside the rounded corner radius must not produce a false hit');
+});
+
+test('continuous blocker sweep validates its input contract', () => {
+  const index = buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 0, boxes: []
+  });
+  assert.equal(sweepKestrelPlayerBlockers(index, 0, 0, 0, 1, 0), null);
+  assert.throws(() => sweepKestrelPlayerBlockers(index, 0, 0, 0, Infinity, 0), RangeError);
 });

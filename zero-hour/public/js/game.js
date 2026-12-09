@@ -1,6 +1,7 @@
 import { InputController } from './input.js';
 import { createPulseEmitter } from './pulse-emitter.js';
 import { PulseAudio } from './pulse-audio.js';
+import { createRemoteAvatarModel } from './remote-avatar.js';
 import { ArcPulseTargeting, calculateFocusScale } from './arc-pulse-targeting.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
@@ -398,23 +399,12 @@ async function startGameClient() {
     network.remotePlayers.clear();
   }
   function createRemotePlayer(id, team) {
-    const root = new BABYLON.TransformNode('remote-player-' + id, scene);
-    const body = BABYLON.MeshBuilder.CreateCapsule('remote-body-' + id, {
-      height: 1.45, radius: 0.27, tessellation: 8, subdivisions: 1
-    }, scene);
-    body.parent = root;
-    body.position.y = 0.83;
-    body.material = isKestrel
+    const bodyMaterial = isKestrel
       ? (team === 'attackers' ? remoteAttackerMaterial : remoteDefenderMaterial)
       : remoteBodyMaterial;
-    body.isPickable = false;
-    const head = BABYLON.MeshBuilder.CreateSphere('remote-head-' + id, {
-      diameter: 0.42, segments: 8
-    }, scene);
-    head.parent = root;
-    head.position.y = 1.68;
-    head.material = remoteHeadMaterial;
-    head.isPickable = false;
+    const root = createRemoteAvatarModel({
+      BABYLON, scene, id, bodyMaterial, headMaterial: remoteHeadMaterial
+    });
     return { root, snapshots: new SnapshotBuffer({ delayMs: 100, maxSamples: 8 }), sample: {} };
   }
   function rejectNetworkSnapshot(reason) {

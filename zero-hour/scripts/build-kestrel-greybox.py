@@ -2,6 +2,7 @@
 """Build Kestrel Lock and verify that Blender produced the expected assets."""
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -12,9 +13,22 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build-kestrel-greybox-blender.py"
 RUNTIME_DIR = ROOT / "public" / "assets" / "kestrel"
 BLEND_PATH = ROOT / "source-assets" / "m1.4" / "kestrel_lock_greybox.blend"
+COLLISION_PATHS = (
+    RUNTIME_DIR / "kestrel_lock_collision.json",
+    RUNTIME_DIR / "kestrel_lock_blockers.json",
+)
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main() -> int:
+    missing_baselines = [str(path) for path in COLLISION_PATHS if not path.is_file()]
+    if missing_baselines:
+        raise RuntimeError("Kestrel visual rebuild requires committed collision baselines: " + ", ".join(missing_baselines))
+    collision_baselines = {path.name: sha256(path) for path in COLLISION_PATHS}
+
     blender = shutil.which("blender")
     if not blender:
         raise RuntimeError("Blender is required to build the Kestrel Lock greybox.")
@@ -54,6 +68,20 @@ def main() -> int:
     collision = json.loads((RUNTIME_DIR / "kestrel_lock_collision.json").read_text(encoding="utf-8"))
     blockers = json.loads((RUNTIME_DIR / "kestrel_lock_blockers.json").read_text(encoding="utf-8"))
     manifest = json.loads((RUNTIME_DIR / "manifest.json").read_text(encoding="utf-8"))
+    for path in COLLISION_PATHS:
+        actual_hash = sha256(path)
+        if actual_hash != collision_baselines[path.name]:
+            raise RuntimeError("Visual-only Kestrel rebuild changed gameplay collision data: " + path.name)
+    print("ZERO_HOUR_KESTREL_COLLISION_INVARIANT " + json.dumps(collision_baselines, sort_keys=True))
+
+    expected_props = {"utility_box_02", "fire_alarm", "security_light"}
+    integrated_props = {
+        prop.get("slug") for prop in manifest.get("assets", [{}])[0].get("integratedProps", [])
+    }
+    if not expected_props.issubset(integrated_props):
+        raise RuntimeError("Kestrel build is missing required CC0 artist props: " +
+                           ", ".join(sorted(expected_props - integrated_props)))
+
     if collision.get("triangleCount") != len(collision.get("triangles", [])):
         raise RuntimeError("Kestrel collision export triangle count does not match its data.")
     if blockers.get("boxCount") != len(blockers.get("boxes", [])):

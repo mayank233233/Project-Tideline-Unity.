@@ -11,6 +11,7 @@ from pathlib import Path
 
 import bpy
 import bmesh
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYOUT_PATH = ROOT / "maps" / "kestrel-lock" / "layout.json"
@@ -32,6 +33,7 @@ MATERIAL_SPECS = {
 MATERIALS = {}
 OBJECTS = []
 BLOCKER_PROXIES = []
+INTEGRATED_PROPS = []
 
 
 def game_to_blender(point):
@@ -549,6 +551,85 @@ def build_landmarks():
 
 
 
+
+def import_cc0_visual_prop(slug, display_name, author, source_url,
+                           relative_gltf_path, position, yaw, scale, material_name):
+    """Import one retained CC0 static prop and fold it into an existing material batch."""
+    if material_name not in MATERIALS:
+        raise ValueError("Unknown Kestrel prop material: " + material_name)
+
+    gltf_path = ROOT / "public" / "assets" / "m07" / relative_gltf_path
+    if not gltf_path.is_file():
+        raise FileNotFoundError("Missing retained CC0 prop glTF: " + str(gltf_path))
+
+    before = {obj.as_pointer() for obj in bpy.data.objects}
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.ops.import_scene.gltf(filepath=str(gltf_path))
+    imported = [obj for obj in bpy.data.objects if obj.as_pointer() not in before]
+    meshes = [obj for obj in imported if obj.type == "MESH"]
+    if not meshes:
+        raise RuntimeError("CC0 prop import produced no mesh geometry: " + slug)
+
+    # Preserve full imported hierarchy transforms before detaching mesh objects.
+    mesh_world = [(obj, obj.matrix_world.copy()) for obj in meshes]
+    placement = (
+        Matrix.Translation(Vector(game_to_blender(position))) @
+        Matrix.Rotation(float(yaw), 4, "Z") @
+        Matrix.Scale(float(scale), 4)
+    )
+
+    triangle_count = 0
+    name_prefix = "CC0 " + slug.replace("_", " ")
+    for mesh_obj, world_matrix in mesh_world:
+        if not mesh_obj.data.uv_layers:
+            raise RuntimeError("CC0 prop is missing UV coordinates: " + mesh_obj.name)
+        if len(mesh_obj.data.uv_layers[0].data) != len(mesh_obj.data.loops):
+            raise RuntimeError("CC0 prop has incomplete UV coordinates: " + mesh_obj.name)
+
+        mesh_obj.data = mesh_obj.data.copy()
+        mesh_obj.data.transform(placement @ world_matrix)
+        mesh_obj.parent = None
+        mesh_obj.matrix_world = Matrix.Identity(4)
+        mesh_obj.name = name_prefix + " " + mesh_obj.name
+        mesh_obj.data.name = name_prefix + " mesh"
+
+        # One of the map's existing materials per mesh keeps the eight-batch limit.
+        mesh_obj.data.materials.clear()
+        mesh_obj.data.materials.append(MATERIALS[material_name])
+        for polygon in mesh_obj.data.polygons:
+            polygon.material_index = 0
+            triangle_count += max(0, len(polygon.vertices) - 2)
+        mesh_obj.data.update()
+        OBJECTS.append(mesh_obj)
+
+    # Imported empty parent nodes are redundant after baking world transforms.
+    for obj in imported:
+        if obj.type != "MESH":
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+    if triangle_count <= 0:
+        raise RuntimeError("CC0 prop has no triangles after import: " + slug)
+
+    INTEGRATED_PROPS.append({
+        "slug": slug,
+        "name": display_name,
+        "author": author,
+        "license": "CC0 1.0 Universal",
+        "sourceUrl": source_url,
+        "sourceGltf": "public/assets/m07/" + relative_gltf_path,
+        "triangleCount": triangle_count,
+        "runtimeMaterial": material_name,
+        "collisionTagged": False,
+    })
+    print("ZERO_HOUR_KESTREL_CC0_PROP " + json.dumps({
+        "slug": slug,
+        "meshObjects": len(meshes),
+        "triangles": triangle_count,
+        "runtimeMaterial": material_name,
+    }, sort_keys=True))
+    return triangle_count
+
+
 def build_location_art_details():
     """Add restrained, visual-only industrial architecture using the existing eight material batches."""
     detail_start = len(OBJECTS)
@@ -639,6 +720,27 @@ def build_location_art_details():
             add_box("Dam downpipe clamp " + str(index) + "_" + str(band_index),
                     (145.02, y, z), (0.48, 0.18, 0.48), "PaintedMetal")
 
+    # Artist-authored service props add scale and recognizable facility detail.
+    # Their meshes are visual-only and deliberately receive no collision tags.
+    import_cc0_visual_prop(
+        "utility_box_02", "Utility Box 02", "James Ray Cock",
+        "https://polyhaven.com/a/utility_box_02",
+        "utility_box_02/utility_box_02.gltf",
+        (124.5, 1.0, 37.02), math.pi, 1.0, "PaintedMetal"
+    )
+    import_cc0_visual_prop(
+        "fire_alarm", "Fire Alarm", "Slinc",
+        "https://polyhaven.com/a/fire_alarm",
+        "fire_alarm/fire_alarm.gltf",
+        (114.5, 3.2, 10.82), 0.0, 4.0, "Warning"
+    )
+    import_cc0_visual_prop(
+        "security_light", "Security Light", "Maximilian Schuster",
+        "https://polyhaven.com/a/security_light",
+        "security_light/security_light.gltf",
+        (131.08, 8.2, 15.4), -math.pi / 2, 1.5, "Metal"
+    )
+
     detail_objects = OBJECTS[detail_start:]
     if not detail_objects:
         raise RuntimeError("Kestrel location art pass produced no visual details.")
@@ -654,6 +756,9 @@ def build_location_art_details():
         "Switch court upper busbar",
         "Flood drain high-level service pipe",
         "Dam face vertical stiffener",
+        "CC0 utility box 02",
+        "CC0 fire alarm",
+        "CC0 security light",
     )
     missing = [prefix for prefix in required
                if not any(obj.name.startswith(prefix) for obj in detail_objects)]
@@ -662,6 +767,7 @@ def build_location_art_details():
     print("ZERO_HOUR_KESTREL_ART " + json.dumps({
         "visualDetailObjects": len(detail_objects),
         "materialBatches": len(MATERIALS),
+        "integratedProps": [prop["slug"] for prop in INTEGRATED_PROPS],
         "collisionTaggedDetails": 0,
         "categories": ["Turbine Hall", "Transformer Court", "Flood Drain", "Spillway Control"],
     }, sort_keys=True))
@@ -821,7 +927,7 @@ def export_scene(layout, batches):
                 missing_uv_primitives.append(mesh.get("name", "unnamed"))
     if missing_uv_primitives:
         raise RuntimeError("Kestrel glTF primitives are missing TEXCOORD_0: " + ", ".join(missing_uv_primitives))
-    if not 1000 <= triangles <= 65000 or primitive_count > 8:
+    if not 1000 <= triangles <= 40000 or primitive_count > 8:
         raise RuntimeError("Kestrel greybox static budget exceeded: " +
                            str(triangles) + " triangles / " + str(primitive_count) + " primitives.")
     if gltf.get("images"):
@@ -832,7 +938,7 @@ def export_scene(layout, batches):
         "milestone": "M1.4",
         "mapId": layout["id"],
         "name": "Kestrel Lock — competitive-map greybox",
-        "assetOrigin": "Original project-authored Blender geometry",
+        "assetOrigin": "Original Blender geometry plus retained CC0 Poly Haven prop meshes",
         "runtimeRenderer": "Babylon.js 9.38.1 / WebGL 1",
         "playable": False,
         "collisionData": "kestrel_lock_collision.json",
@@ -861,7 +967,8 @@ def export_scene(layout, batches):
             "routeNodeCount": len(layout["nodes"]),
             "routeEdgeCount": len(layout["edges"]),
             "referencedImages": 0,
-            "license": "Original project-authored geometry; no third-party models or image assets",
+            "license": "Original project geometry plus CC0 1.0 Universal Poly Haven prop meshes; no runtime external images",
+            "integratedProps": INTEGRATED_PROPS,
         }],
     }
     (RUNTIME_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -871,7 +978,8 @@ def export_scene(layout, batches):
         "This is a project-authored M1.4 static greybox preview generated from maps/kestrel-lock/layout.json.",
         "Editable source: source-assets/m1.4/kestrel_lock_greybox.blend.",
         "WebGL 1 runtime: public/assets/kestrel/kestrel_lock_greybox.gltf and its binary buffer.",
-        "No third-party models, textures, AI-generated image assets or runtime CDN dependencies are used.",
+        "Three retained CC0 1.0 Universal Poly Haven models are integrated as static geometry: Utility Box 02 (James Ray Cock), Fire Alarm (Slinc), and Security Light (Maximilian Schuster). Original artist source projects and full credits remain under source-assets/polyhaven/m07/. Runtime prop meshes use the existing eight Kestrel material families.",
+        "No additional runtime texture images or CDN dependencies are introduced by this prop pass.",
         "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative fictional pulse damage, team-wipe/time/forfeit rounds, squad scoring, authored-spawn respawns and two server-owned relay objectives. Live WebSocket tests verify attackers restore and defenders isolate both sites from test-seeded active relays; same-round attacker restore, withdrawal and defender counterplay at both sites use authoritative movement and near-site test-only spawn fixtures. Separately, CI verifies 29/29 authored route polylines and 35/35 fixed-heading production-spawn ingress cases across seven route variants. This confirms selected route access from every team spawn to both sites, not live objective play from those spawns. It is not a playable competitive match: ready-up, matchmaking and production acceptance remain unverified, while complete collision/shot-occlusion coverage is incomplete.",
         "Explicit walkable route-deck and node-plaza triangles are exported to public/assets/kestrel/kestrel_lock_collision.json.",
         "Explicit structural and cover blocker boxes are exported to public/assets/kestrel/kestrel_lock_blockers.json.",
@@ -891,6 +999,8 @@ def export_scene(layout, batches):
         "meshCount": len(gltf.get("meshes", [])),
         "primitiveDrawCalls": primitive_count,
         "triangles": triangles,
+        "integratedPropCount": len(INTEGRATED_PROPS),
+        "integratedPropTriangles": sum(prop["triangleCount"] for prop in INTEGRATED_PROPS),
         "routeNodes": len(layout["nodes"]),
         "routeEdges": len(layout["edges"]),
         "siteEntries": entry_count,

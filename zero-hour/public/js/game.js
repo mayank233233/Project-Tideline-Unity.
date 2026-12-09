@@ -1239,6 +1239,8 @@ async function startGameClient() {
     }
     state.playing = true;
     state.paused = false;
+    pulseEmitter.setVisible(true);
+    pulseAudio.unlock();
     document.body.classList.add('playing');
     menu.classList.add('hidden');
     pausePanel.classList.add('hidden');
@@ -1251,6 +1253,7 @@ async function startGameClient() {
       return;
     }
     state.paused = true;
+    pulseEmitter.setVisible(false);
     document.body.classList.remove('playing');
     input.clear();
     resetTouchMove();
@@ -1267,6 +1270,8 @@ async function startGameClient() {
   function resume() {
     if (!state.playing) return;
     state.paused = false;
+    pulseEmitter.setVisible(true);
+    pulseAudio.unlock();
     document.body.classList.add('playing');
     pausePanel.classList.add('hidden');
     canvas.focus();

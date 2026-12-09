@@ -37,6 +37,10 @@ export class PulseAudio {
     return typeof this.AudioContextClass === 'function';
   }
 
+  unlock() {
+    return Boolean(this.getContext());
+  }
+
   getContext() {
     if (!this.available) return null;
     if (!this.context) {

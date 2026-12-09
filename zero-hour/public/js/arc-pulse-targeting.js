@@ -73,3 +73,22 @@ export class ArcPulseTargeting {
     return { target, distance, radialOffset, permittedRadius };
   }
 }
+
+/**
+ * Estimate actual horizontal speed from camera/player world-position samples.
+ * Large jumps and stale samples are treated as teleports or tab suspension.
+ */
+export function calculateHorizontalFocusSpeed(previous, current, elapsedSeconds, maxSpeed = 4) {
+  if (!Number.isFinite(maxSpeed) || maxSpeed <= 0) {
+    throw new RangeError('maximum focus speed must be positive and finite');
+  }
+  if (!previous || !current ||
+      ![previous.x, previous.z, current.x, current.z].every(Number.isFinite) ||
+      !Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0.001 || elapsedSeconds > 0.15) {
+    return 0;
+  }
+  const distance = Math.hypot(current.x - previous.x, current.z - previous.z);
+  // A large discontinuity is a spawn/respawn correction, not movement velocity.
+  if (!Number.isFinite(distance) || distance > 0.75) return 0;
+  return Math.min(maxSpeed, distance / elapsedSeconds);
+}

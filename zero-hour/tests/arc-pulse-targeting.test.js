@@ -76,3 +76,16 @@ test('invalid construction and accuracy parameters fail explicitly', () => {
   assert.throws(() => calculateAccuracyRadius(0, -1), /invalid Arc Pulse accuracy/);
   assert.throws(() => calculateFocusScale(0, 0), /invalid Arc Pulse focus/);
 });
+
+test('focus accuracy uses measured horizontal displacement, not movement-button intent', async () => {
+  const { calculateHorizontalFocusSpeed: measure } = await import('../public/js/arc-pulse-targeting.js');
+  assert.equal(measure({ x: 0, z: 0 }, { x: 0, z: 0 }, 0.05), 0);
+  assert.equal(measure({ x: 0, z: 0 }, { x: 0.1, z: 0 }, 0.05), 2);
+  assert.equal(measure({ x: 0, z: 0 }, { x: 0.2, z: 0 }, 0.05), 4);
+  assert.equal(measure({ x: 0, z: 0 }, { x: 0.8, z: 0 }, 0.05), 0,
+    'spawn corrections and teleports do not register as movement');
+  assert.equal(measure({ x: 0, z: 0 }, { x: 1, z: 0 }, 0.2), 0,
+    'stale samples after a suspended tab are ignored');
+  assert.equal(measure({ x: 0, z: 0 }, { x: 0.1, z: 0 }, 0.05, 3), 2);
+  assert.throws(() => measure({ x: 0, z: 0 }, { x: 1, z: 0 }, 0.05, 0), /maximum focus speed/);
+});

@@ -190,6 +190,6 @@ The duel is being moved to a separate `duel-yard` map so the 5v5 Kestrel layout 
 
 ## M1.15 — Arcade Arc Pulse targeting feedback
 
-The training bay resolves target practice with a center-screen Babylon raycast against active target discs. While moving, a deterministic focus-stability rule tightens the valid target-disc area and the crosshair expands in proportion to movement input. This is an abstract arcade readability rule, not a simulated firearm spread pattern. The Arc Pulse does not shift camera aim or accumulate an upward spray pattern. The existing Kestrel player-vs-player action remains server-authoritative and is not changed by this practice-range targeting module.
+The training bay resolves target practice with a center-screen Babylon raycast against active target discs. While moving, a deterministic focus-stability rule tightens the valid target-disc area based on measured horizontal world-position change; the crosshair expands with actual movement, not button input. This is an abstract arcade readability rule, not a simulated firearm spread pattern. The Arc Pulse does not shift camera aim or accumulate an upward spray pattern. The existing Kestrel player-vs-player action remains server-authoritative and is not changed by this practice-range targeting module.
 
 A charge-ready two-tone cue plays after the Arc Pulse's 260 ms recharge interval. It is an energy-device recharge cue, not a magazine reload sound.

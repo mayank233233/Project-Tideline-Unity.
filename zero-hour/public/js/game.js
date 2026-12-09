@@ -2,7 +2,7 @@ import { InputController } from './input.js';
 import { createPulseEmitter } from './pulse-emitter.js';
 import { PulseAudio } from './pulse-audio.js';
 import { createRemoteAvatarModel } from './remote-avatar.js';
-import { ArcPulseTargeting, calculateFocusScale } from './arc-pulse-targeting.js';
+import { ArcPulseTargeting, calculateFocusScale, calculateHorizontalFocusSpeed } from './arc-pulse-targeting.js';
 import { SnapshotBuffer } from './snapshot-buffer.js';
 import { ClientPrediction } from './client-prediction.js';
 import { FixedStepClock } from './fixed-step-clock.js';
@@ -361,6 +361,9 @@ async function startGameClient() {
     frameSamples: [],
     toastUntil: 0,
     movementSpeed: 0,
+    focusLastX: camera.position.x,
+    focusLastZ: camera.position.z,
+    focusPositionReady: false,
     rechargeFeedbackAt: 0
   };
   const network = {
@@ -1478,12 +1481,20 @@ async function startGameClient() {
       entry.root.position.z = sample.z;
       entry.root.rotation.y = isKestrel ? -sample.yaw : sample.yaw;
     }
-    const movementInput = state.playing && !state.paused
-      ? input.getMovement()
-      : { forward: 0, strafe: 0 };
-    const commandedSpeed = Math.min(4, Math.hypot(movementInput.forward, movementInput.strafe) * 4);
-    const focusBlend = dt > 0 ? 1 - Math.exp(-dt / 0.09) : 0;
-    state.movementSpeed += (commandedSpeed - state.movementSpeed) * focusBlend;
+    const focusDeltaSeconds = frameElapsedMs / 1000;
+    const measuredSpeed = calculateHorizontalFocusSpeed(
+      { x: state.focusLastX, z: state.focusLastZ },
+      { x: camera.position.x, z: camera.position.z },
+      focusDeltaSeconds
+    );
+    state.focusLastX = camera.position.x;
+    state.focusLastZ = camera.position.z;
+    state.focusPositionReady = true;
+    const stableFocusSpeed = state.focusPositionReady ? measuredSpeed : 0;
+    const focusBlend = focusDeltaSeconds > 0 && focusDeltaSeconds <= 0.15
+      ? 1 - Math.exp(-focusDeltaSeconds / 0.09)
+      : 1;
+    state.movementSpeed += (stableFocusSpeed - state.movementSpeed) * focusBlend;
     const crosshair = $('crosshair');
     if (crosshair) {
       crosshair.style.transform = 'translate(-50%,-50%) scale(' +

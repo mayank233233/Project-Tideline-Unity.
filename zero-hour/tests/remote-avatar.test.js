@@ -19,6 +19,7 @@ class FakeMesh {
 function makeBabylon({ merge = true } = {}) {
   const created = [];
   const merged = [];
+  const outputs = [];
   const build = (kind) => (name, _options, _scene) => {
     const mesh = new FakeMesh(name);
     mesh.kind = kind;
@@ -34,6 +35,7 @@ function makeBabylon({ merge = true } = {}) {
       merged.push({ parts:[...parts], disposeSource, allow32BitsIndices });
       const result = new FakeMesh('merged');
       result.children = [...parts];
+      outputs.push(result);
       return result;
     }
   }
@@ -46,12 +48,12 @@ function makeBabylon({ merge = true } = {}) {
         CreateSphere: build('sphere')
       }
     },
-    created, merged
+    created, merged, outputs
   };
 }
 
 test('remote industrial operator is compact and merges to two meshes', () => {
-  const { BABYLON, created, merged } = makeBabylon();
+  const { BABYLON, created, merged, outputs } = makeBabylon();
   const bodyMaterial = { id: 'team' }, headMaterial = { id: 'head' };
   const root = createRemoteAvatarModel({
     BABYLON, scene: {}, id: '0123456789abcdef', bodyMaterial, headMaterial
@@ -63,9 +65,14 @@ test('remote industrial operator is compact and merges to two meshes', () => {
   assert.ok(merged.every(item => item.disposeSource && item.allow32BitsIndices));
   assert.equal(merged[0].parts.every(part => part.computeCount === 1), true);
   assert.equal(merged[1].parts.every(part => part.computeCount === 1), true);
-  assert.equal(root.children.length, 0, 'fake transform tracks attachments only when set by the Babylon runtime');
-  // Returned merged meshes are parented to the root and retain the correct team/head materials.
-  assert.equal(merged.length, 2);
+  assert.equal(outputs.length, 2);
+  assert.equal(outputs[0].name, 'remote-body-0123456789abcdef');
+  assert.equal(outputs[1].name, 'remote-head-0123456789abcdef');
+  assert.equal(outputs[0].parent, root);
+  assert.equal(outputs[1].parent, root);
+  assert.equal(outputs[0].material, bodyMaterial);
+  assert.equal(outputs[1].material, headMaterial);
+  assert.ok(outputs.every(mesh => mesh.isPickable === false));
 });
 
 test('remote avatar falls back to component meshes when merging is unavailable', () => {

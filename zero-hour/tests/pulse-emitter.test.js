@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createPulseEmitter } from '../public/js/pulse-emitter.js';
 
 class FakeTransformNode {
-  constructor(name) { this.name=name; this.children=[]; this.enabled=true; this.position={set(){}}; this.rotation={set(){}}; this.scaling={set(){}}; }
+  constructor(name) { this.name=name; this.children=[]; this.enabled=true; this.position={set(){}}; this.rotation={set(){}}; this.scaling={set(x,y,z){this.x=x;this.y=y;this.z=z;}}; }
   setEnabled(value) { this.enabled=Boolean(value); }
   dispose() { this.disposed=true; }
 }
@@ -41,6 +41,7 @@ test('Arc Pulse view model starts hidden and contains only compact abstract geom
   const emitter=createPulseEmitter({BABYLON:fakeBabylon,scene,camera});
   assert.equal(emitter.root.parent,camera);
   assert.equal(emitter.root.enabled,false,'device must not show behind the start menu');
+  assert.ok(emitter.root.scaling.x < 1,'view model is scaled down for the gameplay view');
   assert.equal(FakeMeshBuilder.calls.some(x=>x.kind==='torus'),true);
   assert.equal(FakeMeshBuilder.calls.some(x=>x.kind==='sphere'),true);
   assert.equal(FakeMeshBuilder.calls.some(x=>x.kind==='box'),true);
@@ -50,8 +51,9 @@ test('Arc Pulse view model starts hidden and contains only compact abstract geom
   const core=FakeMeshBuilder.calls.find(x=>x.name==='arc-pulse-energy-core');
   assert.equal(ring.options.diameter,0.27);
   assert.equal(ring.rotation.x,Math.PI/2,'focus ring faces the first-person camera');
+  assert.ok(ring.position.z < 0,'focus ring is on the camera-facing side of the housing');
   assert.equal(core.options.diameter,0.085);
-  assert.ok(core.position.z > 0.15,'energy core sits in front of the housing');
+  assert.ok(core.position.z < -0.20,'energy core sits in front of the housing');
   emitter.setVisible(true); assert.equal(emitter.root.enabled,true);
   emitter.setVisible(false); assert.equal(emitter.root.enabled,false);
   emitter.discharge(); callbacks[0]();

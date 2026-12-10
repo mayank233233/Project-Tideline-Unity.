@@ -331,6 +331,7 @@ export function startGraphicsCompatibilityTest() {
       linkLog: drawProbe.linkLog || '',
       drawError: sceneError === gl.NO_ERROR ? drawProbe.drawError : sceneError
     };
+    state.initialProbe = probe;
 
     if (probe.status !== 'webgl1-basic-pass') {
       displayReport(makeReport(probe, null));

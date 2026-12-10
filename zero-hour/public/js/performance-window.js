@@ -1,0 +1,140 @@
+const DEFAULT_WINDOW_MS = 60_000;
+const DEFAULT_TARGET_FPS = 30;
+const DEFAULT_MAX_SAMPLES = 8_192;
+
+function percentile(values, fraction) {
+  if (values.length === 0) return 0;
+  const ordered = values.slice().sort((a, b) => a - b);
+  const index = Math.min(ordered.length - 1, Math.floor((ordered.length - 1) * fraction));
+  return ordered[index];
+}
+
+/**
+ * Fixed-capacity, allocation-free-per-frame telemetry for the active gameplay
+ * window. Percentiles are calculated only when snapshot() is requested.
+ *
+ * Frame intervals are wall-clock measurements; renderTimeMs is Babylon's
+ * rolling CPU-side instrumentation value, not a GPU timer query.
+ */
+export class PerformanceWindow {
+  constructor({
+    windowMs = DEFAULT_WINDOW_MS,
+    targetFps = DEFAULT_TARGET_FPS,
+    maxSamples = DEFAULT_MAX_SAMPLES
+  } = {}) {
+    if (!Number.isFinite(windowMs) || windowMs <= 0 ||
+        !Number.isFinite(targetFps) || targetFps <= 0 ||
+        !Number.isSafeInteger(maxSamples) || maxSamples < 2) {
+      throw new RangeError('invalid performance window configuration');
+    }
+
+    this.windowMs = windowMs;
+    this.targetFps = targetFps;
+    this.targetFrameMs = 1000 / targetFps;
+    this.maxSamples = maxSamples;
+    this.timestamps = new Float64Array(maxSamples);
+    this.frameTimes = new Float32Array(maxSamples);
+    this.renderTimes = new Float32Array(maxSamples);
+    this.drawCalls = new Float32Array(maxSamples);
+    this.activeMeshes = new Float32Array(maxSamples);
+    this.cursor = 0;
+    this.count = 0;
+    this.lastTimestamp = -Infinity;
+  }
+
+  record(timestamp, frameTimeMs, renderTimeMs = 0, drawCalls = 0, activeMeshes = 0) {
+    const values = [timestamp, frameTimeMs, renderTimeMs, drawCalls, activeMeshes];
+    if (!values.every(Number.isFinite) ||
+        timestamp <= this.lastTimestamp ||
+        frameTimeMs <= 0 || frameTimeMs > 2_000 ||
+        renderTimeMs < 0 || drawCalls < 0 || activeMeshes < 0) {
+      return false;
+    }
+
+    const index = this.cursor;
+    this.timestamps[index] = timestamp;
+    this.frameTimes[index] = frameTimeMs;
+    this.renderTimes[index] = renderTimeMs;
+    this.drawCalls[index] = drawCalls;
+    this.activeMeshes[index] = activeMeshes;
+    this.cursor = (index + 1) % this.maxSamples;
+    this.count = Math.min(this.count + 1, this.maxSamples);
+    this.lastTimestamp = timestamp;
+    return true;
+  }
+
+  snapshot(now = this.lastTimestamp) {
+    if (!Number.isFinite(now)) now = 0;
+
+    const frames = [];
+    const renders = [];
+    const draws = [];
+    const meshes = [];
+    let firstTimestamp = Infinity;
+    let lastTimestamp = -Infinity;
+    const oldestIndex = (this.cursor - this.count + this.maxSamples) % this.maxSamples;
+
+    for (let offset = 0; offset < this.count; offset++) {
+      const index = (oldestIndex + offset) % this.maxSamples;
+      const timestamp = this.timestamps[index];
+      if (timestamp > now || now - timestamp > this.windowMs) continue;
+
+      frames.push(this.frameTimes[index]);
+      renders.push(this.renderTimes[index]);
+      draws.push(this.drawCalls[index]);
+      meshes.push(this.activeMeshes[index]);
+      firstTimestamp = Math.min(firstTimestamp, timestamp);
+      lastTimestamp = Math.max(lastTimestamp, timestamp);
+    }
+
+    if (frames.length === 0) {
+      return {
+        windowMs: this.windowMs,
+        targetFps: this.targetFps,
+        sampleCount: 0,
+        measuredDurationMs: 0,
+        averageFrameMs: 0,
+        averageFps: 0,
+        p50FrameMs: 0,
+        p95FrameMs: 0,
+        p95RenderTimeMs: 0,
+        p95DrawCalls: 0,
+        p95ActiveMeshes: 0,
+        overBudgetFramePercent: 0,
+        acceptanceReady: false,
+        targetMet: false,
+        status: 'warming-up'
+      };
+    }
+
+    const averageFrameMs = frames.reduce((sum, value) => sum + value, 0) / frames.length;
+    const overBudgetFrames = frames.reduce(
+      (sum, value) => sum + (value > this.targetFrameMs ? 1 : 0), 0
+    );
+    const measuredDurationMs = Math.max(0, lastTimestamp - firstTimestamp);
+    const acceptanceReady = measuredDurationMs >= this.windowMs;
+    const averageFps = averageFrameMs > 0 ? 1000 / averageFrameMs : 0;
+    const p95FrameMs = percentile(frames, 0.95);
+    const targetMet = acceptanceReady &&
+      averageFps >= this.targetFps &&
+      p95FrameMs <= this.targetFrameMs;
+
+    return {
+      windowMs: this.windowMs,
+      targetFps: this.targetFps,
+      sampleCount: frames.length,
+      measuredDurationMs,
+      averageFrameMs,
+      averageFps,
+      p50FrameMs: percentile(frames, 0.50),
+      p95FrameMs,
+      p95RenderTimeMs: percentile(renders, 0.95),
+      p95DrawCalls: percentile(draws, 0.95),
+      p95ActiveMeshes: percentile(meshes, 0.95),
+      overBudgetFramePercent: overBudgetFrames / frames.length * 100,
+      acceptanceReady,
+      targetMet,
+      status: !acceptanceReady ? 'warming-up' : targetMet ? 'meets-target' : 'below-target'
+    };
+  }
+}

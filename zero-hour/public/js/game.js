@@ -1595,7 +1595,7 @@ async function startGameClient() {
       performanceWindow.record(
         now,
         frameElapsedMs,
-        sceneInstrumentation.renderTimeCounter.lastSecAverage || 0,
+        sceneInstrumentation.renderTimeCounter.current || 0,
         drawCalls,
         activeMeshes
       );

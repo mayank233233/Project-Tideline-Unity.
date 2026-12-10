@@ -10,7 +10,7 @@ test('a 60-second stable 30 FPS window is eligible and meets the target', () => 
     assert.equal(monitor.record(frame * frameMs, frameMs, 5, 8, 12), true);
   }
 
-  const report = monitor.snapshot(60_000);
+  const report = monitor.snapshot();
   assert.equal(report.acceptanceReady, true);
   assert.equal(report.targetMet, true);
   assert.equal(report.status, 'meets-target');
@@ -24,7 +24,7 @@ test('a full measurement window below 30 FPS fails the target', () => {
     monitor.record(frame * (1000 / 30), 40, 18, 20, 24);
   }
 
-  const report = monitor.snapshot(1_000);
+  const report = monitor.snapshot();
   assert.equal(report.acceptanceReady, true);
   assert.equal(report.targetMet, false);
   assert.equal(report.status, 'below-target');

@@ -50,6 +50,7 @@ export function evaluateWebGL1Probe({
   webGLVersion,
   shaderCompiled,
   programLinked,
+  babylonMaterialReady,
   drawSucceeded,
   contextLost
 }) {
@@ -57,6 +58,7 @@ export function evaluateWebGL1Probe({
   if (contextLost) return 'context-lost';
   if (webGLVersion !== 1) return 'not-webgl1';
   if (!shaderCompiled || !programLinked) return 'shader-pipeline-failed';
+  if (babylonMaterialReady === false) return 'babylon-material-not-ready';
   if (!drawSucceeded) return 'draw-pipeline-failed';
   return 'webgl1-basic-pass';
 }
@@ -159,7 +161,7 @@ function runMinimalDraw(gl) {
   };
 }
 
-export function startGraphicsCompatibilityTest() {
+export async function startGraphicsCompatibilityTest() {
   const canvas = document.getElementById('compatibility-canvas');
   const startButton = document.getElementById('start-test');
   const downloadButton = document.getElementById('download-report');
@@ -272,6 +274,7 @@ export function startGraphicsCompatibilityTest() {
         available: !!state.gl,
         shaderCompiled: !!probe.shaderCompiled,
         programLinked: !!probe.programLinked,
+        babylonMaterialReady: probe.babylonMaterialReady !== false,
         drawSucceeded: !!probe.drawSucceeded,
         linkLog: probe.linkLog || '',
         drawError: probe.drawError === undefined ? null : probe.drawError
@@ -352,20 +355,33 @@ export function startGraphicsCompatibilityTest() {
     box.material = material;
 
     state.engine.resize();
+
+    // Babylon compiles StandardMaterial effects lazily. The first render can
+    // trigger compilation while isReady() still returns false, so poll across
+    // rendered frames instead of treating that transient state as a GPU failure.
+    const materialReadyDeadline = performance.now() + 5000;
+    let materialReady = material.isReady(box);
+    while (!materialReady && performance.now() < materialReadyDeadline && !state.contextLost) {
+      state.scene.render();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      materialReady = material.isReady(box);
+    }
     state.scene.render();
+    materialReady = material.isReady(box);
     const sceneError = gl.getError();
-    const materialReady = material.isReady(box);
     const probe = {
       status: evaluateWebGL1Probe({
         available: isWebGL1,
         webGLVersion: engineVersion,
         shaderCompiled: drawProbe.shaderCompiled,
-        programLinked: drawProbe.programLinked && materialReady,
+        programLinked: drawProbe.programLinked,
+        babylonMaterialReady: materialReady,
         drawSucceeded: drawProbe.drawSucceeded && sceneError === gl.NO_ERROR,
         contextLost: state.contextLost
       }),
       shaderCompiled: drawProbe.shaderCompiled,
-      programLinked: drawProbe.programLinked && materialReady,
+      programLinked: drawProbe.programLinked,
+      babylonMaterialReady: materialReady,
       drawSucceeded: drawProbe.drawSucceeded && sceneError === gl.NO_ERROR,
       linkLog: drawProbe.linkLog || '',
       drawError: sceneError === gl.NO_ERROR ? drawProbe.drawError : sceneError
@@ -375,7 +391,7 @@ export function startGraphicsCompatibilityTest() {
     if (probe.status !== 'webgl1-basic-pass') {
       displayReport(makeReport(probe, null));
       startButton.disabled = true;
-      return;
+      return state;
     }
 
     status.textContent = 'WebGL 1 initialized. Start the 60-second graphics-only test.';

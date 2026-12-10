@@ -4,7 +4,13 @@ An original open-world crime-action game in production. Its intended genre loop 
 
 ## Separate browser FPS project — ZERO HOUR
 
-`zero-hour/` is a separate browser-based practice FPS and is not part of the Unity PORT SABLE project. The current renderer is Babylon.js **9.38.1** using **WebGL 1 only**, with locally installed npm packages and a glTF 2.0 industrial training bay.
+`zero-hour/` is a separate competitive multiplayer FPS project and is not part of the Unity PORT SABLE game. Its product target is an original Windows PC and Android game with a primary server-authoritative 5v5 mode and private 1v1 friend duels. It uses Babylon.js **9.38.1 / WebGL 1**, a Node.js WebSocket server, shared client/server movement and locally installed runtime packages.
+
+Current implementation status:
+- Kestrel Lock has a CI-tested ten-player 5v5 roster, server-authoritative movement, rounds and two relay objectives. It remains a greybox map with `playable:false`.
+- Duel Yard has a separate private 1v1 session and a CI-tested two-browser duel flow. Its map and balance are not yet accepted as playable.
+- Desktop and touch controls, remote-player avatars, the fictional Arc Pulse development placeholder, and continuous horizontal sweeps against authored Kestrel blocker boxes are present. The Arc Pulse is not the final production weapon roster; the sweep is not full 3D capsule physics.
+- A rolling 60-second gameplay performance measurement and a standalone WebGL 1 compatibility diagnostic are implemented. Neither establishes 30 FPS on the Pentium E5200 / Intel GMA 3100.
 
 Run from `zero-hour/` with Node.js 18.20.8 or newer:
 
@@ -16,7 +22,11 @@ npm test
 npm start
 ```
 
-Open `http://127.0.0.1:8080`. M0.7 adds a focused set of artist-authored Poly Haven CC0 environment props and retains their Blender sources and local glTF runtime exports. The browser still uses the original movement, camera, target-score and pause/resume flow. CI verifies a Chromium/WebGL 1 SwiftShader render and captures a gameplay screenshot; this is not a physical Intel GMA 3100 test. See [ZERO HOUR setup, asset pipeline and verification limits](zero-hour/README.md).
+Open `http://127.0.0.1:8080` for the development practice range, `http://127.0.0.1:8080/?map=kestrel-lock` for the Kestrel 5v5 map test, or `http://127.0.0.1:8080/?map=duel-yard&mode=duel-1v1` for the Duel Yard duel test. The running game serves Babylon.js locally and has no runtime CDN dependency.
+
+Latest CI evidence (10 December 2026): gameplay acceptance [#51](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48597393120) and automated/browser tests [#432](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48597393109) passed, including 193/193 Node tests, Blender rebuild/source validation, Chromium WebGL 1, 5v5 and 1v1 browser flows and matched-condition screenshot validation. These are CI/software-rendered checks—not physical PC↔Android cross-play, GMA 3100 hardware acceleration or target-PC 30 FPS acceptance.
+
+See [ZERO HOUR setup, current implementation and verification limits](zero-hour/README.md) for the full status and release gates.
 
 ## Current campaign canon
 

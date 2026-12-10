@@ -35,6 +35,47 @@ function showFatalError(title, detail) {
   console.error('ZERO HOUR:', title, detail);
 }
 
+function readWebGLCapabilities(engine, canvas) {
+  try {
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (!gl) return { available: false, webGLVersion: engine.webGLVersion || 0 };
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    const fragmentHighPrecision = gl.getShaderPrecisionFormat(
+      gl.FRAGMENT_SHADER, gl.HIGH_FLOAT
+    );
+    const parameter = key => {
+      try { return gl.getParameter(key); }
+      catch { return null; }
+    };
+    return {
+      available: true,
+      webGLVersion: engine.webGLVersion || 0,
+      version: parameter(gl.VERSION),
+      shadingLanguageVersion: parameter(gl.SHADING_LANGUAGE_VERSION),
+      vendor: parameter(gl.VENDOR),
+      renderer: parameter(gl.RENDERER),
+      unmaskedVendor: debugInfo ? parameter(debugInfo.UNMASKED_VENDOR_WEBGL) : null,
+      unmaskedRenderer: debugInfo ? parameter(debugInfo.UNMASKED_RENDERER_WEBGL) : null,
+      maxTextureSize: parameter(gl.MAX_TEXTURE_SIZE),
+      maxRenderbufferSize: parameter(gl.MAX_RENDERBUFFER_SIZE),
+      maxVertexAttributes: parameter(gl.MAX_VERTEX_ATTRIBS),
+      maxVaryingVectors: parameter(gl.MAX_VARYING_VECTORS),
+      maxTextureImageUnits: parameter(gl.MAX_TEXTURE_IMAGE_UNITS),
+      maxVertexTextureImageUnits: parameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS),
+      maxVertexUniformVectors: parameter(gl.MAX_VERTEX_UNIFORM_VECTORS),
+      maxFragmentUniformVectors: parameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
+      fragmentHighPrecisionBits: fragmentHighPrecision ? fragmentHighPrecision.precision : 0,
+      extensionCount: (gl.getSupportedExtensions() || []).length
+    };
+  } catch (error) {
+    return {
+      available: false,
+      webGLVersion: engine.webGLVersion || 0,
+      error: String(error && error.message ? error.message : error)
+    };
+  }
+}
+
 const MATERIAL_TEXTURE_KEYS = {
   Concrete: 'concrete',
   Floor: 'floor',
@@ -269,7 +310,8 @@ async function startGameClient() {
     m09AssetsLoaded: false, m09AssetCount: 0, m09ModuleCount: 0, m09TriangleCount: 0,
     pulseEmitterLoaded: Boolean(pulseEmitter), pulseTargetingReady: Boolean(pulseTargeting),
     pulseAudioAvailable: pulseAudio.available,
-    renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion, profile: null,
+    renderFrames: 0, renderer: 'Babylon.js', webGLVersion: engine.webGLVersion,
+    graphicsCapabilities: readWebGLCapabilities(engine, canvas), profile: null,
     captureContract: { scene: environmentVersion, cameraPosition: isKestrel ? (isDuel ? [0, 1.65, -12.5] : (captureMode ? [-37, 1.65, 60] : [-12, 1.65, 60])) : [0, 1.65, 8.5], cameraYaw: isKestrel ? (isDuel ? (captureMode ? Math.PI / 2 : Math.PI) : (captureMode ? Math.PI / 2 : Math.PI)) : 0, cameraFov: 1.08, renderScale }
   };
 

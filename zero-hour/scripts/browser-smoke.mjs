@@ -120,14 +120,63 @@ async function runGraphicsCompatibilitySmoke() {
   const compatibilityTarget = await createPageTarget(baseUrl + '/compatibility.html');
   const compatibilityCdp = await connectCdp(compatibilityTarget.webSocketDebuggerUrl);
   try {
+    const diagnosticEvents = [];
+    compatibilityCdp.socket.on('message', raw => {
+      let message;
+      try { message = JSON.parse(raw.toString()); } catch { return; }
+      if (message.id) return;
+      const method = message.method || '';
+      if (
+        method === 'Runtime.exceptionThrown' ||
+        method === 'Log.entryAdded' ||
+        method === 'Network.loadingFailed' ||
+        (method === 'Network.responseReceived' &&
+          /compatibility|graphics-compatibility|babylon/i.test(message.params?.response?.url || ''))
+      ) {
+        diagnosticEvents.push(message);
+      }
+    });
+
     await compatibilityCdp.command('Runtime.enable');
+    await compatibilityCdp.command('Log.enable');
+    await compatibilityCdp.command('Network.enable');
     await compatibilityCdp.command('Page.enable');
-    const result = await waitForValue(
+
+    const pageState = await waitForValue(
       compatibilityCdp,
-      '(() => { const s = window.__zeroHourCompatibility; return s && { webGLVersion:s.engine && s.engine.webGLVersion, status:s.initialProbe && s.initialProbe.status, renderer:s.initialProbe && s.initialProbe.status === "webgl1-basic-pass" ? (s.gl && s.gl.getParameter(s.gl.RENDERER)) : null }; })()',
-      value => value && value.status === 'webgl1-basic-pass' && value.webGLVersion === 1,
-      'Standalone Babylon.js WebGL 1 compatibility smoke'
+      '(() => { const s = window.__zeroHourCompatibility; const status = document.getElementById("status"); const report = document.getElementById("report"); return { readyState:document.readyState, stateExists:typeof s !== "undefined" && s !== null, webGLVersion:s?.engine?.webGLVersion ?? null, probe:s?.initialProbe ?? null, latestReport:s?.latestReport ?? null, statusText:status?.textContent ?? null, reportText:report?.textContent ?? null, babylonLoaded:!!(window.BABYLON && window.BABYLON.Engine) }; })()',
+      value => value && (
+        value.stateExists ||
+        (value.readyState === 'complete' && value.statusText !== 'Initializing Babylon.js WebGL 1…')
+      ),
+      'Standalone Babylon.js WebGL 1 compatibility page initialization',
+      20_000
     );
+
+    const probeStatus = pageState.probe?.status || pageState.latestReport?.webGL1?.status || null;
+    if (probeStatus !== 'webgl1-basic-pass' || pageState.webGLVersion !== 1) {
+      throw new Error(
+        'Standalone WebGL 1 compatibility page did not pass: ' +
+        JSON.stringify({
+          readyState: pageState.readyState,
+          stateExists: pageState.stateExists,
+          webGLVersion: pageState.webGLVersion,
+          probe: pageState.probe,
+          latestReport: pageState.latestReport,
+          statusText: pageState.statusText,
+          reportText: pageState.reportText,
+          babylonLoaded: pageState.babylonLoaded,
+          events: diagnosticEvents.slice(-20)
+        })
+      );
+    }
+
+    const result = {
+      webGLVersion: pageState.webGLVersion,
+      status: probeStatus,
+      renderer: pageState.latestReport?.capabilities?.renderer || null,
+      backend: pageState.latestReport?.capabilities?.rendererBackend || null
+    };
     process.stdout.write(
       'ZERO HOUR WebGL 1 compatibility smoke passed: ' + JSON.stringify(result) + '\n'
     );

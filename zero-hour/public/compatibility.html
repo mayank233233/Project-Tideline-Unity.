@@ -63,7 +63,7 @@
 <script src="./vendor/babylon.js"></script>
 <script type="module">
   import { startGraphicsCompatibilityTest } from './js/graphics-compatibility.js';
-  window.__zeroHourCompatibility = startGraphicsCompatibilityTest();
+  window.__zeroHourCompatibility = await startGraphicsCompatibilityTest();
 </script>
 </body>
 </html>

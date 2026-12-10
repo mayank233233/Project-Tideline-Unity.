@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   classifyRenderer,
   describeRenderer,
-  evaluateWebGL1Probe
+  evaluateWebGL1Probe,
+  shouldFinalizeGraphicsMeasurement
 } from '../public/js/graphics-compatibility.js';
 
 test('identifies the GMA 3100-era G31/G33 renderer as a hardware candidate only', () => {
@@ -83,4 +84,29 @@ test('does not infer a graphics backend from a generic or masked renderer', () =
   assert.equal(assessment.classification, 'unclassified');
   assert.equal(assessment.backend, 'unknown');
   assert.equal(assessment.hardwareAccelerationConfirmed, false);
+});
+
+
+test('does not finalize a 60-second diagnostic before the first-frame window is complete', () => {
+  const startAt = 12_345.67;
+  const completeStats = { acceptanceReady: true };
+  assert.equal(
+    shouldFinalizeGraphicsMeasurement(startAt, startAt + 59_999.99, completeStats),
+    false
+  );
+  assert.equal(
+    shouldFinalizeGraphicsMeasurement(startAt, startAt + 60_000, completeStats),
+    true
+  );
+});
+
+test('does not finalize a diagnostic if its sampled frame window is incomplete', () => {
+  assert.equal(
+    shouldFinalizeGraphicsMeasurement(1_000, 61_000, { acceptanceReady: false }),
+    false
+  );
+  assert.equal(
+    shouldFinalizeGraphicsMeasurement(1_000, 61_000, null),
+    false
+  );
 });

@@ -3,6 +3,9 @@ const DEFAULT_TARGET_FPS = 30;
 const DEFAULT_MAX_SAMPLES = 16_384;
 const WINDOW_BOUNDARY_EPSILON_MS = 1e-6;
 const FRAME_BUDGET_EPSILON_MS = 1e-6;
+// The active-gameplay timestamp and frame interval should describe the same
+// rendered frame. A larger mismatch means telemetry was not continuous.
+const FRAME_CONTINUITY_EPSILON_MS = 2;
 
 function percentile(values, fraction) {
   if (values.length === 0) return 0;
@@ -42,18 +45,35 @@ export class PerformanceWindow {
     this.cursor = 0;
     this.count = 0;
     this.lastTimestamp = -Infinity;
+    this.lastObservedTimestamp = -Infinity;
+    this.lastDiscontinuityTimestamp = -Infinity;
   }
 
   record(timestamp, frameTimeMs, renderTimeMs = 0, drawCalls = 0, activeMeshes = 0) {
+    // Only strictly increasing timestamps can establish a new observation.
+    if (!Number.isFinite(timestamp) || timestamp <= this.lastObservedTimestamp) {
+      return false;
+    }
+
+    if (Number.isFinite(this.lastObservedTimestamp)) {
+      const observedIntervalMs = timestamp - this.lastObservedTimestamp;
+      if (!Number.isFinite(frameTimeMs) ||
+          Math.abs(observedIntervalMs - frameTimeMs) > FRAME_CONTINUITY_EPSILON_MS) {
+        this.lastDiscontinuityTimestamp = timestamp;
+      }
+    }
+    this.lastObservedTimestamp = timestamp;
+
     // Avoid a temporary array and callback allocation on every rendered frame.
-    if (!Number.isFinite(timestamp) ||
-        !Number.isFinite(frameTimeMs) ||
-        !Number.isFinite(renderTimeMs) ||
-        !Number.isFinite(drawCalls) ||
-        !Number.isFinite(activeMeshes) ||
-        timestamp <= this.lastTimestamp ||
-        frameTimeMs <= 0 || frameTimeMs > 2_000 ||
-        renderTimeMs < 0 || drawCalls < 0 || activeMeshes < 0) {
+    const validSample =
+      Number.isFinite(frameTimeMs) &&
+      Number.isFinite(renderTimeMs) &&
+      Number.isFinite(drawCalls) &&
+      Number.isFinite(activeMeshes) &&
+      frameTimeMs > 0 && frameTimeMs <= 2_000 &&
+      renderTimeMs >= 0 && drawCalls >= 0 && activeMeshes >= 0;
+    if (!validSample) {
+      if (this.count > 0) this.lastDiscontinuityTimestamp = timestamp;
       return false;
     }
 
@@ -108,6 +128,7 @@ export class PerformanceWindow {
         p95DrawCalls: 0,
         p95ActiveMeshes: 0,
         overBudgetFramePercent: 0,
+        continuityReady: false,
         acceptanceReady: false,
         targetMet: false,
         status: 'warming-up'
@@ -119,7 +140,13 @@ export class PerformanceWindow {
       (sum, value) => sum + (value > this.targetFrameMs ? 1 : 0), 0
     );
     const measuredDurationMs = Math.max(0, lastTimestamp - firstTimestamp);
-    const acceptanceReady = measuredDurationMs + 1e-6 >= this.windowMs;
+    const windowStart = now - this.windowMs;
+    // A pause/resume, skipped telemetry frame, or rejected long frame breaks
+    // continuity. The gap must age out of the rolling window before acceptance.
+    const continuityReady = this.lastDiscontinuityTimestamp <=
+      windowStart + WINDOW_BOUNDARY_EPSILON_MS;
+    const acceptanceReady = measuredDurationMs + WINDOW_BOUNDARY_EPSILON_MS >= this.windowMs &&
+      continuityReady;
     const averageFps = averageFrameMs > 0
       ? Math.round((1000 / averageFrameMs) * 1_000_000) / 1_000_000
       : 0;
@@ -143,6 +170,7 @@ export class PerformanceWindow {
       p95DrawCalls: percentile(draws, 0.95),
       p95ActiveMeshes: percentile(meshes, 0.95),
       overBudgetFramePercent: overBudgetFrames / frames.length * 100,
+      continuityReady,
       acceptanceReady,
       targetMet,
       status: !acceptanceReady ? 'warming-up' : targetMet ? 'meets-target' : 'below-target'

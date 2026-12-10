@@ -112,7 +112,7 @@ export class PerformanceWindow {
       (sum, value) => sum + (value > this.targetFrameMs ? 1 : 0), 0
     );
     const measuredDurationMs = Math.max(0, lastTimestamp - firstTimestamp);
-    const acceptanceReady = measuredDurationMs >= this.windowMs;
+    const acceptanceReady = measuredDurationMs + 1e-6 >= this.windowMs;
     const averageFps = averageFrameMs > 0 ? 1000 / averageFrameMs : 0;
     const p95FrameMs = percentile(frames, 0.95);
     const targetMet = acceptanceReady &&

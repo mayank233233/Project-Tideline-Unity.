@@ -1,4 +1,5 @@
 import { InputController } from './input.js';
+import { PerformanceWindow } from './performance-window.js';
 import { createPulseEmitter } from './pulse-emitter.js';
 import { PulseAudio } from './pulse-audio.js';
 import { createRemoteAvatarModel } from './remote-avatar.js';
@@ -364,7 +365,8 @@ async function startGameClient() {
     focusLastX: camera.position.x,
     focusLastZ: camera.position.z,
     focusPositionReady: false,
-    rechargeFeedbackAt: 0
+    rechargeFeedbackAt: 0,
+    performanceSnapshotAt: 0
   };
   const network = {
     socket: null, connected: false, connecting: false, playerId: null, sessionId: null,
@@ -1081,6 +1083,8 @@ async function startGameClient() {
     return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * percent))];
   }
   window.__zeroHour.profile = collectRuntimeSceneProfile();
+  const performanceWindow = new PerformanceWindow({ windowMs: 60_000, targetFps: 30 });
+  window.__zeroHour.performance = performanceWindow.snapshot();
 
   function updateResolution() {
     const rect = canvas.getBoundingClientRect();
@@ -1533,12 +1537,31 @@ async function startGameClient() {
     window.__zeroHour.renderFrames++;
     state.frameCount++;
     const profile = window.__zeroHour.profile;
+    const drawCalls = sceneInstrumentation.drawCallsCounter.current;
+    const activeMeshes = scene.getActiveMeshes().length;
     if (profile) {
-      profile.drawCallsLastFrame = sceneInstrumentation.drawCallsCounter.current;
-      profile.activeMeshesLastFrame = scene.getActiveMeshes().length;
+      profile.drawCallsLastFrame = drawCalls;
+      profile.activeMeshesLastFrame = activeMeshes;
       profile.frameTimeMsLast = frameElapsedMs;
       profile.frameTimeMsAverage = sceneInstrumentation.frameTimeCounter.lastSecAverage || 0;
       profile.renderTimeMsAverage = sceneInstrumentation.renderTimeCounter.lastSecAverage || 0;
+    }
+    // Measure actual active gameplay, not menu time or paused frames. The
+    // 60-second gate prevents a short browser smoke from being called a pass.
+    if (state.playing && !state.paused && frameElapsedMs > 0 && frameElapsedMs < 2_000) {
+      performanceWindow.record(
+        now,
+        frameElapsedMs,
+        sceneInstrumentation.renderTimeCounter.lastSecAverage || 0,
+        drawCalls,
+        activeMeshes
+      );
+      if (now - state.performanceSnapshotAt >= 1_000) {
+        state.performanceSnapshotAt = now;
+        const performanceReport = performanceWindow.snapshot(now);
+        window.__zeroHour.performance = performanceReport;
+        if (profile) profile.performance = performanceReport;
+      }
     }
     if (captureMode) {
       $('fps-readout').textContent = 'FPS --';

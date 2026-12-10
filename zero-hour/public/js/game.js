@@ -795,7 +795,7 @@ async function startGameClient() {
           setNetworkStatus('INPUT PROTOCOL ERROR · DISCONNECTING');
           socket.close(1002, 'Input protocol error: ' + code);
         } else if (code === 'FIRE_COOLDOWN') {
-          say('PULSE RECHARGING', 350);
+          say('FIRE COOLDOWN', 350);
         } else if (code === 'PLAYER_ELIMINATED') {
           say('ELIMINATED · AWAIT ROUND RESET', 900);
         } else if (code === 'ROUND_NOT_LIVE') {
@@ -1164,10 +1164,11 @@ async function startGameClient() {
       }
       network.fireSequence = sequence;
       socket.send(payload);
-      state.rechargeFeedbackAt = now + 260;
-      pulseEmitter.discharge();
-      pulseAudio.playDischarge();
-      say('PULSE DISCHARGED', 350);
+      // Kestrel's current server action is a combat-test placeholder.
+      // Keep the Arc Pulse prop and its synthetic discharge/recharge audio
+      // confined to the local training range until production assets exist.
+      state.rechargeFeedbackAt = 0;
+      say('SHOT REQUEST SENT', 350);
       return;
     }
     state.rechargeFeedbackAt = now + 260;
@@ -1228,7 +1229,7 @@ async function startGameClient() {
     }
     state.playing = true;
     state.paused = false;
-    pulseEmitter.setVisible(true);
+    pulseEmitter.setVisible(!isKestrel);
     pulseAudio.unlock();
     document.body.classList.add('playing');
     menu.classList.add('hidden');
@@ -1259,7 +1260,7 @@ async function startGameClient() {
   function resume() {
     if (!state.playing) return;
     state.paused = false;
-    pulseEmitter.setVisible(true);
+    pulseEmitter.setVisible(!isKestrel);
     pulseAudio.unlock();
     document.body.classList.add('playing');
     pausePanel.classList.add('hidden');
@@ -1528,7 +1529,7 @@ async function startGameClient() {
       }
     }
     if (state.rechargeFeedbackAt > 0 && now >= state.rechargeFeedbackAt) {
-      pulseAudio.playRecharge();
+      if (!isKestrel) pulseAudio.playRecharge();
       state.rechargeFeedbackAt = 0;
     }
     if (now - state.lastShot > 260) $('charge-fill')?.style && ($('charge-fill').style.transform = 'scaleX(1)');

@@ -2,6 +2,7 @@ const DEFAULT_WINDOW_MS = 60_000;
 const DEFAULT_TARGET_FPS = 30;
 const DEFAULT_MAX_SAMPLES = 16_384;
 const WINDOW_BOUNDARY_EPSILON_MS = 1e-6;
+const FRAME_BUDGET_EPSILON_MS = 1e-6;
 
 function percentile(values, fraction) {
   if (values.length === 0) return 0;
@@ -121,9 +122,11 @@ export class PerformanceWindow {
     const acceptanceReady = measuredDurationMs + 1e-6 >= this.windowMs;
     const averageFps = averageFrameMs > 0 ? 1000 / averageFrameMs : 0;
     const p95FrameMs = percentile(frames, 0.95);
+    // Compare frame time against the frame budget. A tiny tolerance absorbs
+    // floating-point rounding at an exact target such as 1000 / 30 ms.
     const targetMet = acceptanceReady &&
-      averageFps >= this.targetFps &&
-      p95FrameMs <= this.targetFrameMs;
+      averageFrameMs <= this.targetFrameMs + FRAME_BUDGET_EPSILON_MS &&
+      p95FrameMs <= this.targetFrameMs + FRAME_BUDGET_EPSILON_MS;
 
     return {
       windowMs: this.windowMs,

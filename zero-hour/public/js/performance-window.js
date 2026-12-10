@@ -33,7 +33,7 @@ export class PerformanceWindow {
     this.targetFrameMs = 1000 / targetFps;
     this.maxSamples = maxSamples;
     this.timestamps = new Float64Array(maxSamples);
-    this.frameTimes = new Float32Array(maxSamples);
+    this.frameTimes = new Float64Array(maxSamples);
     this.renderTimes = new Float32Array(maxSamples);
     this.drawCalls = new Float32Array(maxSamples);
     this.activeMeshes = new Float32Array(maxSamples);

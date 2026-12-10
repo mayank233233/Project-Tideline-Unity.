@@ -57,6 +57,7 @@ test('reports context, shader and version failures distinctly', () => {
   assert.equal(evaluateWebGL1Probe({ ...base, webGLVersion: 2 }), 'not-webgl1');
   assert.equal(evaluateWebGL1Probe({ ...base, shaderCompiled: false }), 'shader-pipeline-failed');
   assert.equal(evaluateWebGL1Probe({ ...base, programLinked: false }), 'shader-pipeline-failed');
+  assert.equal(evaluateWebGL1Probe({ ...base, babylonMaterialReady: false }), 'babylon-material-not-ready');
   assert.equal(evaluateWebGL1Probe({ ...base, drawSucceeded: false }), 'draw-pipeline-failed');
 });
 

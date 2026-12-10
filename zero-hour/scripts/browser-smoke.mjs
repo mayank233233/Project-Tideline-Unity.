@@ -115,6 +115,28 @@ async function waitForValue(cdp, expression, predicate, label, timeoutMs = 15000
   throw new Error(label + ' timed out: ' + JSON.stringify(value));
 }
 
+
+async function runGraphicsCompatibilitySmoke() {
+  const compatibilityTarget = await createPageTarget(baseUrl + '/compatibility.html');
+  const compatibilityCdp = await connectCdp(compatibilityTarget.webSocketDebuggerUrl);
+  try {
+    await compatibilityCdp.command('Runtime.enable');
+    await compatibilityCdp.command('Page.enable');
+    const result = await waitForValue(
+      compatibilityCdp,
+      '(() => { const s = window.__zeroHourCompatibility; return s && { webGLVersion:s.engine && s.engine.webGLVersion, status:s.initialProbe && s.initialProbe.status, renderer:s.initialProbe && s.initialProbe.status === "webgl1-basic-pass" ? (s.gl && s.gl.getParameter(s.gl.RENDERER)) : null }; })()',
+      value => value && value.status === 'webgl1-basic-pass' && value.webGLVersion === 1,
+      'Standalone Babylon.js WebGL 1 compatibility smoke'
+    );
+    process.stdout.write(
+      'ZERO HOUR WebGL 1 compatibility smoke passed: ' + JSON.stringify(result) + '\n'
+    );
+  } finally {
+    try { await compatibilityCdp.command('Page.close'); } catch {}
+    compatibilityCdp.close();
+  }
+}
+
 async function runMobileClientSmoke(cdp) {
   await cdp.command('Emulation.setDeviceMetricsOverride', {
     width: 390, height: 844, deviceScaleFactor: 1, mobile: true
@@ -734,6 +756,7 @@ try {
     width: 1440, height: 900, deviceScaleFactor: 1, mobile: false
   });
   await runPrivateDuelClientSmoke(cdp);
+  await runGraphicsCompatibilitySmoke();
   const outputDirectory = process.env.RUNNER_TEMP || tmpdir();
   await mkdir(outputDirectory, { recursive: true });
   await captureProductionScene(cdp, 'm08', path.join(outputDirectory, 'zero-hour-m0.8-baseline.png'));

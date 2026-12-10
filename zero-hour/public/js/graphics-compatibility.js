@@ -38,6 +38,13 @@ export function classifyRenderer(vendor, renderer) {
   return describeRenderer(vendor, renderer).classification;
 }
 
+export function shouldFinalizeGraphicsMeasurement(startAt, now, frameStats) {
+  return Number.isFinite(startAt) &&
+    Number.isFinite(now) &&
+    now - startAt >= 60_000 &&
+    frameStats?.acceptanceReady === true;
+}
+
 export function evaluateWebGL1Probe({
   available,
   webGLVersion,
@@ -415,7 +422,7 @@ export function startGraphicsCompatibilityTest() {
 
         if (elapsed >= 60000) {
           const measuredStats = measurement.snapshot(now);
-          if (measuredStats.acceptanceReady) {
+          if (shouldFinalizeGraphicsMeasurement(measurementStartedAt, now, measuredStats)) {
             const frameStats = state.hiddenDuringTest
               ? {
                   ...measuredStats,

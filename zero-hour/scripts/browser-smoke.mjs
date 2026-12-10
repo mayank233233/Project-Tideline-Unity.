@@ -144,10 +144,10 @@ async function runGraphicsCompatibilitySmoke() {
 
     const pageState = await waitForValue(
       compatibilityCdp,
-      '(() => { const s = window.__zeroHourCompatibility; const status = document.getElementById("status"); const report = document.getElementById("report"); return { readyState:document.readyState, stateExists:typeof s !== "undefined" && s !== null, webGLVersion:s?.engine?.webGLVersion ?? null, probe:s?.initialProbe ?? null, latestReport:s?.latestReport ?? null, statusText:status?.textContent ?? null, reportText:report?.textContent ?? null, babylonLoaded:!!(window.BABYLON && window.BABYLON.Engine) }; })()',
+      '(() => { const s = window.__zeroHourCompatibility; const status = document.getElementById("status"); const report = document.getElementById("report"); return { url:location.href, readyState:document.readyState, stateExists:typeof s !== "undefined" && s !== null, webGLVersion:s?.engine?.webGLVersion ?? null, probe:s?.initialProbe ?? null, latestReport:s?.latestReport ?? null, statusText:status?.textContent ?? null, reportText:report?.textContent ?? null, babylonLoaded:!!(window.BABYLON && window.BABYLON.Engine) }; })()',
       value => value && (
-        value.stateExists ||
-        (value.readyState === 'complete' && value.statusText !== 'Initializing Babylon.js WebGL 1…')
+        (value.url || '').includes('/compatibility.html') &&
+        value.readyState === 'complete'
       ),
       'Standalone Babylon.js WebGL 1 compatibility page initialization',
       20_000

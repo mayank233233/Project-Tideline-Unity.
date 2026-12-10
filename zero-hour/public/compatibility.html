@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10191c">
+  <title>ZERO HOUR — GMA 3100 Compatibility Test</title>
+  <style>
+    :root { color-scheme: dark; font-family: Arial, Helvetica, sans-serif; background: #10191c; color: #e8eeee; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 22px; }
+    main { max-width: 980px; margin: 0 auto; }
+    .eyebrow { color: #76c9bd; font-size: 12px; letter-spacing: .16em; font-weight: 700; }
+    h1 { margin: 8px 0; font-size: clamp(27px, 5vw, 42px); }
+    p { color: #aebdbc; line-height: 1.5; }
+    .panel { margin-top: 18px; padding: 18px; border: 1px solid #344447; border-radius: 10px; background: #172326; }
+    .stage { display: flex; align-items: center; justify-content: center; min-height: 220px; background: #0b1113; border: 1px solid #344447; border-radius: 8px; overflow: hidden; }
+    canvas { display: block; width: min(100%, 640px); height: auto; aspect-ratio: 16 / 9; background: #10191c; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button { padding: 12px 16px; border: 1px solid #6ab9ad; border-radius: 5px; background: #1b4b47; color: white; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    #status { margin: 14px 0 4px; font-weight: 700; color: #8fd9cd; }
+    #progress { color: #aebdbc; font-variant-numeric: tabular-nums; }
+    pre { max-height: 480px; overflow: auto; margin: 0; padding: 14px; border-radius: 7px; background: #0a1012; color: #d0e1df; font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .warning { color: #f2c879; }
+    ol { color: #c3cfcd; line-height: 1.7; padding-left: 22px; }
+    code { color: #9cddd3; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">ZERO HOUR // LEGACY PC DIAGNOSTIC</div>
+  <h1>GMA 3100 · WebGL 1 compatibility</h1>
+  <p>This page tests the same local Babylon.js 9.38.1 engine with WebGL 2 disabled. It creates one rotating box, compiles a basic WebGL 1 shader, and checks the renderer identity.</p>
+  <p class="warning">This is a graphics compatibility test, not gameplay. A 30 FPS result here does not mean the full game reaches 30 FPS.</p>
+
+  <section class="panel">
+    <div class="stage"><canvas id="compatibility-canvas" width="640" height="360"></canvas></div>
+    <div class="actions">
+      <button id="start-test" type="button">START 60-SECOND TEST</button>
+      <button id="download-report" type="button" disabled>DOWNLOAD JSON REPORT</button>
+    </div>
+    <div id="status" role="status" aria-live="polite">Initializing Babylon.js WebGL 1…</div>
+    <div id="progress">Test not started</div>
+  </section>
+
+  <section class="panel">
+    <h2>Diagnostic report</h2>
+    <pre id="report">Waiting for graphics initialization…</pre>
+  </section>
+
+  <section class="panel">
+    <h2>Run on the target PC</h2>
+    <ol>
+      <li>Start the ZERO HOUR server from the <code>zero-hour</code> folder using <code>npm start</code>.</li>
+      <li>On the E5200 / GMA 3100 PC, open <code>http://127.0.0.1:8080/compatibility.html</code>.</li>
+      <li>Keep the browser window in the foreground and click START 60-SECOND TEST.</li>
+      <li>When it finishes, download the JSON report and share its contents.</li>
+    </ol>
+    <p>The renderer string is evidence, not proof of hardware acceleration. The test must be followed by a full-game measurement before the 30 FPS target can pass.</p>
+  </section>
+</main>
+<script src="./vendor/babylon.js"></script>
+<script type="module">
+  import { startGraphicsCompatibilityTest } from './js/graphics-compatibility.js';
+  startGraphicsCompatibilityTest();
+</script>
+</body>
+</html>

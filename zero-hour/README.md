@@ -12,6 +12,8 @@ The branch now includes a rolling 60-second active-gameplay performance summary.
 
 The Arc Pulse device and pulse action are explicitly placeholders. The final weapon system must use original, grounded tactical-style game assets and meet the same performance, multiplayer and presentation acceptance gates as the rest of the game. See the M1.18 milestone document for the full acceptance criteria.
 
+A dedicated local test is available at `http://127.0.0.1:8080/compatibility.html`. It forces Babylon.js WebGL 1, checks a minimal GLSL ES 1.00 shader and draw, renders a simple scene, records a 60-second graphics-only profile, and exports a JSON report. Follow `docs/GMA_3100_COMPATIBILITY_TEST.md`. This is a compatibility gate, not a gameplay benchmark.
+
 The target PC also has a browser/API compatibility risk: Windows 8.1 and its supported Chrome builds are legacy, and Intel lists G31/G33-era graphics at OpenGL 1.4 while WebGL 1 exposes the OpenGL ES 2.0 feature set. The game now reports actual WebGL vendor/renderer and capability limits. A physical WebGL 1 check is required before performance work can be considered viable on that system.
 
 ## Requirements

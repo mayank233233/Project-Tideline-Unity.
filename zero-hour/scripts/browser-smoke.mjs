@@ -652,6 +652,7 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
         visibleGeometrySamples >= 8 &&
         gl.getError() === gl.NO_ERROR,
       scene: runtime.environmentVersion,
+      graphicsCapabilities: runtime.graphicsCapabilities || null,
       arcPulsePlaceholderVisible: Boolean(
         runtime.scene.getTransformNodeByName('arc-pulse-emitter-root')?.isEnabled()
       ),

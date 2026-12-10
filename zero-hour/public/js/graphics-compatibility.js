@@ -1,18 +1,41 @@
 import { PerformanceWindow } from './performance-window.js';
 
-export function classifyRenderer(vendor, renderer) {
+export function describeRenderer(vendor, renderer) {
   const identity = [vendor, renderer].filter(Boolean).join(' ').trim();
-  if (!identity) return 'unclassified';
-
-  if (/(swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|microsoft basic render driver|warp\b|gdi generic|mesa offscreen)/i.test(identity)) {
-    return 'software';
+  if (!identity) {
+    return {
+      classification: 'unclassified',
+      backend: 'unknown',
+      evidence: 'renderer-unavailable',
+      hardwareAccelerationConfirmed: false
+    };
   }
 
-  if (/(gma\s*3100|g31\s*\/\s*g33|g33\s*\/\s*g31|g31\/g33|g33\/g31|express chipset family)/i.test(identity)) {
-    return 'legacy-intel-hardware-candidate';
-  }
+  const software = /(swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|microsoft basic render driver|warp\b|gdi generic|mesa offscreen)/i.test(identity);
+  const legacyIntel = /(gma\s*3100|g31\s*\/\s*g33|g33\s*\/\s*g31|g31\/g33|g33\/g31|express chipset family)/i.test(identity);
 
-  return 'unclassified';
+  let backend = 'unknown';
+  if (software) backend = 'software';
+  else if (/(direct3d\s*9|d3d9\b)/i.test(identity)) backend = 'angle-direct3d9';
+  else if (/(direct3d\s*11|d3d11\b)/i.test(identity)) backend = 'angle-direct3d11';
+  else if (/opengl/i.test(identity)) backend = 'opengl';
+  else if (/vulkan/i.test(identity)) backend = 'vulkan';
+  else if (/metal/i.test(identity)) backend = 'metal';
+
+  return {
+    classification: software
+      ? 'software'
+      : legacyIntel ? 'legacy-intel-hardware-candidate' : 'unclassified',
+    backend,
+    evidence: software
+      ? 'software-renderer-signature'
+      : legacyIntel ? 'legacy-intel-renderer-string-only' : 'renderer-string-not-conclusive',
+    hardwareAccelerationConfirmed: false
+  };
+}
+
+export function classifyRenderer(vendor, renderer) {
+  return describeRenderer(vendor, renderer).classification;
 }
 
 export function evaluateWebGL1Probe({
@@ -171,6 +194,7 @@ export function startGraphicsCompatibilityTest() {
     const renderer = gl ? safeParameter(gl, gl.RENDERER) : null;
     const rendererIdentity = unmaskedRenderer || renderer;
     const vendorIdentity = unmaskedVendor || vendor;
+    const rendererAssessment = describeRenderer(vendorIdentity, rendererIdentity);
 
     return {
       requestedRenderer: 'Babylon.js Engine, WebGL 1 forced (disableWebGL2Support)',
@@ -182,7 +206,13 @@ export function startGraphicsCompatibilityTest() {
       renderer,
       unmaskedVendor,
       unmaskedRenderer,
-      rendererClass: classifyRenderer(vendorIdentity, rendererIdentity),
+      rendererClass: rendererAssessment.classification,
+      rendererBackend: rendererAssessment.backend,
+      rendererEvidence: rendererAssessment.evidence,
+      rendererIdentitySource: unmaskedRenderer
+        ? 'WEBGL_debug_renderer_info'
+        : renderer ? 'masked-gl.RENDERER' : 'unavailable',
+      hardwareAccelerationConfirmed: rendererAssessment.hardwareAccelerationConfirmed,
       maxTextureSize: gl ? safeParameter(gl, gl.MAX_TEXTURE_SIZE) : null,
       maxRenderbufferSize: gl ? safeParameter(gl, gl.MAX_RENDERBUFFER_SIZE) : null,
       maxVertexAttributes: gl ? safeParameter(gl, gl.MAX_VERTEX_ATTRIBS) : null,
@@ -205,7 +235,7 @@ export function startGraphicsCompatibilityTest() {
     const caps = collectCapabilities();
     return {
       project: 'ZERO HOUR',
-      reportVersion: 1,
+      reportVersion: 2,
       generatedAt: new Date().toISOString(),
       browser: {
         userAgent: navigator.userAgent || null,
@@ -226,6 +256,8 @@ export function startGraphicsCompatibilityTest() {
         canvasResolution: canvas.width + 'x' + canvas.height,
         scene: 'one rotating box, one camera, one emissive material, no network',
         hiddenDuringTest: state.hiddenDuringTest,
+        activeVisibilityContinuous: !state.hiddenDuringTest,
+        measurementWindowStartsAt: 'first recorded animation frame',
         contextLost: state.contextLost
       },
       webGL1: {
@@ -243,7 +275,7 @@ export function startGraphicsCompatibilityTest() {
         rendererClassIsProof: false,
         hardwareAccelerationConfirmed: false,
         gamePerformanceAccepted: false,
-        note: 'A renderer string is evidence only. This simple scene is not representative gameplay and cannot pass the ZERO HOUR 30 FPS acceptance gate.'
+        note: 'Renderer/backend strings are diagnostic evidence only, not proof of hardware acceleration. This simple scene is not representative gameplay and cannot pass the ZERO HOUR 30 FPS acceptance gate.'
       }
     };
   }
@@ -347,8 +379,9 @@ export function startGraphicsCompatibilityTest() {
       state.hiddenDuringTest = false;
       state.contextLost = false;
       const measurement = new PerformanceWindow({ windowMs: 60000, targetFps: 30 });
-      const startedAt = performance.now();
-      let previousFrameAt = startedAt;
+      const clickedAt = performance.now();
+      let previousFrameAt = clickedAt;
+      let measurementStartedAt = null;
       let lastUiUpdate = 0;
 
       function frame(now) {
@@ -370,20 +403,33 @@ export function startGraphicsCompatibilityTest() {
           ? state.engine._drawCalls.current
           : 1;
         measurement.record(now, frameInterval, renderCpuMs, drawCalls, 1);
+        if (measurementStartedAt === null) measurementStartedAt = now;
 
-        const elapsed = now - startedAt;
+        // Count the full window from the first recorded frame, not the button click.
+        // The final snapshot must contain a complete 60 seconds of frame samples.
+        const elapsed = now - measurementStartedAt;
         if (elapsed - lastUiUpdate >= 1000) {
           lastUiUpdate = elapsed;
           progress.textContent = Math.min(60, Math.floor(elapsed / 1000)) + ' / 60 seconds';
         }
 
         if (elapsed >= 60000) {
-          const frameStats = measurement.snapshot();
-          const report = makeReport(probe, frameStats);
-          displayReport(report);
-          startButton.textContent = 'TEST COMPLETE';
-          progress.textContent = '60 / 60 seconds';
-          return;
+          const measuredStats = measurement.snapshot(now);
+          if (measuredStats.acceptanceReady) {
+            const frameStats = state.hiddenDuringTest
+              ? {
+                  ...measuredStats,
+                  acceptanceReady: false,
+                  targetMet: false,
+                  status: 'invalidated-hidden-tab'
+                }
+              : measuredStats;
+            const report = makeReport(probe, frameStats);
+            displayReport(report);
+            startButton.textContent = 'TEST COMPLETE';
+            progress.textContent = '60 / 60 seconds';
+            return;
+          }
         }
         requestAnimationFrame(frame);
       }
@@ -396,7 +442,7 @@ export function startGraphicsCompatibilityTest() {
     status.textContent = 'FAILED: ' + message;
     const report = {
       project: 'ZERO HOUR',
-      reportVersion: 1,
+      reportVersion: 2,
       generatedAt: new Date().toISOString(),
       browser: { userAgent: navigator.userAgent || null, platform: navigator.platform || null },
       targetMachine: 'Pentium Dual-Core E5200 / Intel GMA 3100 / 3 GB RAM / Windows 8.1 x86',

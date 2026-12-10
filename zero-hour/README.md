@@ -6,6 +6,12 @@ Latest accepted evidence: workflow [#347](https://github.com/mayank233233/Projec
 
 M0.3–M0.9 are historical renderer and environment-prototype milestones. They do not constitute acceptance of the final game.
 
+## M1.18 — Performance and production acceptance
+
+The branch now includes a rolling 60-second active-gameplay performance summary. Inspect window.__zeroHour.performance during play for average FPS, P50/P95 frame intervals, CPU-side render instrumentation, draw calls and active meshes. A 30 FPS status is withheld until the full 60-second window is available. This is a measurement tool, not a verified result on the E5200/GMA 3100; physical hardware acceptance remains open.
+
+The Arc Pulse device and pulse action are explicitly placeholders. The final weapon system must use original, grounded tactical-style game assets and meet the same performance, multiplayer and presentation acceptance gates as the rest of the game. See the M1.18 milestone document for the full acceptance criteria.
+
 ## Requirements
 
 - Node.js 18.20.8 or newer
@@ -35,9 +41,9 @@ Open `http://127.0.0.1:8080` for the industrial practice range, `http://127.0.0.
 - `Esc`: release Pointer Lock / pause
 - Touch devices: left virtual joystick, right-side drag-look, and FIRE button
 
-The current presentation pass adds a camera-mounted, low-poly Arc Pulse focus device. Its discharge, hit-confirmation and incoming-hit cues are synthesized with the Web Audio API; they are intentionally fictional electronic effects, not recordings or recreations of real firearms. The presentation layer does not change the server's cooldown, aim validation, hit resolution or damage rules.
+The camera-mounted Arc Pulse device and synthesized pulse audio are temporary development placeholders. They are not production weapons and do not satisfy the final grounded tactical visual target. Training-range target practice is local-only; Kestrel's server-authoritative pulse action is an abstract multiplayer combat test, not a finished weapon roster or final first-person presentation. The production direction is documented in M1.18_PERFORMANCE_AND_PRODUCTION_ACCEPTANCE.md.
 
-The camera's vertical input sign is inverted exactly once in `InputController.applyMouseDelta()`. Pointer Lock and right-mouse fallback share the same sensitivity and pitch clamp. Touch movement is combined with keyboard movement; touch look uses the same look-delta path. Input state is cleared on focus loss, tab visibility loss, pause and disconnect. The touch FIRE button currently invokes the local pulse interaction; it is not server-authoritative multiplayer weapon or damage logic.
+The camera's vertical input sign is inverted exactly once in `InputController.applyMouseDelta()`. Pointer Lock and right-mouse fallback share the same sensitivity and pitch clamp. Touch movement is combined with keyboard movement; touch look uses the same look-delta path. Input state is cleared on focus loss, tab visibility loss, pause and disconnect. The touch FIRE control uses local target practice in the training range and sends a server-authoritative abstract fire request in Kestrel sessions. Neither path is the final production weapon system.
 
 ## M0.3 renderer and environment
 

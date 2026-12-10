@@ -652,6 +652,9 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
         visibleGeometrySamples >= 8 &&
         gl.getError() === gl.NO_ERROR,
       scene: runtime.environmentVersion,
+      arcPulsePlaceholderVisible: Boolean(
+        runtime.scene.getTransformNodeByName('arc-pulse-emitter-root')?.isEnabled()
+      ),
       canvas: [canvas.width, canvas.height],
       renderScale: runtime.renderScale,
       textureMapCount: runtime.environmentTextureMapCount,
@@ -678,6 +681,9 @@ async function captureProductionScene(cdp, sceneName, outputPath, mapId = null) 
   const diagnostics = await evaluate(cdp, diagnosticsExpression);
   if (!diagnostics || diagnostics.ok !== true || diagnostics.scene !== sceneName) {
     throw new Error(sceneName + ' production render failed visibility gate: ' + JSON.stringify(diagnostics));
+  }
+  if (['kestrel', 'duel-yard'].includes(sceneName) && diagnostics.arcPulsePlaceholderVisible) {
+    throw new Error(sceneName + ' must not display the Arc Pulse development placeholder in a competitive map.');
   }
   if (sceneName === 'kestrel' && (
     !Array.isArray(diagnostics.cameraForward) || diagnostics.cameraForward[0] > -0.8

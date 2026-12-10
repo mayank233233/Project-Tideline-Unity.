@@ -1,6 +1,7 @@
 const DEFAULT_WINDOW_MS = 60_000;
 const DEFAULT_TARGET_FPS = 30;
 const DEFAULT_MAX_SAMPLES = 16_384;
+const WINDOW_BOUNDARY_EPSILON_MS = 1e-6;
 
 function percentile(values, fraction) {
   if (values.length === 0) return 0;
@@ -81,7 +82,8 @@ export class PerformanceWindow {
     for (let offset = 0; offset < this.count; offset++) {
       const index = (oldestIndex + offset) % this.maxSamples;
       const timestamp = this.timestamps[index];
-      if (timestamp > now || now - timestamp > this.windowMs) continue;
+      if (timestamp > now + WINDOW_BOUNDARY_EPSILON_MS ||
+          now - timestamp > this.windowMs + WINDOW_BOUNDARY_EPSILON_MS) continue;
 
       frames.push(this.frameTimes[index]);
       renders.push(this.renderTimes[index]);

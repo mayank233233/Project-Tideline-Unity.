@@ -25,6 +25,8 @@ Duel Yard is the first dedicated arena prototype: a symmetric 48×32 m service h
 
 The 1v1 mode is an additional social/duel mode. It does not replace the main competitive format.
 
+Future match-size targets include 2v2, 3v3 and 4v4 team formats, plus an optional private 1v2 asymmetric format. These are planned formats, not current implemented or accepted modes. They should reuse shared session infrastructure with explicit team-size, round and map validation rather than create separate networking stacks.
+
 ### Core 5v5 competitive mode
 
 The main competitive target is 5v5, with two stable squads, attacker/defender role swaps, rounds, score, respawns only where the mode rules allow them, objective interactions, clear victory conditions and balanced purpose-built maps. The server—not the client—owns teams, movement, damage, round flow, objective state and match results.
@@ -42,6 +44,8 @@ A full 5v5 PC/mobile match must use the same map and authoritative session. Inpu
 - Original maps with distinct architecture, landmarks, cover, sightlines, vertical variation, objective spaces and environmental storytelling.
 
 Realistic gun sounds and animations are part of the intended product, not optional decoration. They are not yet accepted as implemented merely because the current prototype has a firing action.
+
+**Placeholder classification:** the camera-mounted Arc Pulse device, its synthesized audio and the pulse-based training/combat interaction are temporary development systems. They are not accepted production weapons, final weapon visuals or a final weapon roster. The production target is original, grounded contemporary tactical-style game art with polished first-person presentation, clear audio/visual feedback and strict performance budgets. No CS2 or Call of Duty assets or proprietary designs are to be copied.
 
 ## Graphics target and hardware reality
 
@@ -73,16 +77,17 @@ A private PC↔Android 1v1 duel is the first manual end-to-end cross-play gate. 
 
 ## Priority order
 
-1. Stable authoritative game loop and fair movement/combat.
-2. Private 1v1 friend mode and real PC↔Android cross-play.
-3. Complete 5v5 rounds, objectives, scoring and match lifecycle.
-4. Distinctive competitive maps with verified routes, obstacle coverage and balanced sightlines.
-5. First-person weapon models, believable weapon/footstep/environment sounds, character animations and responsive effects.
-6. Grounded, high-quality environment art with efficient lighting and materials.
-7. Real E5200/GMA 3100 and Android device profiling; reach the 30 FPS target where technically possible.
-8. Staging/production deployment, reconnect, moderation/abuse protection and release acceptance.
+1. Establish repeatable performance measurements for the training range, Duel Yard and Kestrel Lock before adding further rendering cost.
+2. Preserve the authoritative simulation and fair movement/combat baseline.
+3. Complete and physically validate the private 1v1 PC↔Android friend match in both host directions.
+4. Complete 5v5 round, objective, map-collision and match acceptance.
+5. Replace the Arc Pulse placeholder with an original grounded tactical-style weapon presentation and a complete server-authoritative, game-balanced weapon system.
+6. Build distinctive competitive maps and grounded environment art without breaking the measured rendering budgets.
+7. Validate sustained 30 FPS on the physical E5200/GMA 3100 and profile Android devices separately.
+8. Add and validate smaller formats (2v2, 3v3 and 4v4) plus optional private asymmetric formats only after shared match-size rules are stable.
+9. Complete staging/production deployment, reconnect, moderation/abuse protection and release acceptance.
 
-Visual work continues in parallel, but it must not destabilize the accepted networking or movement baseline.
+Performance and visual-quality work continue together. Neither may silently sacrifice competitive readability, cross-platform parity or the accepted networking/movement baseline. M1.18 defines the current performance and production acceptance process.
 
 ## Current implementation and evidence boundary
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyRenderer,
+  describeRenderer,
   evaluateWebGL1Probe
 } from '../public/js/graphics-compatibility.js';
 
@@ -56,4 +57,30 @@ test('reports context, shader and version failures distinctly', () => {
   assert.equal(evaluateWebGL1Probe({ ...base, shaderCompiled: false }), 'shader-pipeline-failed');
   assert.equal(evaluateWebGL1Probe({ ...base, programLinked: false }), 'shader-pipeline-failed');
   assert.equal(evaluateWebGL1Probe({ ...base, drawSucceeded: false }), 'draw-pipeline-failed');
+});
+
+
+test('reports ANGLE Direct3D 9 as a backend string, not as proof of hardware acceleration', () => {
+  const assessment = describeRenderer(
+    'Google Inc.',
+    'ANGLE (Intel(R) G33/G31 Express Chipset Family Direct3D9)'
+  );
+  assert.equal(assessment.classification, 'legacy-intel-hardware-candidate');
+  assert.equal(assessment.backend, 'angle-direct3d9');
+  assert.equal(assessment.evidence, 'legacy-intel-renderer-string-only');
+  assert.equal(assessment.hardwareAccelerationConfirmed, false);
+});
+
+test('reports software renderer signatures and does not label them as hardware', () => {
+  const assessment = describeRenderer('Google Inc.', 'ANGLE (Google, SwiftShader Device)');
+  assert.equal(assessment.classification, 'software');
+  assert.equal(assessment.backend, 'software');
+  assert.equal(assessment.hardwareAccelerationConfirmed, false);
+});
+
+test('does not infer a graphics backend from a generic or masked renderer', () => {
+  const assessment = describeRenderer('WebKit', 'WebKit WebGL');
+  assert.equal(assessment.classification, 'unclassified');
+  assert.equal(assessment.backend, 'unknown');
+  assert.equal(assessment.hardwareAccelerationConfirmed, false);
 });

@@ -120,7 +120,9 @@ export class PerformanceWindow {
     );
     const measuredDurationMs = Math.max(0, lastTimestamp - firstTimestamp);
     const acceptanceReady = measuredDurationMs + 1e-6 >= this.windowMs;
-    const averageFps = averageFrameMs > 0 ? 1000 / averageFrameMs : 0;
+    const averageFps = averageFrameMs > 0
+      ? Math.round((1000 / averageFrameMs) * 1_000_000) / 1_000_000
+      : 0;
     const p95FrameMs = percentile(frames, 0.95);
     // Compare frame time against the frame budget. A tiny tolerance absorbs
     // floating-point rounding at an exact target such as 1000 / 30 ms.

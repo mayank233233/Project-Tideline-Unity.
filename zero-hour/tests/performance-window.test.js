@@ -78,12 +78,12 @@ test('short samples cannot be reported as a sustained hardware pass', () => {
 });
 
 test('P95 detects intermittent frame-time spikes even when average FPS is high', () => {
-  const monitor = new PerformanceWindow({ windowMs: 1_000, targetFps: 30, maxSamples: 128 });
+  const monitor = new PerformanceWindow({ windowMs: 948, targetFps: 30, maxSamples: 128 });
   let timestamp = 0;
   for (let frame = 0; frame <= 100; frame++) {
     const frameMs = frame % 10 === 0 ? 55 : 29;
+    if (frame > 0) timestamp += frameMs;
     monitor.record(timestamp, frameMs, 7, 12, 18);
-    timestamp += frameMs;
   }
 
   const report = monitor.snapshot();

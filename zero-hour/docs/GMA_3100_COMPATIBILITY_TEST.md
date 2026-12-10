@@ -10,7 +10,7 @@ This is the first hardware gate for the legacy target PC:
 - Windows 8.1 x86
 - 1440×900 display
 
-The page uses the project's locally installed Babylon.js 9.38.1 bundle and explicitly disables WebGL 2. It checks WebGL 1 context creation, a minimal GLSL ES 1.00 shader compile/link/draw, a Babylon.js scene render, context loss, driver limits, and the reported renderer identity.
+The page uses the project's locally installed Babylon.js 9.38.1 bundle and explicitly disables WebGL 2. It checks WebGL 1 context creation, a minimal GLSL ES 1.00 shader compile/link/draw, a Babylon.js scene render, context loss, driver limits, the reported renderer identity, and the ANGLE/OpenGL backend string when exposed. The 60-second measurement window starts at the first recorded animation frame (not the button click), and its report is withheld until the samples span a complete 60 seconds. If the page is hidden during measurement, the result is marked invalid and cannot meet the target.
 
 ## Run the test
 
@@ -38,8 +38,10 @@ Keep the browser window in the foreground. Click **START 60-SECOND TEST** and do
 | \`draw-pipeline-failed\` | The minimal WebGL draw did not complete cleanly. |
 | \`webgl1-basic-pass\` | WebGL 1 and the basic Babylon.js scene rendered. |
 | \`capabilities.rendererClass = software\` | The renderer string identifies a software rasterizer. |
-| \`legacy-intel-hardware-candidate\` | The string resembles a GMA 3100-era G31/G33 device; this is not proof by itself. |
-| \`unclassified\` | The browser did not expose a recognizable renderer identity. |
+| \`legacy-intel-hardware-candidate\` | The reported string resembles a GMA 3100-era G31/G33 device; it is only a candidate, not proof of hardware acceleration. |
+| \`rendererBackend = angle-direct3d9\` | The browser reports an ANGLE Direct3D 9 backend string. This does not independently prove hardware acceleration. |
+| \`rendererBackend = software\` | A software renderer signature was detected. |
+| \`unclassified\` | The browser did not expose a a recognizable renderer identity or backend. |
 
 The 60-second frame statistics measure one rotating box. They are a diagnostic of this page only. They do **not** pass the game's 30 FPS acceptance gate, which still requires 60 seconds of representative active gameplay on the target PC.
 

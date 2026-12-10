@@ -1126,7 +1126,56 @@ async function startGameClient() {
   }
   window.__zeroHour.profile = collectRuntimeSceneProfile();
   const performanceWindow = new PerformanceWindow({ windowMs: 60_000, targetFps: 30 });
-  window.__zeroHour.performance = performanceWindow.snapshot();
+
+  function createPerformanceEvidence(summary) {
+    const capture = window.__zeroHour.captureContract || {};
+    const rect = canvas.getBoundingClientRect();
+    const outputResolution = capture.outputResolution || [
+      Math.max(1, Math.round(rect.width || innerWidth)),
+      Math.max(1, Math.round(rect.height || innerHeight))
+    ];
+    const internalResolution = capture.internalResolution || [
+      engine.getRenderWidth(), engine.getRenderHeight()
+    ];
+    return {
+      ...summary,
+      capturedAt: new Date().toISOString(),
+      context: {
+        mapId: selectedMapId,
+        mode: selectedMode,
+        scene: environmentVersion,
+        renderScale: window.__zeroHour.renderScale,
+        outputResolution: [...outputResolution],
+        internalResolution: [...internalResolution],
+        browser: {
+          userAgent: navigator.userAgent || null,
+          platform: navigator.platform || null
+        },
+        graphicsCapabilities: window.__zeroHour.graphicsCapabilities || null
+      }
+    };
+  }
+
+  function downloadPerformanceReport() {
+    const report = window.__zeroHour.performance;
+    if (!report || typeof Blob !== 'function' ||
+        typeof window.URL?.createObjectURL !== 'function') return false;
+    const url = window.URL.createObjectURL(new Blob(
+      [JSON.stringify(report, null, 2)], { type: 'application/json' }
+    ));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'zero-hour-performance-' + selectedMapId + '.json';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    return true;
+  }
+
+  window.__zeroHour.downloadPerformanceReport = downloadPerformanceReport;
+  window.__zeroHour.performance = createPerformanceEvidence(performanceWindow.snapshot());
 
   function updateResolution() {
     const rect = canvas.getBoundingClientRect();
@@ -1601,7 +1650,7 @@ async function startGameClient() {
       );
       if (now - state.performanceSnapshotAt >= 1_000) {
         state.performanceSnapshotAt = now;
-        const performanceReport = performanceWindow.snapshot(now);
+        const performanceReport = createPerformanceEvidence(performanceWindow.snapshot(now));
         window.__zeroHour.performance = performanceReport;
         if (profile) profile.performance = performanceReport;
       }

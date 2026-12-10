@@ -8,7 +8,7 @@ M0.3–M0.9 are historical renderer and environment-prototype milestones. They d
 
 ## M1.18 — Performance and production acceptance
 
-The branch now includes a rolling 60-second active-gameplay performance summary. Inspect window.__zeroHour.performance during play for average FPS, P50/P95 frame intervals, CPU-side render instrumentation, draw calls and active meshes. A 30 FPS status is withheld until the full 60-second window is available. This is a measurement tool, not a verified result on the E5200/GMA 3100; physical hardware acceptance remains open.
+The branch now includes a rolling 60-second active-gameplay performance summary. Inspect window.__zeroHour.performance during play for average FPS, P50/P95 frame intervals, CPU-side render instrumentation, draw calls and active meshes. The evidence includes map/mode, render scale, output/internal resolution, browser and graphics-driver details; save it with window.__zeroHour.downloadPerformanceReport(). A 30 FPS status is withheld until the full continuous 60-second active-gameplay window is available. This is a measurement tool, not a verified result on the E5200/GMA 3100; physical hardware acceptance remains open.
 
 The Arc Pulse device and pulse action are explicitly placeholders. The final weapon system must use original, grounded tactical-style game assets and meet the same performance, multiplayer and presentation acceptance gates as the rest of the game. See the M1.18 milestone document for the full acceptance criteria.
 
@@ -187,7 +187,7 @@ The WebSocket server sends ping heartbeats every 30 seconds and terminates conne
 
 This records the original M1.6 checkpoint, not the current game-mode roster. At that stage, `/?map=kestrel-lock` loaded the 160 × 120 m Blender greybox with a 102-triangle walkable-surface payload and 77 blocker boxes. It supported a two-player movement/replication test only; there were no competitive teams, weapons, rounds or objectives.
 
-M1.6 was superseded by M1.9–M1.12, which expanded Kestrel to the strict ten-player 5v5 roster, server-authoritative pulse combat and rounds, and relay objectives. A separate selectable 1v1 duel mode was added in M1.13 below. The current Kestrel collision exports and movement solver still do not prove complete static-object collision or continuous swept capsule physics; CI does not test the E5200/GMA 3100.
+M1.6 was superseded by M1.9–M1.12, which expanded Kestrel to the strict ten-player 5v5 roster, server-authoritative pulse combat and rounds, and relay objectives. A separate selectable 1v1 duel mode was added in M1.13 below. M1.17 adds a continuous horizontal circular-footprint sweep against the authored oriented-box blockers. This does not prove complete static-object collision or full 3D capsule physics; CI does not test the E5200/GMA 3100.
 
 
 ## M1.13 — Private 1v1 friend duel

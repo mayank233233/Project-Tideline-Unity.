@@ -310,6 +310,20 @@ async function runMobileClientSmoke(cdp) {
       'Nine remote avatars with body and head assemblies in the Babylon scene'
     );
 
+    const performanceEvidence = await waitForValue(cdp,
+      '(() => { const p=window.__zeroHour?.performance; const c=p?.context; return c ? { mapId:c.mapId, mode:c.mode, renderScale:c.renderScale, outputResolution:c.outputResolution, internalResolution:c.internalResolution, browser:c.browser?.userAgent, webGLVersion:c.graphicsCapabilities?.webGLVersion, graphicsAvailable:c.graphicsCapabilities?.available, downloadAvailable:typeof window.__zeroHour.downloadPerformanceReport === "function" } : null; })()',
+      value => value && value.mapId === 'kestrel-lock' &&
+        value.mode === 'competitive-5v5' &&
+        Number.isFinite(value.renderScale) && value.renderScale > 0 &&
+        Array.isArray(value.outputResolution) && value.outputResolution.length === 2 &&
+        value.outputResolution.every(Number.isFinite) &&
+        Array.isArray(value.internalResolution) && value.internalResolution.length === 2 &&
+        value.internalResolution.every(Number.isFinite) &&
+        Boolean(value.browser) && value.webGLVersion === 1 &&
+        value.graphicsAvailable === true && value.downloadAvailable,
+      'Gameplay performance report includes map, mode, scale, resolution, browser and WebGL context'
+    );
+
     const movePoint = await evaluate(cdp,
       '(() => { const r=document.getElementById("touch-move-zone").getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()');
     const beforeMove = controls.predicted;
@@ -414,6 +428,7 @@ async function runMobileClientSmoke(cdp) {
       roundStatus: controls.roundStatus,
       roundScore: controls.roundScore,
       remotePlayerCount: controls.remote,
+      performanceEvidence,
       portraitControlsVisible: controls.visible,
       interactionHeld,
       interactionReleased,

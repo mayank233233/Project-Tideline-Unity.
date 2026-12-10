@@ -117,7 +117,8 @@ async function waitForValue(cdp, expression, predicate, label, timeoutMs = 15000
 
 
 async function runGraphicsCompatibilitySmoke() {
-  const compatibilityTarget = await createPageTarget(baseUrl + '/compatibility.html');
+  // Attach before navigation so module-load, network and runtime failures are captured.
+  const compatibilityTarget = await createPageTarget('about:blank');
   const compatibilityCdp = await connectCdp(compatibilityTarget.webSocketDebuggerUrl);
   try {
     const diagnosticEvents = [];
@@ -141,6 +142,9 @@ async function runGraphicsCompatibilitySmoke() {
     await compatibilityCdp.command('Log.enable');
     await compatibilityCdp.command('Network.enable');
     await compatibilityCdp.command('Page.enable');
+    await compatibilityCdp.command('Page.navigate', {
+      url: baseUrl + '/compatibility.html'
+    });
 
     const pageState = await waitForValue(
       compatibilityCdp,

@@ -1,6 +1,6 @@
 const DEFAULT_WINDOW_MS = 60_000;
 const DEFAULT_TARGET_FPS = 30;
-const DEFAULT_MAX_SAMPLES = 8_192;
+const DEFAULT_MAX_SAMPLES = 16_384;
 
 function percentile(values, fraction) {
   if (values.length === 0) return 0;
@@ -43,8 +43,12 @@ export class PerformanceWindow {
   }
 
   record(timestamp, frameTimeMs, renderTimeMs = 0, drawCalls = 0, activeMeshes = 0) {
-    const values = [timestamp, frameTimeMs, renderTimeMs, drawCalls, activeMeshes];
-    if (!values.every(Number.isFinite) ||
+    // Avoid a temporary array and callback allocation on every rendered frame.
+    if (!Number.isFinite(timestamp) ||
+        !Number.isFinite(frameTimeMs) ||
+        !Number.isFinite(renderTimeMs) ||
+        !Number.isFinite(drawCalls) ||
+        !Number.isFinite(activeMeshes) ||
         timestamp <= this.lastTimestamp ||
         frameTimeMs <= 0 || frameTimeMs > 2_000 ||
         renderTimeMs < 0 || drawCalls < 0 || activeMeshes < 0) {

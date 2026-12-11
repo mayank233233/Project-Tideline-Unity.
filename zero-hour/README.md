@@ -10,6 +10,12 @@ M0.3–M0.9 are historical renderer and environment-prototype milestones. They d
 
 The branch now includes a rolling 60-second active-gameplay performance summary. Inspect window.__zeroHour.performance during play for average FPS, P50/P95 frame intervals, CPU-side render instrumentation, draw calls and active meshes. The evidence includes map/mode, render scale, output/internal resolution, browser and graphics-driver details; save it with window.__zeroHour.downloadPerformanceReport(). A 30 FPS status is withheld until the full continuous 60-second active-gameplay window is available. This is a measurement tool, not a verified result on the E5200/GMA 3100; physical hardware acceptance remains open.
 
+The Arc Pulse device and pulse action are explicitly placeholders. The final weapon system must use original, grounded tactical-style game assets and meet the same performance, multiplayer and presentation acceptance gates as the rest of the game. See the M1.18 milestone document for the full acceptance criteria.
+
+A dedicated local test is available at `http://127.0.0.1:8080/compatibility.html`. It forces Babylon.js WebGL 1, checks a minimal GLSL ES 1.00 shader and draw, renders a simple scene, records a 60-second graphics-only profile, and exports a JSON report. Follow `docs/GMA_3100_COMPATIBILITY_TEST.md`. This is a compatibility gate, not a gameplay benchmark.
+
+The target PC also has a browser/API compatibility risk: Windows 8.1 and its supported Chrome builds are legacy, and Intel lists G31/G33-era graphics at OpenGL 1.4 while WebGL 1 exposes the OpenGL ES 2.0 feature set. The game now reports actual WebGL vendor/renderer and capability limits. A physical WebGL 1 check is required before performance work can be considered viable on that system.
+
 ## M1.19 — Kestrel 5v5 server-authoritative ready-up
 
 The Kestrel 5v5 lobby exposes a server-owned `readyCount` in snapshots. Each connected player must send `{ type: 'ready' }`; the server starts round 1 only when the ten-player roster is full and all ten current members have readied. Readiness persists across normal intermissions. A replacement player joins unready and must ready before the next round begins. The lobby displays the player and ready counts, and the connected Kestrel start button acts as **READY UP**.
@@ -17,12 +23,6 @@ The Kestrel 5v5 lobby exposes a server-owned `readyCount` in snapshots. Each con
 M1.19 is ready gating, not a 3-second pre-round countdown: once all ten are ready, the server advances on its next 20 Hz simulation tick. The existing 1v1 countdown/acknowledgement remains separate and unchanged. No unready/cancel control, reconnect-persistent readiness or matchmaking is included.
 
 Verification on commit `86ac95c`: gameplay acceptance [#52](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161202) and automated/browser tests [#434](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161116) passed. Node tests passed 193/193; the mobile-emulated browser smoke verified the 9/10 waiting state and 10/10 transition to live round 1. Duel Yard's separate two-browser ready/countdown smoke also passed. This is CI evidence, not physical Android/PC validation or a playable-map acceptance.
-
-The Arc Pulse device and pulse action are explicitly placeholders. The final weapon system must use original, grounded tactical-style game assets and meet the same performance, multiplayer and presentation acceptance gates as the rest of the game. See the M1.18 milestone document for the full acceptance criteria.
-
-A dedicated local test is available at `http://127.0.0.1:8080/compatibility.html`. It forces Babylon.js WebGL 1, checks a minimal GLSL ES 1.00 shader and draw, renders a simple scene, records a 60-second graphics-only profile, and exports a JSON report. Follow `docs/GMA_3100_COMPATIBILITY_TEST.md`. This is a compatibility gate, not a gameplay benchmark.
-
-The target PC also has a browser/API compatibility risk: Windows 8.1 and its supported Chrome builds are legacy, and Intel lists G31/G33-era graphics at OpenGL 1.4 while WebGL 1 exposes the OpenGL ES 2.0 feature set. The game now reports actual WebGL vendor/renderer and capability limits. A physical WebGL 1 check is required before performance work can be considered viable on that system.
 
 ## Requirements
 

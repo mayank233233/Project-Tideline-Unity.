@@ -172,6 +172,17 @@ function waitMessage(socket, predicate, timeout = 3000) {
     socket.on('close', onClose);
   });
 }
+function readyKestrelRoster(clients, observer = clients[0]) {
+  if (!Array.isArray(clients) || clients.length < 10) {
+    throw new RangeError('A Kestrel 5v5 readiness test requires ten connected clients');
+  }
+  const liveSnapshot = waitMessage(observer, message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.readyCount === 10 && message.round?.phase === 'live'
+  );
+  for (const socket of clients.slice(0, 10)) socket.send(JSON.stringify({ type: 'ready' }));
+  return liveSnapshot;
+}
 function openSocket() {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket('ws://127.0.0.1:' + port + '/ws');
@@ -273,6 +284,9 @@ test('two clients share authoritative state and movement input is bounded', asyn
   const joinedPromise = waitMessage(b, m => m.type === 'joined');
   b.send(JSON.stringify({ type: 'join', sessionId: created.sessionId, mapId: 'training-range' }));
   await joinedPromise;
+  const invalidReadyPromise = waitMessage(a, m => m.type === 'error' && m.code === 'INVALID_READY');
+  a.send(JSON.stringify({ type: 'ready' }));
+  await invalidReadyPromise;
 
   const first = await waitMessage(a, m => m.type === 'snapshot' && m.players.length === 2);
   assert.ok(Number.isSafeInteger(first.serverTime) && first.serverTime > 0, 'snapshot has a positive monotonic server timestamp');
@@ -582,8 +596,10 @@ test('Kestrel 5v5 sessions admit ten players, balance teams, and reuse released 
     new URL('../maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
   )).teamSpawns;
   const full = await waitMessage(clients[1], message =>
-    message.type === 'snapshot' && message.mapId === 'kestrel-lock' && message.players.length === 10
+    message.type === 'snapshot' && message.mapId === 'kestrel-lock' &&
+    message.players.length === 10 && message.round?.phase === 'waiting' && message.readyCount === 0
   );
+  assert.equal(full.readyCount, 0, 'joining ten players must not auto-start the match');
   assert.equal(full.players.filter(player => player.team === 'attackers').length, 5);
   assert.equal(full.players.filter(player => player.team === 'defenders').length, 5);
   const uniqueSpawnCoordinates = new Set();
@@ -791,9 +807,24 @@ test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respaw
     await joinedPromise;
   }
 
-  const firstRound = await waitMessage(clients[1], message =>
-    message.type === 'snapshot' && message.players.length === 10 && message.round?.phase === 'live'
+  const lobby = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.round?.phase === 'waiting' && message.readyCount === 0
   );
+  assert.equal(lobby.round.number, 0);
+  for (const client of clients.slice(0, 9)) client.send(JSON.stringify({ type: 'ready' }));
+  const nineReady = await waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.round?.phase === 'waiting' && message.readyCount === 9
+  );
+  assert.equal(nineReady.round.number, 0,
+    'the first round must remain blocked while one connected player is not ready');
+  const firstRoundPromise = waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.round?.phase === 'live' && message.readyCount === 10
+  );
+  clients[9].send(JSON.stringify({ type: 'ready' }));
+  const firstRound = await firstRoundPromise;
   assert.equal(firstRound.round.number, 1);
   assert.equal(firstRound.round.scoreAlpha, 0);
   assert.equal(firstRound.round.scoreBravo, 0);
@@ -820,11 +851,15 @@ test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respaw
   assert.equal(fullIntermission.players.filter(player => player.team === 'attackers').length, 5);
   assert.equal(fullIntermission.players.filter(player => player.team === 'defenders').length, 5);
 
-  const secondRound = await waitMessage(clients[1], message =>
+  assert.equal(fullIntermission.readyCount, 9,
+    'the replacement player must not inherit the disconnected player readiness');
+  const secondRoundPromise = waitMessage(clients[1], message =>
     message.type === 'snapshot' && message.players.length === 10 &&
-    message.round?.number === 2 && message.round.phase === 'live',
+    message.readyCount === 10 && message.round?.number === 2 && message.round.phase === 'live',
     8000
   );
+  clients[10].send(JSON.stringify({ type: 'ready' }));
+  const secondRound = await secondRoundPromise;
   assert.equal(secondRound.round.scoreAlpha, 0);
   assert.equal(secondRound.round.scoreBravo, 1);
   assert.ok(secondRound.players.every(player => player.alive && player.health === 100));
@@ -880,6 +915,7 @@ test('Kestrel 5v5 server requires an in-range active hold to restore Site A', as
     await joinedPromise;
   }
 
+  await readyKestrelRoster(clients, clients[0]);
   const firstLive = await waitMessage(clients[1], message =>
     message.type === 'snapshot' && message.players.length === 10 &&
     message.round?.phase === 'live' && message.objective?.phase === 'idle'
@@ -976,6 +1012,7 @@ test('Kestrel 5v5 server selects and restores authored Site B from a live attack
     await joinedPromise;
   }
 
+  await readyKestrelRoster(clients, clients[0]);
   const firstLive = await waitMessage(clients[1], message =>
     message.type === 'snapshot' &&
     message.players.length === 10 &&
@@ -1088,6 +1125,7 @@ test('Kestrel 5v5 defender can isolate an active Site A relay through authoritat
     joinedPlayerIds[index] = joined.playerId;
   }
 
+  await readyKestrelRoster(clients, clients[0]);
   const firstLive = await waitMessage(clients[1], message =>
     message.type === 'snapshot' &&
     message.players.length === 10 &&
@@ -1193,6 +1231,7 @@ test('Kestrel 5v5 defender can isolate an active Site B relay through authoritat
     joinedPlayerIds[index] = joined.playerId;
   }
 
+  await readyKestrelRoster(clients, clients[0]);
   const firstLive = await waitMessage(clients[1], message =>
     message.type === 'snapshot' &&
     message.players.length === 10 &&
@@ -1299,6 +1338,7 @@ test('Kestrel 5v5 naturally restores Site B then a defender advances and isolate
     playerIds[index] = joined.playerId;
   }
 
+  await readyKestrelRoster(clients, clients[0]);
   const firstLive = await waitMessage(clients[0], message =>
     message.type === 'snapshot' &&
     message.players.length === 10 &&
@@ -1456,6 +1496,7 @@ test('Kestrel 5v5 naturally restores Site A then a defender advances and isolate
     playerIds[index] = joined.playerId;
   }
 
+  await readyKestrelRoster(clients, clients[0]);
   const firstLive = await waitMessage(clients[0], message =>
     message.type === 'snapshot' &&
     message.players.length === 10 &&

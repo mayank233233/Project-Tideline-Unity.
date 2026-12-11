@@ -418,6 +418,7 @@ async function startGameClient() {
     lastSocketError: null, lastCloseCode: null, lastCloseReason: null, lastSessionError: null,
     team: null, health: 100, alive: true, fireSequence: 0,
     round: null, objective: null, duelReady: false, duelReadyCount: 0,
+    kestrelReady: false, kestrelReadyCount: 0,
     duelCountdownReadyCount: 0, duelCountdownAckRound: null,
     duelCountdownStartAt: null, duelCountdownRound: 0,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
@@ -477,9 +478,11 @@ async function startGameClient() {
         message.readyCount < 0 || message.readyCount > 2 ||
         !Number.isSafeInteger(message.countdownReadyCount) ||
         message.countdownReadyCount < 0 || message.countdownReadyCount > 2)) ||
-      (!isDuel && (Object.hasOwn(message, 'readyCount') ||
+      (isKestrel && !isDuel && (!Number.isSafeInteger(message.readyCount) ||
+        message.readyCount < 0 || message.readyCount > 10 ||
         Object.hasOwn(message, 'countdownReadyCount'))) ||
-      (!isKestrel && (Object.hasOwn(message, 'round') || Object.hasOwn(message, 'objective')))
+      (!isKestrel && (Object.hasOwn(message, 'round') || Object.hasOwn(message, 'objective') ||
+        Object.hasOwn(message, 'readyCount') || Object.hasOwn(message, 'countdownReadyCount')))
     ) {
       rejectNetworkSnapshot('Invalid snapshot envelope');
       return;
@@ -522,6 +525,8 @@ async function startGameClient() {
             }
           }
         }
+      } else {
+        network.kestrelReadyCount = message.readyCount;
       }
       const roundStatus = $('round-status');
       const roundScore = $('round-score');
@@ -536,7 +541,7 @@ async function startGameClient() {
                   ? '1/2 READY · WAITING'
                   : '2/2 READY · STARTING';
           } else {
-            roundStatus.textContent = 'WAITING · ' + message.players.length + '/10 PLAYERS';
+            roundStatus.textContent = 'WAITING · ' + message.players.length + '/10 PLAYERS · ' + message.readyCount + '/10 READY';
           }
         } else if (message.round.phase === 'countdown') {
           if (message.round.startsAt === null) {
@@ -759,6 +764,8 @@ async function startGameClient() {
     network.objective = null;
     network.duelReady = false;
     network.duelReadyCount = 0;
+    network.kestrelReady = false;
+    network.kestrelReadyCount = 0;
     network.duelCountdownReadyCount = 0;
     network.duelCountdownAckRound = null;
     network.duelCountdownStartAt = null;
@@ -818,7 +825,7 @@ async function startGameClient() {
         network.playerId = message.playerId;
         network.sessionId = message.sessionId;
         if (sessionCodeInput) sessionCodeInput.value = message.sessionId;
-        if (isDuel && startButton) startButton.textContent = 'READY UP';
+        if (isKestrel && startButton) startButton.textContent = 'READY UP';
         setNetworkStatus('CONNECTED · ' + (isDuel ? 'PRIVATE DUEL' : isKestrel ? 'COMPETITIVE 5V5' : 'TRAINING RANGE') + ' · SHARE SESSION CODE ' + message.sessionId);
         say('MULTIPLAYER SESSION CONNECTED', 1600);
       } else if (message.type === 'snapshot') {
@@ -843,8 +850,9 @@ async function startGameClient() {
         } else if (code === 'ROUND_NOT_LIVE') {
           say('WAITING FOR LIVE ROUND', 900);
         } else if (code === 'INVALID_READY') {
-          network.duelReady = false;
-          say('DUEL READY REQUEST REJECTED', 1000);
+          if (isDuel) network.duelReady = false;
+          else network.kestrelReady = false;
+          say(isDuel ? 'DUEL READY REQUEST REJECTED' : 'MATCH READY REQUEST REJECTED', 1000);
         } else {
           setNetworkStatus('SERVER ERROR · ' + code);
         }
@@ -919,6 +927,8 @@ async function startGameClient() {
       network.objective = null;
       network.duelReady = false;
       network.duelReadyCount = 0;
+      network.kestrelReady = false;
+      network.kestrelReadyCount = 0;
       network.duelCountdownReadyCount = 0;
       network.duelCountdownAckRound = null;
       network.duelCountdownStartAt = null;
@@ -985,6 +995,8 @@ async function startGameClient() {
     get objective() { return network.objective ? { ...network.objective } : null; },
     get duelReady() { return network.duelReady; },
     get duelReadyCount() { return network.duelReadyCount; },
+    get kestrelReady() { return network.kestrelReady; },
+    get kestrelReadyCount() { return network.kestrelReadyCount; },
     get duelCountdownReadyCount() { return network.duelCountdownReadyCount; },
     get duelCountdownAckRound() { return network.duelCountdownAckRound; },
     get duelCountdownStartAt() { return network.duelCountdownStartAt; },
@@ -1303,17 +1315,20 @@ async function startGameClient() {
     }
   }
   function start() {
-    if (isDuel) {
+    const requiresServerReady = isDuel || (isKestrel && network.connected);
+    if (requiresServerReady) {
       if (!network.connected || !network.socket || network.socket.readyState !== WebSocket.OPEN) {
-        say('CREATE OR JOIN A PRIVATE DUEL FIRST', 1100);
+        say(isDuel ? 'CREATE OR JOIN A PRIVATE DUEL FIRST' : '5V5 SESSION NOT CONNECTED', 1100);
         return;
       }
-      if (!network.duelReady) {
+      const alreadyReady = isDuel ? network.duelReady : network.kestrelReady;
+      if (!alreadyReady) {
         try {
           network.socket.send(JSON.stringify({ type: 'ready' }));
-          network.duelReady = true;
+          if (isDuel) network.duelReady = true;
+          else network.kestrelReady = true;
         } catch {
-          say('DUEL READY REQUEST FAILED', 1100);
+          say(isDuel ? 'DUEL READY REQUEST FAILED' : 'MATCH READY REQUEST FAILED', 1100);
           return;
         }
       }

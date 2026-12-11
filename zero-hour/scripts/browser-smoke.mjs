@@ -215,6 +215,8 @@ async function runMobileClientSmoke(cdp) {
   let latestPeerSnapshot = null;
   let resolveFullRoster;
   const fullRosterSnapshot = new Promise(resolve => { resolveFullRoster = resolve; });
+  let resolveNineReady;
+  const nineReadySnapshot = new Promise(resolve => { resolveNineReady = resolve; });
 
   async function joinDesktopProtocolPeer(index) {
     const socket = new WebSocket(baseUrl.replace(/^http/, 'ws') + '/ws');
@@ -244,6 +246,7 @@ async function runMobileClientSmoke(cdp) {
         if (index === 0 && message.type === 'snapshot') {
           latestPeerSnapshot = message;
           if (message.players?.length === 10) resolveFullRoster(message);
+          if (message.players?.length === 10 && message.round?.phase === 'waiting' && message.readyCount === 9) resolveNineReady(message);
         }
         if (!settled && message.type === 'joined') {
           settled = true;
@@ -286,17 +289,32 @@ async function runMobileClientSmoke(cdp) {
     const rosterIds = new Set(rosterSnapshot.players.map(player => player.id));
     if (rosterSnapshot.players.length !== 10 || rosterIds.size !== 10 ||
         rosterTeams.attackers !== 5 || rosterTeams.defenders !== 5 ||
-        !rosterIds.has(created.playerId)) {
-      throw new Error('Desktop peers did not produce an authoritative 5v5 roster: ' +
-        JSON.stringify({ count: rosterSnapshot.players.length, rosterTeams }));
+        !rosterIds.has(created.playerId) || rosterSnapshot.readyCount !== 0 ||
+        rosterSnapshot.round?.phase !== 'waiting') {
+      throw new Error('Desktop peers did not produce an authoritative waiting 5v5 roster: ' +
+        JSON.stringify({ count: rosterSnapshot.players.length, rosterTeams,
+          readyCount: rosterSnapshot.readyCount, phase: rosterSnapshot.round?.phase }));
+    }
+
+    for (const socket of peerSockets) socket.send(JSON.stringify({ type: 'ready' }));
+    const nineReady = await Promise.race([
+      nineReadySnapshot,
+      sleep(10000).then(() => {
+        throw new Error('Kestrel lobby did not remain waiting at 9/10 ready: ' +
+          JSON.stringify({ readyCount: latestPeerSnapshot?.readyCount,
+            phase: latestPeerSnapshot?.round?.phase }));
+      })
+    ]);
+    if (nineReady.readyCount !== 9 || nineReady.round?.phase !== 'waiting') {
+      throw new Error('Kestrel first-round gate did not hold at 9/10 ready');
     }
 
     await evaluate(cdp, "document.getElementById('start-button').click()");
     const controls = await waitForValue(cdp,
-      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-interact","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent, objective:window.__zeroHour.network.objective, objectiveStatus:document.getElementById("objective-status")?.textContent }; })()',
+      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-interact","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, readyCount:window.__zeroHour.network.kestrelReadyCount, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent, objective:window.__zeroHour.network.objective, objectiveStatus:document.getElementById("objective-status")?.textContent }; })()',
       value => value && value.playing && value.coarse && value.visible &&
-        value.remote === 9 && value.predicted && value.round?.phase === 'live' &&
-        value.round.number === 1 && value.roundStatus === 'ROUND 1 · LIVE' &&
+        value.remote === 9 && value.predicted && value.readyCount === 10 &&
+        value.round?.phase === 'live' && value.round.number === 1 && value.roundStatus === 'ROUND 1 · LIVE' &&
         value.roundScore === 'ALPHA 0  —  0 BRAVO' &&
         value.objective?.phase === 'idle' &&
         value.objectiveStatus?.startsWith('RESTORE A RELAY'),
@@ -425,6 +443,7 @@ async function runMobileClientSmoke(cdp) {
       totalPlayers: rosterSnapshot.players.length,
       rosterTeams,
       round: controls.round,
+      readyCount: controls.readyCount,
       roundStatus: controls.roundStatus,
       roundScore: controls.roundScore,
       remotePlayerCount: controls.remote,

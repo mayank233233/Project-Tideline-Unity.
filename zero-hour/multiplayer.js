@@ -353,6 +353,9 @@ function snapshot(session) {
         mode: session.mode,
         round: session.round,
         objective: session.objective,
+        ...(isCompetitiveKestrelSession(session)
+          ? { readyCount: Array.from(session.players.values()).filter(player => player.kestrelReady).length }
+          : {}),
         ...(isKestrelDuelSession(session)
           ? {
             readyCount: Array.from(session.players.values()).filter(player => player.duelReady).length,
@@ -563,6 +566,7 @@ export function attachMultiplayer(server) {
       health: 100,
       alive: true,
       duelReady: false,
+      kestrelReady: false,
       duelCountdownAckRound: null,
       lastFireSequence: 0,
       lastFireAt: Number.NEGATIVE_INFINITY,
@@ -702,15 +706,15 @@ export function attachMultiplayer(server) {
 
       if (message.type === 'ready') {
         const session = player.session;
-        if (
-          Object.keys(message).length !== 1 ||
-          !isKestrelDuelSession(session) ||
-          !['waiting', 'intermission'].includes(session.round.phase)
-        ) {
+        const inReadyPhase = session && ['waiting', 'intermission'].includes(session.round?.phase);
+        const validDuelReady = isKestrelDuelSession(session) && inReadyPhase;
+        const validKestrelReady = isCompetitiveKestrelSession(session) && inReadyPhase;
+        if (Object.keys(message).length !== 1 || (!validDuelReady && !validKestrelReady)) {
           send(socket, { type: 'error', code: 'INVALID_READY' });
           return;
         }
-        player.duelReady = true;
+        if (validDuelReady) player.duelReady = true;
+        else player.kestrelReady = true;
         return;
       }
 
@@ -982,7 +986,11 @@ export function attachMultiplayer(server) {
               }
             }
           } else {
-            session.round = advanceKestrelRound(session.round, players, KESTREL_SPAWNS, now);
+            const waitingForReady = ['waiting', 'intermission'].includes(session.round.phase) &&
+              (players.length !== session.maxPlayers || players.some(player => player.kestrelReady !== true));
+            if (!waitingForReady) {
+              session.round = advanceKestrelRound(session.round, players, KESTREL_SPAWNS, now);
+            }
           }
           if (session.round.number > previousRoundNumber) {
             session.objective = createKestrelObjectiveState();

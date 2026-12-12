@@ -859,17 +859,16 @@ test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respaw
   );
   clients[0].send(JSON.stringify({ type: 'fire', sequence: 1 }));
   await earlyFirePromise;
-  const [armedCountdown, peerArmedCountdown] = await Promise.all([
-    armedCountdownPromise, peerDeadlinePromise
-  ]);
-  assert.equal(peerArmedCountdown.round.startsAt, armedCountdown.round.startsAt,
-    'all clients must receive one server-owned countdown deadline');
   const firstRoundPromise = waitMessage(clients[1], message =>
     message.type === 'snapshot' && message.players.length === 10 &&
     message.round?.phase === 'live' && message.readyCount === 10, 8000
   );
   clients[9].send(JSON.stringify({ type: 'countdown-ack', round: countdown.round.number }));
-  const firstRound = await firstRoundPromise;
+  const [armedCountdown, peerArmedCountdown, firstRound] = await Promise.all([
+    armedCountdownPromise, peerDeadlinePromise, firstRoundPromise
+  ]);
+  assert.equal(peerArmedCountdown.round.startsAt, armedCountdown.round.startsAt,
+    'all clients must receive one server-owned countdown deadline');
   assert.equal(firstRound.round.number, 1);
   assert.equal(firstRound.round.scoreAlpha, 0);
   assert.equal(firstRound.round.scoreBravo, 0);

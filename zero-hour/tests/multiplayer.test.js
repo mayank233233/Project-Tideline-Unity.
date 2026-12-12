@@ -172,16 +172,26 @@ function waitMessage(socket, predicate, timeout = 3000) {
     socket.on('close', onClose);
   });
 }
-function readyKestrelRoster(clients, observer = clients[0]) {
+async function readyKestrelRoster(clients, observer = clients[0]) {
   if (!Array.isArray(clients) || clients.length < 10) {
     throw new RangeError('A Kestrel 5v5 readiness test requires ten connected clients');
   }
-  const liveSnapshot = waitMessage(observer, message =>
+  const countdownPromise = waitMessage(observer, message =>
     message.type === 'snapshot' && message.players.length === 10 &&
-    message.readyCount === 10 && message.round?.phase === 'live'
+    message.readyCount === 10 && message.round?.phase === 'countdown' &&
+    message.countdownReadyCount === 0 && message.round.startsAt === null, 8000
   );
   for (const socket of clients.slice(0, 10)) socket.send(JSON.stringify({ type: 'ready' }));
-  return liveSnapshot;
+  const countdown = await countdownPromise;
+  const livePromise = waitMessage(observer, message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.readyCount === 10 && message.round?.number === countdown.round.number &&
+    message.round?.phase === 'live', 8000
+  );
+  for (const socket of clients.slice(0, 10)) {
+    socket.send(JSON.stringify({ type: 'countdown-ack', round: countdown.round.number }));
+  }
+  return await livePromise;
 }
 function openSocket() {
   return new Promise((resolve, reject) => {
@@ -819,11 +829,46 @@ test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respaw
   );
   assert.equal(nineReady.round.number, 0,
     'the first round must remain blocked while one connected player is not ready');
-  const firstRoundPromise = waitMessage(clients[1], message =>
+  const countdownPromise = waitMessage(clients[1], message =>
     message.type === 'snapshot' && message.players.length === 10 &&
-    message.round?.phase === 'live' && message.readyCount === 10
+    message.round?.phase === 'countdown' && message.readyCount === 10 &&
+    message.countdownReadyCount === 0 && message.round.startsAt === null, 8000
   );
   clients[9].send(JSON.stringify({ type: 'ready' }));
+  const countdown = await countdownPromise;
+  const nineAcknowledgedPromise = waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.round?.phase === 'countdown' &&
+    message.countdownReadyCount === 9 && message.round.startsAt === null
+  );
+  for (const client of clients.slice(0, 9)) {
+    client.send(JSON.stringify({ type: 'countdown-ack', round: countdown.round.number }));
+  }
+  const nineAcknowledged = await nineAcknowledgedPromise;
+  assert.equal(nineAcknowledged.round.startsAt, null,
+    'nine acknowledgements must not arm the shared start deadline');
+  const peerDeadlinePromise = waitMessage(clients[2], message =>
+    message.type === 'snapshot' && message.round?.phase === 'countdown' &&
+    message.countdownReadyCount === 10 && Number.isFinite(message.round.startsAt), 5000
+  );
+  const armedCountdownPromise = waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.round?.phase === 'countdown' &&
+    message.countdownReadyCount === 10 && Number.isFinite(message.round.startsAt), 5000
+  );
+  const earlyFirePromise = waitMessage(clients[0], message =>
+    message.type === 'error' && message.code === 'ROUND_NOT_LIVE'
+  );
+  clients[0].send(JSON.stringify({ type: 'fire', sequence: 1 }));
+  await earlyFirePromise;
+  const [armedCountdown, peerArmedCountdown] = await Promise.all([
+    armedCountdownPromise, peerDeadlinePromise
+  ]);
+  assert.equal(peerArmedCountdown.round.startsAt, armedCountdown.round.startsAt,
+    'all clients must receive one server-owned countdown deadline');
+  const firstRoundPromise = waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.round?.phase === 'live' && message.readyCount === 10, 8000
+  );
+  clients[9].send(JSON.stringify({ type: 'countdown-ack', round: countdown.round.number }));
   const firstRound = await firstRoundPromise;
   assert.equal(firstRound.round.number, 1);
   assert.equal(firstRound.round.scoreAlpha, 0);
@@ -853,12 +898,23 @@ test('Kestrel 5v5 round lifecycle starts, scores a disconnect forfeit and respaw
 
   assert.equal(fullIntermission.readyCount, 9,
     'the replacement player must not inherit the disconnected player readiness');
+  const secondCountdownPromise = waitMessage(clients[1], message =>
+    message.type === 'snapshot' && message.players.length === 10 &&
+    message.readyCount === 10 && message.round?.number === 2 &&
+    message.round.phase === 'countdown' && message.countdownReadyCount === 0, 10000
+  );
+  clients[10].send(JSON.stringify({ type: 'ready' }));
+  const secondCountdown = await secondCountdownPromise;
   const secondRoundPromise = waitMessage(clients[1], message =>
     message.type === 'snapshot' && message.players.length === 10 &&
     message.readyCount === 10 && message.round?.number === 2 && message.round.phase === 'live',
     8000
   );
-  clients[10].send(JSON.stringify({ type: 'ready' }));
+  for (const client of [...clients.slice(1, 10), clients[10]]) {
+    client.send(JSON.stringify({
+      type: 'countdown-ack', round: secondCountdown.round.number
+    }));
+  }
   const secondRound = await secondRoundPromise;
   assert.equal(secondRound.round.scoreAlpha, 0);
   assert.equal(secondRound.round.scoreBravo, 1);

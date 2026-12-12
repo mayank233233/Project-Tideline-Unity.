@@ -213,6 +213,7 @@ async function runMobileClientSmoke(cdp) {
 
   const peerSockets = [];
   let latestPeerSnapshot = null;
+  let countdownEvidence = null;
   let resolveFullRoster;
   const fullRosterSnapshot = new Promise(resolve => { resolveFullRoster = resolve; });
   let resolveNineReady;
@@ -223,6 +224,7 @@ async function runMobileClientSmoke(cdp) {
     peerSockets.push(socket);
     return await new Promise((resolve, reject) => {
       let settled = false;
+      const acknowledgedCountdownRounds = new Set();
       const timer = setTimeout(() => {
         if (!settled) {
           settled = true;
@@ -243,8 +245,25 @@ async function runMobileClientSmoke(cdp) {
           }
           return;
         }
+        if (message.type === 'snapshot' && message.round?.phase === 'countdown' &&
+            Number.isSafeInteger(message.round.number) &&
+            !acknowledgedCountdownRounds.has(message.round.number)) {
+          acknowledgedCountdownRounds.add(message.round.number);
+          socket.send(JSON.stringify({
+            type: 'countdown-ack', round: message.round.number
+          }));
+        }
         if (index === 0 && message.type === 'snapshot') {
           latestPeerSnapshot = message;
+          if (message.round?.phase === 'countdown' &&
+              message.countdownReadyCount === 10 &&
+              Number.isFinite(message.round.startsAt)) {
+            countdownEvidence = {
+              round: message.round.number,
+              countdownReadyCount: message.countdownReadyCount,
+              startsAt: message.round.startsAt
+            };
+          }
           if (message.players?.length === 10) resolveFullRoster(message);
           if (message.players?.length === 10 && message.round?.phase === 'waiting' && message.readyCount === 9) resolveNineReady(message);
         }
@@ -314,6 +333,7 @@ async function runMobileClientSmoke(cdp) {
       '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-interact","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, readyCount:window.__zeroHour.network.kestrelReadyCount, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent, objective:window.__zeroHour.network.objective, objectiveStatus:document.getElementById("objective-status")?.textContent }; })()',
       value => value && value.playing && value.coarse && value.visible &&
         value.remote === 9 && value.predicted && value.readyCount === 10 &&
+        countdownEvidence?.round === 1 && countdownEvidence.countdownReadyCount === 10 &&
         value.round?.phase === 'live' && value.round.number === 1 && value.roundStatus === 'ROUND 1 · LIVE' &&
         value.roundScore === 'ALPHA 0  —  0 BRAVO' &&
         value.objective?.phase === 'idle' &&
@@ -444,6 +464,7 @@ async function runMobileClientSmoke(cdp) {
       rosterTeams,
       round: controls.round,
       readyCount: controls.readyCount,
+      countdownEvidence,
       roundStatus: controls.roundStatus,
       roundScore: controls.roundScore,
       remotePlayerCount: controls.remote,

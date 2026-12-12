@@ -419,6 +419,8 @@ async function startGameClient() {
     team: null, health: 100, alive: true, fireSequence: 0,
     round: null, objective: null, duelReady: false, duelReadyCount: 0,
     kestrelReady: false, kestrelReadyCount: 0,
+    kestrelCountdownReadyCount: 0, kestrelCountdownAckRound: null,
+    kestrelCountdownStartAt: null, kestrelCountdownRound: 0,
     duelCountdownReadyCount: 0, duelCountdownAckRound: null,
     duelCountdownStartAt: null, duelCountdownRound: 0,
     tickClock: new FixedStepClock(), prediction: null, remotePlayers: new Map()
@@ -480,7 +482,8 @@ async function startGameClient() {
         message.countdownReadyCount < 0 || message.countdownReadyCount > 2)) ||
       (isKestrel && !isDuel && (!Number.isSafeInteger(message.readyCount) ||
         message.readyCount < 0 || message.readyCount > 10 ||
-        Object.hasOwn(message, 'countdownReadyCount'))) ||
+        !Number.isSafeInteger(message.countdownReadyCount) ||
+        message.countdownReadyCount < 0 || message.countdownReadyCount > 10)) ||
       (!isKestrel && (Object.hasOwn(message, 'round') || Object.hasOwn(message, 'objective') ||
         Object.hasOwn(message, 'readyCount') || Object.hasOwn(message, 'countdownReadyCount')))
     ) {
@@ -497,6 +500,10 @@ async function startGameClient() {
         if (isDuel) {
           network.duelCountdownStartAt = null;
           network.duelCountdownRound = 0;
+        } else {
+          network.kestrelCountdownStartAt = null;
+          network.kestrelCountdownRound = 0;
+          network.kestrelCountdownAckRound = null;
         }
       }
       network.round = message.round;
@@ -527,6 +534,33 @@ async function startGameClient() {
         }
       } else {
         network.kestrelReadyCount = message.readyCount;
+        network.kestrelCountdownReadyCount = message.countdownReadyCount;
+        if (message.round.phase === 'countdown' && Number.isFinite(message.round.startsAt)) {
+          network.kestrelCountdownStartAt = message.round.startsAt;
+          network.kestrelCountdownRound = message.round.number;
+        }
+        if (message.round.phase === 'countdown' &&
+            network.kestrelCountdownAckRound !== message.round.number) {
+          const socket = network.socket;
+          if (socket && socket.readyState === WebSocket.OPEN) {
+            const payload = JSON.stringify({ type: 'countdown-ack', round: message.round.number });
+            if (wouldExceedBufferedLimit(socket.bufferedAmount, payload.length)) {
+              setNetworkStatus('CLIENT SEND BUFFER EXCEEDED · DISCONNECTING');
+              socket.close(1013, 'Client send buffer would exceed ' + MAX_BUFFERED_BYTES + ' bytes');
+            } else {
+              network.kestrelCountdownAckRound = message.round.number;
+              try { socket.send(payload); }
+              catch {
+                network.kestrelCountdownAckRound = null;
+                socket.close(1011, 'Kestrel countdown acknowledgement failed');
+              }
+            }
+          }
+        } else if (message.round.phase !== 'countdown') {
+          network.kestrelCountdownAckRound = null;
+          network.kestrelCountdownStartAt = null;
+          network.kestrelCountdownRound = 0;
+        }
       }
       const roundStatus = $('round-status');
       const roundScore = $('round-score');
@@ -546,7 +580,7 @@ async function startGameClient() {
         } else if (message.round.phase === 'countdown') {
           if (message.round.startsAt === null) {
             roundStatus.textContent = 'SYNCHRONIZING PLAYERS · ' +
-              message.countdownReadyCount + '/2';
+              message.countdownReadyCount + (isDuel ? '/2' : '/10');
           } else {
             const seconds = Math.max(1, Math.ceil(
               (message.round.startsAt - message.serverTime) / 1000
@@ -558,9 +592,10 @@ async function startGameClient() {
           roundStatus.textContent = 'ROUND ' + message.round.number + ' · LIVE';
         } else if (message.round.phase === 'intermission') {
           const winner = message.round.roundWinner;
-          roundStatus.textContent = winner
+          roundStatus.textContent = (winner
             ? 'ROUND ' + message.round.number + ' · ' + winner.toUpperCase() + ' WON'
-            : 'ROUND ' + message.round.number + ' · DRAW';
+            : 'ROUND ' + message.round.number + ' · DRAW') +
+            (!isDuel ? ' · READY ' + message.readyCount + '/10' : '');
         } else {
           roundStatus.textContent = message.round.matchWinner
             ? 'MATCH COMPLETE · ' + message.round.matchWinner.toUpperCase() + ' WINS'
@@ -766,6 +801,10 @@ async function startGameClient() {
     network.duelReadyCount = 0;
     network.kestrelReady = false;
     network.kestrelReadyCount = 0;
+    network.kestrelCountdownReadyCount = 0;
+    network.kestrelCountdownAckRound = null;
+    network.kestrelCountdownStartAt = null;
+    network.kestrelCountdownRound = 0;
     network.duelCountdownReadyCount = 0;
     network.duelCountdownAckRound = null;
     network.duelCountdownStartAt = null;
@@ -929,6 +968,10 @@ async function startGameClient() {
       network.duelReadyCount = 0;
       network.kestrelReady = false;
       network.kestrelReadyCount = 0;
+      network.kestrelCountdownReadyCount = 0;
+      network.kestrelCountdownAckRound = null;
+      network.kestrelCountdownStartAt = null;
+      network.kestrelCountdownRound = 0;
       network.duelCountdownReadyCount = 0;
       network.duelCountdownAckRound = null;
       network.duelCountdownStartAt = null;
@@ -997,6 +1040,10 @@ async function startGameClient() {
     get duelReadyCount() { return network.duelReadyCount; },
     get kestrelReady() { return network.kestrelReady; },
     get kestrelReadyCount() { return network.kestrelReadyCount; },
+    get kestrelCountdownReadyCount() { return network.kestrelCountdownReadyCount; },
+    get kestrelCountdownAckRound() { return network.kestrelCountdownAckRound; },
+    get kestrelCountdownStartAt() { return network.kestrelCountdownStartAt; },
+    get kestrelCountdownRound() { return network.kestrelCountdownRound; },
     get duelCountdownReadyCount() { return network.duelCountdownReadyCount; },
     get duelCountdownAckRound() { return network.duelCountdownAckRound; },
     get duelCountdownStartAt() { return network.duelCountdownStartAt; },

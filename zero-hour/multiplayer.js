@@ -354,7 +354,14 @@ function snapshot(session) {
         round: session.round,
         objective: session.objective,
         ...(isCompetitiveKestrelSession(session)
-          ? { readyCount: Array.from(session.players.values()).filter(player => player.kestrelReady).length }
+          ? {
+            readyCount: Array.from(session.players.values()).filter(player => player.kestrelReady).length,
+            countdownReadyCount: session.round.phase === 'countdown'
+              ? Array.from(session.players.values()).filter(player =>
+                player.kestrelCountdownAckRound === session.round.number
+              ).length
+              : 0
+          }
           : {}),
         ...(isKestrelDuelSession(session)
           ? {
@@ -421,7 +428,8 @@ function removePlayer(player) {
       'forfeit',
       remaining?.squad ?? null
     );
-  } else if (isCompetitiveKestrelSession(session) && session.round.phase === 'live' &&
+  } else if (isCompetitiveKestrelSession(session) &&
+      ['countdown', 'live'].includes(session.round.phase) &&
       session.players.size < session.maxPlayers) {
     session.round = finishKestrelRound(
       session.round,
@@ -567,6 +575,7 @@ export function attachMultiplayer(server) {
       alive: true,
       duelReady: false,
       kestrelReady: false,
+      kestrelCountdownAckRound: null,
       duelCountdownAckRound: null,
       lastFireSequence: 0,
       lastFireAt: Number.NEGATIVE_INFINITY,
@@ -720,9 +729,11 @@ export function attachMultiplayer(server) {
 
       if (message.type === 'countdown-ack') {
         const session = player.session;
+        const isDuelCountdown = isKestrelDuelSession(session);
+        const isKestrelCountdown = isCompetitiveKestrelSession(session);
         if (
           Object.keys(message).length !== 2 ||
-          !isKestrelDuelSession(session) ||
+          (!isDuelCountdown && !isKestrelCountdown) ||
           session.round.phase !== 'countdown' ||
           !Number.isSafeInteger(message.round) ||
           message.round !== session.round.number
@@ -730,7 +741,8 @@ export function attachMultiplayer(server) {
           send(socket, { type: 'error', code: 'INVALID_COUNTDOWN_ACK' });
           return;
         }
-        player.duelCountdownAckRound = message.round;
+        if (isDuelCountdown) player.duelCountdownAckRound = message.round;
+        else player.kestrelCountdownAckRound = message.round;
         return;
       }
 

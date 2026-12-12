@@ -1,6 +1,7 @@
 export const KESTREL_ROUND_RULES = Object.freeze({
   requiredPlayers: 10,
   roundDurationMs: 120000,
+  countdownMs: 3000,
   intermissionMs: 5000,
   sideSwapAfterRound: 6,
   firstTo: 7,
@@ -11,6 +12,7 @@ export function createKestrelRoundState() {
   return {
     number: 0,
     phase: 'waiting',
+    startsAt: null,
     endsAt: null,
     nextRoundAt: null,
     scoreAlpha: 0,
@@ -25,7 +27,8 @@ export function createKestrelRoundState() {
 function validRoundState(round) {
   return round && Number.isSafeInteger(round.number) &&
     round.number >= 0 && round.number <= KESTREL_ROUND_RULES.regulationRounds &&
-    ['waiting', 'live', 'intermission', 'finished'].includes(round.phase) &&
+    ['waiting', 'countdown', 'live', 'intermission', 'finished'].includes(round.phase) &&
+    (round.startsAt === null || Number.isFinite(round.startsAt)) &&
     Number.isSafeInteger(round.scoreAlpha) && round.scoreAlpha >= 0 &&
     Number.isSafeInteger(round.scoreBravo) && round.scoreBravo >= 0 &&
     typeof round.sidesSwapped === 'boolean';
@@ -117,6 +120,7 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
     player.lastFireAt = Number.NEGATIVE_INFINITY;
     player.inputQueue.length = 0;
     player.interactUntil = 0;
+    player.kestrelCountdownAckRound = null;
     player.lastProcessedInputSequence = player.lastReceivedInputSequence;
   }
 
@@ -124,6 +128,7 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
     ...round,
     number: nextNumber,
     phase: 'live',
+    startsAt: null,
     endsAt: now + KESTREL_ROUND_RULES.roundDurationMs,
     nextRoundAt: null,
     roundWinner: null,
@@ -133,7 +138,8 @@ export function startKestrelRound(round, players, spawns, now, requiredPlayers =
 }
 
 export function finishKestrelRound(round, players, now, reason, forcedWinner = null) {
-  if (!validRoundState(round) || round.phase !== 'live' ||
+  if (!validRoundState(round) ||
+      (round.phase !== 'live' && !(round.phase === 'countdown' && reason === 'forfeit')) ||
       !Array.isArray(players) || !Number.isFinite(now) ||
       !['elimination', 'time', 'forfeit', 'objective'].includes(reason) ||
       ![null, 'alpha', 'bravo'].includes(forcedWinner) ||
@@ -159,6 +165,7 @@ export function finishKestrelRound(round, players, now, reason, forcedWinner = n
   return {
     ...round,
     phase: finished ? 'finished' : 'intermission',
+    startsAt: null,
     endsAt: null,
     nextRoundAt: finished ? null : now + KESTREL_ROUND_RULES.intermissionMs,
     scoreAlpha,
@@ -169,12 +176,35 @@ export function finishKestrelRound(round, players, now, reason, forcedWinner = n
   };
 }
 
+function beginKestrelRoundCountdown(round, players, spawns, now, requiredPlayers) {
+  const started = startKestrelRound(round, players, spawns, now, requiredPlayers);
+  if (started === round) return round;
+  return { ...started, phase: 'countdown', startsAt: null, endsAt: null };
+}
+
 export function advanceKestrelRound(round, players, spawns, now, requiredPlayers = KESTREL_ROUND_RULES.requiredPlayers) {
   if (!validRoundState(round) || !Array.isArray(players) ||
       !Array.isArray(spawns) || !Number.isFinite(now)) return round;
 
   if (round.phase === 'waiting') {
-    return startKestrelRound(round, players, spawns, now, requiredPlayers);
+    return beginKestrelRoundCountdown(round, players, spawns, now, requiredPlayers);
+  }
+  if (round.phase === 'countdown') {
+    if (players.length !== requiredPlayers ||
+        !players.every(player => player?.kestrelCountdownAckRound === round.number)) return round;
+    if (round.startsAt === null) {
+      return { ...round, startsAt: now + KESTREL_ROUND_RULES.countdownMs };
+    }
+    if (now >= round.startsAt) {
+      for (const player of players) player.kestrelCountdownAckRound = null;
+      return {
+        ...round,
+        phase: 'live',
+        startsAt: null,
+        endsAt: round.startsAt + KESTREL_ROUND_RULES.roundDurationMs
+      };
+    }
+    return round;
   }
   if (round.phase === 'live') {
     if (players.length < requiredPlayers) {
@@ -191,17 +221,17 @@ export function advanceKestrelRound(round, players, spawns, now, requiredPlayers
   }
   if (round.phase === 'intermission' && Number.isFinite(round.nextRoundAt) &&
       now >= round.nextRoundAt) {
-    return startKestrelRound(round, players, spawns, now, requiredPlayers);
+    return beginKestrelRoundCountdown(round, players, spawns, now, requiredPlayers);
   }
   return round;
 }
 
 export function isValidKestrelRoundSnapshot(round) {
   if (!round || typeof round !== 'object' || Array.isArray(round) ||
-      Object.keys(round).length !== 10 ||
+      Object.keys(round).length !== 11 ||
       !Number.isSafeInteger(round.number) || round.number < 0 ||
       round.number > KESTREL_ROUND_RULES.regulationRounds ||
-      !['waiting', 'live', 'intermission', 'finished'].includes(round.phase) ||
+      !['waiting', 'countdown', 'live', 'intermission', 'finished'].includes(round.phase) ||
       !Number.isSafeInteger(round.scoreAlpha) || round.scoreAlpha < 0 ||
       !Number.isSafeInteger(round.scoreBravo) || round.scoreBravo < 0 ||
       ![null, 'alpha', 'bravo'].includes(round.matchWinner) ||
@@ -209,24 +239,30 @@ export function isValidKestrelRoundSnapshot(round) {
       ![null, 'elimination', 'time', 'forfeit', 'objective'].includes(round.resultReason) ||
       typeof round.sidesSwapped !== 'boolean') return false;
 
+  if (round.startsAt !== null && !Number.isFinite(round.startsAt)) return false;
   if (round.endsAt !== null && !Number.isFinite(round.endsAt)) return false;
   if (round.nextRoundAt !== null && !Number.isFinite(round.nextRoundAt)) return false;
   if (round.phase === 'waiting') {
-    return round.number === 0 && round.endsAt === null &&
+    return round.number === 0 && round.startsAt === null && round.endsAt === null &&
+      round.nextRoundAt === null && round.matchWinner === null &&
+      round.roundWinner === null && round.resultReason === null;
+  }
+  if (round.phase === 'countdown') {
+    return round.number >= 1 && round.endsAt === null &&
       round.nextRoundAt === null && round.matchWinner === null &&
       round.roundWinner === null && round.resultReason === null;
   }
   if (round.phase === 'live') {
-    return round.number >= 1 && round.endsAt !== null &&
+    return round.number >= 1 && round.startsAt === null && round.endsAt !== null &&
       round.nextRoundAt === null && round.matchWinner === null &&
       round.roundWinner === null && round.resultReason === null;
   }
   if (round.phase === 'intermission') {
-    return round.number >= 1 && round.endsAt === null &&
+    return round.number >= 1 && round.startsAt === null && round.endsAt === null &&
       round.nextRoundAt !== null && round.matchWinner === null &&
       round.resultReason !== null &&
       [null, 'alpha', 'bravo'].includes(round.roundWinner);
   }
-  return round.number >= 1 && round.endsAt === null &&
+  return round.number >= 1 && round.startsAt === null && round.endsAt === null &&
     round.nextRoundAt === null && round.resultReason !== null;
 }

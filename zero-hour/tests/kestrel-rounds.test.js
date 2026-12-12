@@ -34,20 +34,24 @@ function makePlayers() {
     lastFireAt: 123,
     inputQueue: [{ sequence: 4, receivedAt: 1 }],
     lastReceivedInputSequence: 4,
-    lastProcessedInputSequence: 3
+    lastProcessedInputSequence: 3,
+    kestrelCountdownAckRound: null
   }));
 }
 
-test('Kestrel waits for a full ten-player roster before starting round one', () => {
+test('Kestrel starts a shared countdown only after all ten clients acknowledge it', () => {
   const state = createKestrelRoundState();
   const players = makePlayers();
   assert.equal(advanceKestrelRound(state, players.slice(0, 9), spawns, 100).phase, 'waiting');
-  const started = advanceKestrelRound(state, players, spawns, 100);
-  assert.equal(started.phase, 'live');
-  assert.equal(started.number, 1);
-  assert.equal(started.endsAt, 100 + KESTREL_ROUND_RULES.roundDurationMs);
-  assert.equal(started.scoreAlpha, 0);
-  assert.equal(started.scoreBravo, 0);
+  const countdown = advanceKestrelRound(state, players, spawns, 100);
+  assert.equal(countdown.phase, 'countdown');
+  assert.equal(countdown.number, 1);
+  assert.equal(countdown.startsAt, null);
+  assert.equal(countdown.endsAt, null);
+  assert.equal(countdown.scoreAlpha, 0);
+  assert.equal(countdown.scoreBravo, 0);
+  assert.equal(advanceKestrelRound(countdown, players, spawns, 150), countdown,
+    'the server must wait until every connected client acknowledges the same round');
   for (const player of players) {
     const spawn = spawns[player.spawnSlot];
     assert.deepEqual([player.x, player.y, player.z], [spawn.x, spawn.y, spawn.z]);
@@ -56,7 +60,18 @@ test('Kestrel waits for a full ten-player roster before starting round one', () 
     assert.equal(player.pitch, 0);
     assert.equal(player.inputQueue.length, 0);
     assert.equal(player.lastProcessedInputSequence, player.lastReceivedInputSequence);
+    player.kestrelCountdownAckRound = countdown.number;
   }
+  const armed = advanceKestrelRound(countdown, players, spawns, 200);
+  assert.equal(armed.phase, 'countdown');
+  assert.equal(armed.startsAt, 200 + KESTREL_ROUND_RULES.countdownMs);
+  assert.equal(advanceKestrelRound(armed, players, spawns, armed.startsAt - 1), armed,
+    'the round must remain locked until the shared deadline');
+  const started = advanceKestrelRound(armed, players, spawns, armed.startsAt);
+  assert.equal(started.phase, 'live');
+  assert.equal(started.startsAt, null);
+  assert.equal(started.endsAt, armed.startsAt + KESTREL_ROUND_RULES.roundDurationMs);
+  assert.ok(players.every(player => player.kestrelCountdownAckRound === null));
 });
 
 test('team wipe awards the surviving squad and enters a bounded intermission', () => {
@@ -76,7 +91,7 @@ test('team wipe awards the surviving squad and enters a bounded intermission', (
   assert.equal(players.filter(p => p.alive).length, 5);
 });
 
-test('next round waits for intermission and resets eliminated players', () => {
+test('next round waits for intermission, then requires a fresh shared countdown acknowledgement', () => {
   const players = makePlayers();
   let state = startKestrelRound(createKestrelRoundState(), players, spawns, 100);
   players[0].alive = false;
@@ -88,13 +103,19 @@ test('next round waits for intermission and resets eliminated players', () => {
   state = finishKestrelRound(state, players, 200, 'elimination');
   const waiting = advanceKestrelRound(state, players, spawns, state.nextRoundAt - 1);
   assert.equal(waiting.number, 1);
-  const next = advanceKestrelRound(state, players, spawns, state.nextRoundAt);
+  const countdown = advanceKestrelRound(state, players, spawns, state.nextRoundAt);
+  assert.equal(countdown.phase, 'countdown');
+  assert.equal(countdown.number, 2);
+  assert.ok(players.every(p => p.alive && p.health === 100));
+  for (const player of players) player.kestrelCountdownAckRound = countdown.number;
+  const armed = advanceKestrelRound(countdown, players, spawns, state.nextRoundAt + 50);
+  const next = advanceKestrelRound(armed, players, spawns, armed.startsAt);
   assert.equal(next.phase, 'live');
   assert.equal(next.number, 2);
   assert.ok(players.every(p => p.alive && p.health === 100));
 });
 
-test('alpha and bravo swap attacker/defender roles at the start of round seven', () => {
+test('alpha and bravo swap attacker/defender roles before round seven countdown', () => {
   const players = makePlayers();
   const state = {
     ...createKestrelRoundState(),
@@ -106,9 +127,10 @@ test('alpha and bravo swap attacker/defender roles at the start of round seven',
     roundWinner: null,
     resultReason: 'draw'
   };
-  const next = advanceKestrelRound(state, players, spawns, 5000);
-  assert.equal(next.number, 7);
-  assert.equal(next.sidesSwapped, true);
+  const countdown = advanceKestrelRound(state, players, spawns, 5000);
+  assert.equal(countdown.phase, 'countdown');
+  assert.equal(countdown.number, 7);
+  assert.equal(countdown.sidesSwapped, true);
   for (const player of players) {
     const expectedTeam = player.squad === 'alpha' ? 'defenders' : 'attackers';
     assert.equal(player.team, expectedTeam);
@@ -116,9 +138,14 @@ test('alpha and bravo swap attacker/defender roles at the start of round seven',
     assert.deepEqual([player.x, player.y, player.z], [
       spawns[player.spawnSlot].x, spawns[player.spawnSlot].y, spawns[player.spawnSlot].z
     ]);
+    player.kestrelCountdownAckRound = countdown.number;
   }
   assert.equal(players.filter(p => p.team === 'attackers').length, 5);
   assert.equal(players.filter(p => p.team === 'defenders').length, 5);
+  const armed = advanceKestrelRound(countdown, players, spawns, 5050);
+  const next = advanceKestrelRound(armed, players, spawns, armed.startsAt);
+  assert.equal(next.phase, 'live');
+  assert.equal(next.number, 7);
 });
 
 test('time expiry uses surviving squad count and equal counts draw', () => {
@@ -181,14 +208,21 @@ test('first-to-seven and twelve-round regulation both finish the match', () => {
   assert.equal(final.matchWinner, null);
 });
 
-test('round snapshots reject inconsistent phase clocks and invalid scores', () => {
+test('round snapshots validate the shared countdown deadline and reject inconsistent phase clocks', () => {
   const waiting = createKestrelRoundState();
   assert.equal(isValidKestrelRoundSnapshot(waiting), true);
   assert.equal(isValidKestrelRoundSnapshot({ ...waiting, endsAt: 5 }), false);
   assert.equal(isValidKestrelRoundSnapshot({ ...waiting, scoreAlpha: -1 }), false);
-  const live = { ...waiting, number: 1, phase: 'live', endsAt: 500 };
+  const countdown = { ...waiting, number: 1, phase: 'countdown' };
+  assert.equal(isValidKestrelRoundSnapshot(countdown), true);
+  assert.equal(isValidKestrelRoundSnapshot({ ...countdown, endsAt: 500 }), false);
+  assert.equal(isValidKestrelRoundSnapshot({ ...countdown, startsAt: Number.NaN }), false);
+  assert.equal(isValidKestrelRoundSnapshot({ ...countdown, resultReason: 'forfeit' }), false);
+  const armed = { ...countdown, startsAt: 1000 };
+  assert.equal(isValidKestrelRoundSnapshot(armed), true);
+  const live = { ...waiting, number: 1, phase: 'live', endsAt: 1500 };
   assert.equal(isValidKestrelRoundSnapshot(live), true);
-  assert.equal(isValidKestrelRoundSnapshot({ ...live, nextRoundAt: 600 }), false);
+  assert.equal(isValidKestrelRoundSnapshot({ ...live, nextRoundAt: 1600 }), false);
 });
 
 test('round start rejects an imbalanced squad roster without moving any player', () => {
@@ -214,21 +248,18 @@ test('drawn intermission snapshots and forfeit results pass the shared validator
   assert.equal(isValidKestrelRoundSnapshot(state), true);
 });
 
-test('disconnect forfeit uses the departing squad rather than surviving-player counts', () => {
+test('disconnect during countdown awards a forfeit without entering the live phase', () => {
   const players = makePlayers();
-  let state = startKestrelRound(createKestrelRoundState(), players, spawns, 100);
-
-  // One Alpha has already been eliminated. A second Alpha disconnects,
-  // leaving three living Alpha and five Bravo players.
-  players[0].alive = false;
-  players[0].health = 0;
-  const departingSquad = 'alpha';
-  const forcedWinner = departingSquad === 'alpha' ? 'bravo' : 'alpha';
-  const forfeit = finishKestrelRound(state, players.filter(p => p.id !== '1'), 250,
-    'forfeit', forcedWinner);
+  const countdown = advanceKestrelRound(createKestrelRoundState(), players, spawns, 100);
+  assert.equal(countdown.phase, 'countdown');
+  const forfeit = finishKestrelRound(
+    countdown, players.filter(p => p.id !== '1'), 250, 'forfeit', 'bravo'
+  );
+  assert.equal(forfeit.phase, 'intermission');
   assert.equal(forfeit.roundWinner, 'bravo');
   assert.equal(forfeit.scoreBravo, 1);
   assert.equal(forfeit.resultReason, 'forfeit');
+  assert.equal(isValidKestrelRoundSnapshot(forfeit), true);
 });
 
 test('objective victory can award its designated squad even when live counts are tied', () => {

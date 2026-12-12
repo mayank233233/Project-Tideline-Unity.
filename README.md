@@ -24,7 +24,7 @@ npm start
 
 Open `http://127.0.0.1:8080` for the development practice range, `http://127.0.0.1:8080/?map=kestrel-lock` for the Kestrel 5v5 map test, or `http://127.0.0.1:8080/?map=duel-yard&mode=duel-1v1` for the Duel Yard duel test. The running game serves Babylon.js locally and has no runtime CDN dependency.
 
-Latest CI evidence (12 December 2026): gameplay acceptance [#53](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203055) and automated/browser tests [#435](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203037) passed, including 193/193 Node tests, Blender rebuild/source validation, Chromium WebGL 1, the 10-player Kestrel ready/countdown flow with a shared three-second server deadline, the 1v1 two-browser flow and matched-condition visual checks. These are CI/software-rendered checks—not physical PC↔Android cross-play, GMA 3100 hardware acceleration or target-PC 30 FPS acceptance.
+Latest CI evidence (12 December 2026): gameplay acceptance [#55](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203055) and automated/browser tests [#439](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203037) passed, including 193/193 Node tests, Blender rebuild/source validation, Chromium WebGL 1, the 10-player Kestrel ready/countdown flow with a shared three-second server deadline, the 1v1 two-browser flow and matched-condition visual checks. These are CI/software-rendered checks—not physical PC↔Android cross-play, GMA 3100 hardware acceleration or target-PC 30 FPS acceptance.
 
 See [ZERO HOUR setup, current implementation and verification limits](zero-hour/README.md) for the full status and release gates.
 

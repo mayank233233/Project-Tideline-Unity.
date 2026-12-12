@@ -149,7 +149,7 @@ function waitMessage(socket, predicate, timeout = 3000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       cleanup();
-      reject(new Error('Timed out waiting for WebSocket message'));
+      reject(new Error('Timed out waiting for WebSocket message: ' + String(predicate).slice(0, 240)));
     }, timeout);
     const onMessage = data => {
       let message;

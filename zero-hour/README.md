@@ -2,7 +2,7 @@
 
 ZERO HOUR's full target is an original tactical multiplayer FPS for Windows PC and Android, with **private 1v1 friend duels** and a **core 5v5 competitive mode**. PC and mobile players must share the same live matches, server-authoritative simulation, maps, rounds and objectives. The finished game is intended to have responsive first-person controls, believable weapon sounds and animations, original competitive maps, grounded realistic graphics and a polished audio/visual identity. The low-end performance goal is 30 FPS sustained on the Pentium Dual-Core E5200 / Intel GMA 3100 / 3 GB RAM system, but this is unmeasured and may require a reduced internal render resolution. The graphics target is maximum grounded realism within that hardware—not a claim that this PC can reproduce modern CS2/Call of Duty fidelity or effects. The shooting range remains a development test environment, and Kestrel Lock remains a greybox prototype with `playable:false`.
 
-Latest accepted CI evidence (11 December 2026): gameplay acceptance [#52](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161202) and automated/browser tests [#434](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161116) both passed on commit `86ac95c`. The automated workflow passed 193/193 Node tests, Blender rebuild and retained-source validation, Chromium WebGL 1 smoke, the Kestrel 5v5 9/10 ready hold and 10/10 start, the two-browser private 1v1 flow, compatibility-page initialization and visual-capture checks. The gameplay workflow also passed its rendered gameplay/browser and visual-capture checks. These are automated CI/software-rendered checks; they do not establish physical PC↔Android cross-play, GMA 3100 hardware acceleration or sustained 30 FPS on the E5200.
+Latest accepted CI evidence (12 December 2026): gameplay acceptance [#53](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203055) and automated/browser tests [#435](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203037) both passed on source commit `274848b`. The automated workflow passed 193/193 Node tests, Blender rebuild and retained-source validation, Chromium WebGL 1 smoke, the ten-player Kestrel 5v5 ready/countdown gate, the mobile-emulated 5v5 session (5 attackers / 5 defenders, nine remote avatars, 10/10 countdown acknowledgements and one shared three-second start deadline), the two-browser private 1v1 flow, compatibility-page initialization and matched-condition visual checks. Gameplay acceptance also passed its rendered Chromium/WebGL 1, multiplayer and visual-capture checks. These are CI/software-rendered checks; they do not establish physical PC↔Android cross-play, GMA 3100 hardware acceleration or sustained 30 FPS on the E5200.
 
 M0.3–M0.9 are historical renderer and environment-prototype milestones. They do not constitute acceptance of the final game.
 
@@ -20,9 +20,55 @@ The target PC also has a browser/API compatibility risk: Windows 8.1 and its sup
 
 The Kestrel 5v5 lobby exposes a server-owned `readyCount` in snapshots. Each connected player must send `{ type: 'ready' }`; the server starts round 1 only when the ten-player roster is full and all ten current members have readied. Readiness persists across normal intermissions. A replacement player joins unready and must ready before the next round begins. The lobby displays the player and ready counts, and the connected Kestrel start button acts as **READY UP**.
 
-M1.19 is ready gating, not a 3-second pre-round countdown: once all ten are ready, the server advances on its next 20 Hz simulation tick. The existing 1v1 countdown/acknowledgement remains separate and unchanged. No unready/cancel control, reconnect-persistent readiness or matchmaking is included.
+M1.19 adds the 10/10 server-owned ready gate; M1.20 adds the separate pre-round countdown described below. The existing 1v1 countdown/acknowledgement remains separate and unchanged. No unready/cancel control, reconnect-persistent readiness or matchmaking is included.
 
 Verification on commit `86ac95c`: gameplay acceptance [#52](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161202) and automated/browser tests [#434](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161116) passed. Node tests passed 193/193; the mobile-emulated browser smoke verified the 9/10 waiting state and 10/10 transition to live round 1. Duel Yard's separate two-browser ready/countdown smoke also passed. This is CI evidence, not physical Android/PC validation or a playable-map acceptance.
+
+# M1.20 — Kestrel 5v5 server-authoritative round countdown
+
+**Status:** Implemented and CI-tested. Kestrel Lock remains playable:false.
+
+## Scope
+
+M1.20 extends the M1.19 ten-player ready gate with a shared pre-round synchronization countdown. It applies to round 1 and each subsequent Kestrel 5v5 round, including the round-seven attacker/defender role swap. The separate Duel Yard 1v1 countdown remains unchanged.
+
+## Server-owned lifecycle
+
+1. The server waits until all ten roster slots are occupied and all ten current players are ready.
+2. The server prepares the new round and publishes the countdown phase. Each client acknowledges that exact round number with a countdown-ack message.
+3. The server does not set a start deadline with only nine acknowledgements. Once all ten have acknowledged, it publishes one startsAt deadline three seconds in the future using the server's monotonic clock.
+4. Every client reads the same deadline from authoritative snapshots. The client countdown display is presentation only; clients cannot start the round or change the deadline.
+5. The server changes the phase to live at the deadline. Movement, relay interaction and firing remain locked in waiting, countdown and intermission. A fire request during countdown is rejected with ROUND_NOT_LIVE.
+
+The server resets each player's countdown acknowledgement when preparing the next round. Existing players' ready state persists across normal intermissions, but every player must acknowledge each new countdown. A replacement player enters unready and must ready before a replacement round starts. A disconnect during countdown is scored as a forfeit.
+
+## Client and protocol changes
+
+- Kestrel snapshots include countdownReadyCount while the round is in countdown.
+- The browser automatically acknowledges each new Kestrel round once, using the shared round number.
+- The HUD shows the acknowledgement count while synchronizing and displays the remaining server deadline after all ten acknowledgements arrive.
+- The existing countdown-ack protocol is shared with Duel Yard but stores the Kestrel acknowledgement separately from 1v1 state.
+- The 5v5 snapshot validator now accepts the additional countdown phase and startsAt field.
+
+## Regression coverage
+
+- Pure state-machine tests verify that nine acknowledgements cannot arm the deadline, that the tenth creates a three-second deadline, that the round remains locked until that deadline and that acknowledgements reset between rounds.
+- Tests cover the next-round countdown, round-seven side swap and disconnect forfeit during countdown.
+- The live ten-client WebSocket integration test checks the 9/10 acknowledgement hold, identical deadlines delivered to two observers, firing rejection before live, and the replacement-player ready/countdown cycle.
+- The mobile-emulated Chromium smoke verifies a 10-player 5v5 roster, 10/10 acknowledgements, a finite shared deadline, live round 1, nine rendered remote avatars, touch movement/look/interact, and portrait/landscape controls.
+
+## Verification — 12 December 2026
+
+Source commit: 274848b
+
+- Gameplay acceptance workflow #53 passed: https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203055
+- Automated/browser workflow #435 passed: https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203037
+- 193/193 Node tests passed.
+- Blender rebuild and retained-source validation passed.
+- Chromium Babylon.js WebGL 1/network smoke, compatibility-page initialization, Kestrel 5v5 mobile-emulated session, two-browser private duel and matched-condition visual checks passed.
+- The mobile smoke recorded countdownReadyCount 10 and one finite startsAt value before the round reached live.
+
+These are CI and browser-emulation results, not physical Android-to-PC testing, E5200/GMA 3100 performance validation or competitive map acceptance. Unready/cancel controls, reconnect-persistent readiness, matchmaking and full production deployment remain out of scope. Kestrel remains playable:false.
 
 ## Requirements
 
@@ -107,7 +153,7 @@ A passing SwiftShader check is not a GMA 3100 test. Windows 8.1 browser compatib
 
 ## Current implementation boundary
 
-The local practice scene remains a renderer/input/performance test. The Kestrel map connects ten-player sessions with balanced attacker/defender roles, shared server-authoritative movement, pulse damage, team-wipe/forfeit/time rounds, authored-spawn respawns and Site A/Site B relay objectives. The client predicts movement and reconciles against server snapshots; objective progress and match results are computed on the server. Live ten-client WebSocket tests verify attacker arming and defender isolation at both sites from seeded states, plus same-round attacker-restore/withdrawal/defender-counter sequences at both sites. Those same-round counterplay tests use near-site fixtures; separately, the 35/35 production-spawn ingress gate verifies all ten authored team spawns can reach both relay sites through selected authored routes and the shared movement solver. The expanded Kestrel collision pass blocks the turbine assembly and transformer bases, but complete map-wide obstacle/shot-occlusion coverage remains unverified. Kestrel movement sweeps the player footprint continuously against authored oriented-box blockers during axis-separated movement; this is not full 3D capsule physics. Kestrel 5v5 server-authoritative ready-up is implemented and CI-tested: all ten current players must ready before a round starts, and replacement players must ready separately. Matchmaking, economy, production characters/animation, lag compensation, public-server security and a fully accepted competitive match remain unimplemented. Kestrel remains explicitly `playable:false`. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
+The local practice scene remains a renderer/input/performance test. The Kestrel map connects ten-player sessions with balanced attacker/defender roles, shared server-authoritative movement, pulse damage, team-wipe/forfeit/time rounds, authored-spawn respawns and Site A/Site B relay objectives. The client predicts movement and reconciles against server snapshots; objective progress and match results are computed on the server. Live ten-client WebSocket tests verify attacker arming and defender isolation at both sites from seeded states, plus same-round attacker-restore/withdrawal/defender-counter sequences at both sites. Those same-round counterplay tests use near-site fixtures; separately, the 35/35 production-spawn ingress gate verifies all ten authored team spawns can reach both relay sites through selected authored routes and the shared movement solver. The expanded Kestrel collision pass blocks the turbine assembly and transformer bases, but complete map-wide obstacle/shot-occlusion coverage remains unverified. Kestrel movement sweeps the player footprint continuously against authored oriented-box blockers during axis-separated movement; this is not full 3D capsule physics. Kestrel 5v5 server-authoritative ready-up (M1.19) and a three-second shared server-authoritative pre-round countdown with per-client acknowledgement (M1.20) are implemented and CI-tested. All ten current players must ready, then acknowledge each round countdown; replacement players must ready separately. Matchmaking, economy, production characters/animation, lag compensation, public-server security and a fully accepted competitive match remain unimplemented. Kestrel remains explicitly `playable:false`. The old `materials.js` and `geometry.js` modules remain only for isolated regression tests; the Babylon renderer does not use the old raw-WebGL pipeline.
 
 
 ## M0.7 — Environment art overhaul (focused service-bay section)

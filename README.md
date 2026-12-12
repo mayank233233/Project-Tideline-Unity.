@@ -7,7 +7,7 @@ An original open-world crime-action game in production. Its intended genre loop 
 `zero-hour/` is a separate competitive multiplayer FPS project and is not part of the Unity PORT SABLE game. Its product target is an original Windows PC and Android game with a primary server-authoritative 5v5 mode and private 1v1 friend duels. It uses Babylon.js **9.38.1 / WebGL 1**, a Node.js WebSocket server, shared client/server movement and locally installed runtime packages.
 
 Current implementation status:
-- Kestrel Lock has a CI-tested ten-player 5v5 roster, server-authoritative ready-up, movement, rounds and two relay objectives. All ten current players must ready before a round starts; replacement players must ready separately. It remains a greybox map with `playable:false`.
+- Kestrel Lock has a CI-tested ten-player 5v5 roster, server-authoritative ready-up, a three-second round countdown requiring acknowledgements from all ten clients, movement, rounds and two relay objectives. All ten current players must ready before a round starts; replacement players must ready separately. It remains a greybox map with `playable:false`.
 - Duel Yard has a separate private 1v1 session and a CI-tested two-browser duel flow. Its map and balance are not yet accepted as playable.
 - Desktop and touch controls, remote-player avatars, the fictional Arc Pulse development placeholder, and continuous horizontal sweeps against authored Kestrel blocker boxes are present. The Arc Pulse is not the final production weapon roster; the sweep is not full 3D capsule physics.
 - A rolling 60-second gameplay performance measurement and a standalone WebGL 1 compatibility diagnostic are implemented. Neither establishes 30 FPS on the Pentium E5200 / Intel GMA 3100.
@@ -24,7 +24,7 @@ npm start
 
 Open `http://127.0.0.1:8080` for the development practice range, `http://127.0.0.1:8080/?map=kestrel-lock` for the Kestrel 5v5 map test, or `http://127.0.0.1:8080/?map=duel-yard&mode=duel-1v1` for the Duel Yard duel test. The running game serves Babylon.js locally and has no runtime CDN dependency.
 
-Latest CI evidence (11 December 2026): gameplay acceptance [#52](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161202) and automated/browser tests [#434](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48803161116) passed, including 193/193 Node tests, Blender rebuild/source validation, Chromium WebGL 1, the Kestrel 9/10 ready hold and 10/10 start, the 1v1 two-browser flow and visual-capture checks. These are CI/software-rendered checks—not physical PC↔Android cross-play, GMA 3100 hardware acceleration or target-PC 30 FPS acceptance.
+Latest CI evidence (12 December 2026): gameplay acceptance [#53](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203055) and automated/browser tests [#435](https://github.com/mayank233233/Project-Tideline-Unity./actions/runs/48927203037) passed, including 193/193 Node tests, Blender rebuild/source validation, Chromium WebGL 1, the 10-player Kestrel ready/countdown flow with a shared three-second server deadline, the 1v1 two-browser flow and matched-condition visual checks. These are CI/software-rendered checks—not physical PC↔Android cross-play, GMA 3100 hardware acceleration or target-PC 30 FPS acceptance.
 
 See [ZERO HOUR setup, current implementation and verification limits](zero-hour/README.md) for the full status and release gates.
 

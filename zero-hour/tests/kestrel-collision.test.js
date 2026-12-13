@@ -165,3 +165,31 @@ test('continuous blocker sweep validates its input contract', () => {
   assert.equal(sweepKestrelPlayerBlockers(index, 0, 0, 0, 1, 0), null);
   assert.throws(() => sweepKestrelPlayerBlockers(index, 0, 0, 0, Infinity, 0), RangeError);
 });
+
+
+test('continuous blocker sweep treats exact side tangency consistently', () => {
+  const index = buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'tangent test wall', center: [0, 1, 0], halfExtents: [0.05, 1, 0.2], yaw: 0 }]
+  });
+
+  // A footprint exactly tangent to the left face may move away or slide
+  // parallel to the face without being reported as penetrating it.
+  assert.equal(sweepKestrelPlayerBlockers(index, -0.35, 0, 0, -1, 0, 0.3, 1.8), null);
+  assert.equal(sweepKestrelPlayerBlockers(index, -0.35, 0, -2, 0, 4, 0.3, 1.8), null);
+
+  // Moving inward from the same tangent position must block immediately.
+  assert.equal(sweepKestrelPlayerBlockers(index, -0.35, 0, 0, 1, 0, 0.3, 1.8), 0);
+});
+
+test('continuous blocker sweep reports an initially penetrating footprint at time zero', () => {
+  const index = buildKestrelBlockerIndex({
+    schemaVersion: 1, mapId: 'kestrel-lock',
+    coordinateSystem: 'Y-up; metres; x east, z south',
+    boxCount: 1,
+    boxes: [{ name: 'overlap test wall', center: [0, 1, 0], halfExtents: [0.5, 1, 0.5], yaw: 0 }]
+  });
+  assert.equal(sweepKestrelPlayerBlockers(index, 0, 0, 0, 3, 0, 0.3, 1.8), 0);
+});

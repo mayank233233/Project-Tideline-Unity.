@@ -505,9 +505,12 @@ async function runPrivateDuelClientSmoke(cdp) {
     url: baseUrl + '/?map=duel-yard&mode=duel-1v1&ci-smoke=1'
   });
   const boot = await waitForValue(cdp,
-    '(() => { const r=window.__zeroHour; const mode=document.getElementById("session-mode"); const objective=document.getElementById("objective-panel"); return r && { ready:r.ready, scene:r.environmentVersion, loaded:r.assetLoaded, mode:mode?.value, objectiveHidden:objective?.classList.contains("hidden") }; })()',
+    '(() => { const r=window.__zeroHour; const mode=document.getElementById("session-mode"); const objective=document.getElementById("objective-panel"); return r && { ready:r.ready, scene:r.environmentVersion, loaded:r.assetLoaded, mode:mode?.value, objectiveHidden:objective?.classList.contains("hidden"), trainingTargetsHidden:getComputedStyle(document.getElementById("targets-left")).display==="none", trainingScoreHidden:getComputedStyle(document.querySelector(".score-panel")).display==="none", missionLabel:document.querySelector(".mission-label")?.textContent, objectivePrompt:document.querySelector(".objective")?.firstChild?.textContent?.trim() }; })()',
     value => value && value.ready && value.scene === 'duel-yard' &&
-      value.loaded && value.mode === 'duel-1v1' && value.objectiveHidden,
+      value.loaded && value.mode === 'duel-1v1' && value.objectiveHidden &&
+      value.trainingTargetsHidden && value.trainingScoreHidden &&
+      value.missionLabel?.includes('PRIVATE DUEL') &&
+      value.objectivePrompt?.startsWith('Eliminate your opponent'),
     'Private duel host browser boot and selected mode'
   );
 

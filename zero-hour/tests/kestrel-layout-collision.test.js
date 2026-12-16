@@ -83,6 +83,29 @@ test('generated dam face blocks a live movement step without tunnelling through 
     'blocked east-west movement must not create unintended lateral drift');
 });
 
+test('every exported Kestrel blocker independently rejects a player capsule at its center', () => {
+  const blockerIndex = buildKestrelBlockerIndex(blockers);
+  assert.equal(blockerIndex.boxCount, blockers.boxes.length);
+  const misses = [];
+
+  for (const box of blockers.boxes) {
+    const [x, y, z] = box.center;
+    const blocked = isKestrelPlayerOverlappingBlocker(
+      blockerIndex, x, y - 0.9, z, 0.3, 1.8
+    );
+    if (!blocked) misses.push({
+      name: box.name,
+      center: box.center,
+      halfExtents: box.halfExtents,
+      yaw: box.yaw
+    });
+  }
+
+  assert.deepEqual(misses, [],
+    'every authored oriented blocker must participate in player-capsule collision');
+});
+
+
 test('Kestrel movement profile snapshots its configuration at construction', () => {
   const config = { speed: 4 };
   const profile = createKestrelMovementProfile(surfaces, blockers, config);

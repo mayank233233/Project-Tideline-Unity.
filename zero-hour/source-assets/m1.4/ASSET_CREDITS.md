@@ -8,10 +8,10 @@ No additional runtime texture images or CDN dependencies are introduced by this 
 Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative fictional pulse damage, team-wipe/time/forfeit rounds, squad scoring, authored-spawn respawns and two server-owned relay objectives. Live WebSocket tests verify attackers restore and defenders isolate both sites from test-seeded active relays; same-round attacker restore, withdrawal and defender counterplay at both sites use authoritative movement and near-site test-only spawn fixtures. Separately, CI verifies 29/29 authored route polylines and 35/35 fixed-heading production-spawn ingress cases across seven route variants. This confirms selected route access from every team spawn to both sites, not live objective play from those spawns. It is not a playable competitive match: ready-up, matchmaking and production acceptance remain unverified, while complete collision/shot-occlusion coverage is incomplete.
 Explicit walkable route-deck and node-plaza triangles are exported to public/assets/kestrel/kestrel_lock_collision.json.
 Explicit structural and cover blocker boxes are exported to public/assets/kestrel/kestrel_lock_blockers.json.
-Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement and the current ray-hit blocker test. Selected production-spawn ingress routes are CI-tested; player contact still uses conservative server rollback, while continuous swept collision, complete obstacle/shot-occlusion coverage, ready-up, production deployment and physical-device validation remain future work.
+Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement. Continuous swept blocker collision, Kestrel ready-up and the shared round countdown are implemented and CI-tested. Complete obstacle/shot-occlusion coverage, full live objective validation from production spawns, deployment and physical-device validation remain future work.
 
 Route graph nodes: 22
 Route graph edges: 29
 Objective entries: 6
 Material batches: 8
-Triangle count: 18911
+Triangle count: 19201

@@ -12,7 +12,7 @@
   "blockerData": "kestrel_lock_blockers.json",
   "blockerDataSchemaVersion": 1,
   "blockerDataShape": "oriented-boxes",
-  "previewOnlyReason": "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative movement and fictional pulse damage, team-wipe/time/forfeit rounds, authored-spawn respawns and relay objectives at both authored sites. Live WebSocket tests verify attacker restoration and defender isolation at both sites using test-only active-relay seeds; same-round attacker-restore/withdrawal/defender-counter sequences are also verified at both sites with authoritative movement and near-site test-only spawn fixtures. A separate fixed-heading route audit verifies 29/29 authored edges and 35/35 production-spawn ingress cases across seven selected route variants, reaching both sites from all five team spawns per side. These route checks do not constitute live objective play from production spawns. Complete obstacle and shot-occlusion coverage, ready-up, production match validation and physical-device compatibility are not accepted.",
+  "previewOnlyReason": "Kestrel has CI-tested ten-player 5v5, server-authoritative movement, rounds, relay objectives, ready-up and a shared synchronized round countdown. The authored route graph passes 29/29 edge checks and selected production-spawn ingress passes 35/35 route cases. Kestrel remains a greybox preview: complete map-wide obstacle/shot-occlusion coverage, live objective acceptance from production spawns, first-person sightline review, production deployment and physical PC/Android validation are not accepted.",
   "layoutFile": "maps/kestrel-lock/layout.json",
   "dimensions": {
     "width": 160,
@@ -32,7 +32,7 @@
       "blendSource": "kestrel_lock_greybox.blend",
       "meshCount": 8,
       "primitiveDrawCalls": 8,
-      "triangleCount": 18911,
+      "triangleCount": 19201,
       "materialNames": [
         "Concrete",
         "Floor",
@@ -82,7 +82,19 @@
           "runtimeMaterial": "Metal",
           "collisionTagged": false
         }
-      ]
+      ],
+      "environmentBackdrop": {
+        "version": 1,
+        "visualOnly": true,
+        "outsidePlayableBoundary": true,
+        "features": [
+          "north reservoir and ripples",
+          "faceted north/west/south/east valley escarpments",
+          "downstream overflow sheet and stilling basin"
+        ],
+        "usesExistingMaterialBatches": true,
+        "addsRuntimeLights": false
+      }
     }
   ]
 }

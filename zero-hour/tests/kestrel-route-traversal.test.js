@@ -127,8 +127,8 @@ test('ridge gantry plaza does not mask descending route ramps', t => {
   const profile = createKestrelMovementProfile(surfaces, blockers);
   const nodes = new Map(layout.nodes.map(node => [node.id, node]));
   const ridgeGantry = nodes.get('ridge_gantry');
-  assert.deepEqual(ridgeGantry?.plazaFootprint, { width: 18, depth: 12 },
-    'the revised ridge gantry pad must retain its planned footprint before either descending ramp');
+  assert.deepEqual(ridgeGantry?.plazaFootprint, { width: 8, depth: 8 },
+    'the ridge gantry pad must remain compact so neither descending ramp is flattened');
   const serviceExit = layout.edges.find(item =>
     item.from === 'ridge_gantry' && item.to === 'switch_court');
   assert.deepEqual(serviceExit?.waypoints, [[75, 0, 54]],
@@ -146,7 +146,7 @@ test('ridge gantry plaza does not mask descending route ramps', t => {
     assert.ok(edge, edgeId + ' must exist');
     const result = auditEdge(profile, nodes, edge);
     assert.equal(result.status, 'reached',
-      edgeId + ' must leave the revised gantry plaza without a floor discontinuity; got ' +
+      edgeId + ' must leave the compact gantry plaza without a floor discontinuity; got ' +
       JSON.stringify(result));
   }
 });

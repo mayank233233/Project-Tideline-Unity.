@@ -72,10 +72,15 @@ test('Kestrel exterior scenery stays visual-only and the ridge mast has explicit
     box.name.startsWith('High ridge service mast') || box.name.startsWith('Ridge mast crossbar')
   );
   assert.equal(mastBoxes.length, 5);
-  assert.ok(mastBoxes.every(box => box.center[0] === 55 && box.center[2] === 14),
-    'the mast and crossbars must be exported at their relocated gantry position');
-  assert.equal(layout.nodes.find(node => node.id === 'ridge_gantry').plazaFootprint.width, 18);
-  assert.equal(layout.nodes.find(node => node.id === 'ridge_gantry').plazaFootprint.depth, 12);
+  assert.deepEqual(mastBoxes.map(box => [box.name, box.center, box.halfExtents, box.yaw]), [
+    ['High ridge service mast foot', [55, 6.4245, 14], [2.25, 1.2, 2.25], 0],
+    ['High ridge service mast', [55, 13.8745, 14], [0.45, 6.25, 0.45], 0],
+    ['Ridge mast crossbar', [55, 10, 14], [2.75, 0.175, 0.175], 0],
+    ['Ridge mast crossbar.001', [55, 14.5, 14], [2.75, 0.175, 0.175], 0],
+    ['Ridge mast crossbar.002', [55, 18, 14], [2.75, 0.175, 0.175], 0]
+  ], 'the mast foot must seat on the west-side slope while leaving the gantry pad unchanged');
+  assert.equal(layout.nodes.find(node => node.id === 'ridge_gantry').plazaFootprint.width, 8);
+  assert.equal(layout.nodes.find(node => node.id === 'ridge_gantry').plazaFootprint.depth, 8);
   assert.equal(manifest.collisionDataIsWalkableSurfaceOnly, true);
   assert.equal(manifest.collisionData, 'kestrel_lock_collision.json');
   assert.equal(manifest.blockerData, 'kestrel_lock_blockers.json');

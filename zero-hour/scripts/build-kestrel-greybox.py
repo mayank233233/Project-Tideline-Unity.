@@ -2,6 +2,7 @@
 """Build Kestrel Lock and verify geometry, walkable-surface and blocker exports."""
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -12,16 +13,43 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build-kestrel-greybox-blender.py"
 RUNTIME_DIR = ROOT / "public" / "assets" / "kestrel"
 BLEND_PATH = ROOT / "source-assets" / "m1.4" / "kestrel_lock_greybox.blend"
-COLLISION_PATHS = (
-    RUNTIME_DIR / "kestrel_lock_collision.json",
-    RUNTIME_DIR / "kestrel_lock_blockers.json",
-)
+SURFACE_COLLISION_PATH = RUNTIME_DIR / "kestrel_lock_collision.json"
+BLOCKER_COLLISION_PATH = RUNTIME_DIR / "kestrel_lock_blockers.json"
+MAST_BLOCKER_NAMES = {
+    "High ridge service mast foot",
+    "High ridge service mast",
+    "Ridge mast crossbar",
+    "Ridge mast crossbar.001",
+    "Ridge mast crossbar.002",
+}
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def non_mast_blockers(data: dict) -> list[dict]:
+    return [box for box in data.get("boxes", [])
+            if box.get("name") not in MAST_BLOCKER_NAMES]
 
 
 def main() -> int:
     blender = shutil.which("blender")
     if not blender:
         raise RuntimeError("Blender is required to build the Kestrel Lock greybox.")
+
+    for path in (SURFACE_COLLISION_PATH, BLOCKER_COLLISION_PATH):
+        if not path.is_file():
+            raise RuntimeError("Kestrel collision baseline is missing: " + str(path))
+    walkable_surface_baseline = sha256(SURFACE_COLLISION_PATH)
+    baseline_blockers = json.loads(
+        BLOCKER_COLLISION_PATH.read_text(encoding="utf-8")
+    )
+    baseline_non_mast_blockers = json.dumps(
+        non_mast_blockers(baseline_blockers), sort_keys=True, separators=(",", ":")
+    )
+    if baseline_blockers.get("boxCount") != len(baseline_blockers.get("boxes", [])):
+        raise RuntimeError("Committed Kestrel blocker baseline is internally inconsistent.")
 
     result = subprocess.run(
         [blender, "--background", "--factory-startup", "--python-exit-code", "1",
@@ -64,9 +92,16 @@ def main() -> int:
             collision.get("triangleCount") != 160 or
             collision.get("triangleCount") != len(collision.get("triangles", []))):
         raise RuntimeError("Kestrel walkable-surface export failed its versioned geometry contract.")
+    if sha256(SURFACE_COLLISION_PATH) != walkable_surface_baseline:
+        raise RuntimeError("Mast-only Kestrel revision unexpectedly changed walkable surfaces.")
+    rebuilt_non_mast_blockers = json.dumps(
+        non_mast_blockers(blockers), sort_keys=True, separators=(",", ":")
+    )
+    if rebuilt_non_mast_blockers != baseline_non_mast_blockers:
+        raise RuntimeError("Mast-only Kestrel revision unexpectedly changed non-mast blockers.")
     expected_mast_blockers = {
-        "High ridge service mast foot": ([55, 7.2, 14], [2.25, 1.2, 2.25]),
-        "High ridge service mast": ([55, 13.5, 14], [0.45, 6.25, 0.45]),
+        "High ridge service mast foot": ([55, 6.4245, 14], [2.25, 1.2, 2.25]),
+        "High ridge service mast": ([55, 13.8745, 14], [0.45, 6.25, 0.45]),
         "Ridge mast crossbar": ([55, 10, 14], [2.75, 0.175, 0.175]),
         "Ridge mast crossbar.001": ([55, 14.5, 14], [2.75, 0.175, 0.175]),
         "Ridge mast crossbar.002": ([55, 18, 14], [2.75, 0.175, 0.175]),
@@ -85,7 +120,9 @@ def main() -> int:
         "walkableTriangles": collision["triangleCount"],
         "orientedBlockers": blockers["boxCount"],
         "ridgeMastBlockers": len(actual_mast_blockers),
-        "collisionRevision": "ridge-gantry-mast-and-plaza"
+        "collisionRevision": "west-ridge-mast-only",
+        "walkableSurfaceHashPreserved": True,
+        "nonMastBlockersPreserved": True
     }, sort_keys=True))
 
     expected_props = {"utility_box_02", "fire_alarm", "security_light"}

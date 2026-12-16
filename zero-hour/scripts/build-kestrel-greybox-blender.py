@@ -88,6 +88,129 @@ def add_mesh(name, vertices, faces, material, walkable=False, walkable_face_inde
     return obj
 
 
+
+def add_faceted_mound(name, footprint, base_y, shoulder_heights, crest, material):
+    """Create a low-poly, collision-free valley landform from a closed footprint."""
+    if (not isinstance(footprint, list) or len(footprint) < 6 or
+            len(shoulder_heights) != len(footprint) or
+            not math.isfinite(base_y) or
+            any(len(point) != 2 or not all(math.isfinite(v) for v in point) for point in footprint) or
+            any(not math.isfinite(value) or value <= base_y for value in shoulder_heights) or
+            len(crest) != 3 or not all(math.isfinite(value) for value in crest) or
+            crest[1] <= max(shoulder_heights)):
+        raise ValueError("Faceted valley mound requires a finite closed footprint and raised crest.")
+
+    count = len(footprint)
+    vertices = (
+        [(x, base_y, z) for x, z in footprint] +
+        [(x, shoulder_heights[index], z) for index, (x, z) in enumerate(footprint)] +
+        [tuple(crest)]
+    )
+    crest_index = count * 2
+    faces = [tuple(reversed(range(count)))]
+    for index in range(count):
+        following = (index + 1) % count
+        faces.append((index, following, count + following, count + index))
+        faces.append((count + index, count + following, crest_index))
+    return add_mesh(name, vertices, faces, material)
+
+
+def add_water_surface(name, bounds, level, material="DarkMetal"):
+    """Create a single visual-only water plane using an existing material batch."""
+    x0, z0, x1, z1 = bounds
+    values = (x0, z0, x1, z1, level)
+    if not all(math.isfinite(value) for value in values) or x1 <= x0 or z1 <= z0:
+        raise ValueError("Water surface bounds and level must be finite and non-empty.")
+    return add_mesh(name, [
+        (x0, level, z0), (x1, level, z0),
+        (x1, level, z1), (x0, level, z1),
+    ], [(0, 1, 2, 3)], material)
+
+
+def build_environment_backdrop():
+    """Add an exterior reservoir, valley escarpments and downstream outfall."""
+    detail_start = len(OBJECTS)
+
+    # All four landforms sit completely outside the 160 x 120 m playable
+    # boundary. Their faceted silhouettes frame the facility without adding
+    # collision, navigation surfaces, runtime lights or new material batches.
+    add_faceted_mound(
+        "North reservoir escarpment",
+        [(-35, -48), (0, -78), (48, -94), (102, -90), (157, -60),
+         (176, -34), (132, -22), (74, -24), (10, -22)],
+        -10.0, [0.0, 1.5, 3.5, 3.0, 1.0, -0.5, -1.0, -0.5, 0.5],
+        (72.0, 23.0, -58.0), "Concrete"
+    )
+    add_faceted_mound(
+        "West valley escarpment",
+        [(-92, -15), (-55, -44), (-22, -25), (-16, 18),
+         (-18, 75), (-34, 126), (-78, 148), (-105, 91)],
+        -10.0, [-1.0, 1.0, 2.5, 3.0, 2.0, 0.0, -1.5, -2.0],
+        (-58.0, 25.0, 64.0), "DarkMetal"
+    )
+    add_faceted_mound(
+        "South valley escarpment",
+        [(-35, 142), (10, 126), (60, 132), (112, 125), (164, 143),
+         (178, 180), (118, 204), (45, 202), (-8, 179)],
+        -10.0, [-1.0, 0.0, 1.5, 1.0, 0.0, -1.0, -2.0, -1.5, -1.0],
+        (72.0, 23.5, 166.0), "Concrete"
+    )
+    add_faceted_mound(
+        "East downstream valley escarpment",
+        [(214, 5), (254, 22), (273, 62), (262, 112),
+         (229, 138), (208, 118), (210, 78), (204, 36)],
+        -10.0, [-1.0, 0.5, 2.5, 2.0, 0.0, -1.5, -2.0, -1.0],
+        (239.0, 28.0, 72.0), "DarkMetal"
+    )
+
+    # The upstream surface sits beyond the north retaining boundary. A sparse
+    # set of thin highlights gives scale without animated water or transparency.
+    add_water_surface("North reservoir water", (-4.0, -21.5, 170.0, -42.0), 3.45)
+    add_box("North reservoir retaining lip", (82.0, 3.85, -21.0),
+            (174.0, 0.8, 0.5), "Concrete")
+    for index, (x, z, length) in enumerate((
+        (12.0, -27.0, 8.0), (34.0, -34.0, 11.0), (63.0, -25.5, 7.0),
+        (91.0, -36.0, 12.0), (119.0, -29.0, 9.0), (147.0, -38.0, 10.0),
+    ), start=1):
+        add_box("Reservoir surface ripple " + str(index),
+                (x, 3.48, z), (length, 0.035, 0.10), "Metal", yaw=0.0)
+
+    # A lower stilling basin and overflow sheet establish the downstream side
+    # of the dam. They are below/outside the playable boundary and visual-only.
+    add_water_surface("Downstream stilling basin water", (160.5, 34.0, 207.0, 111.0), -5.0)
+    add_mesh("Downstream spillway overflow sheet", [
+        (160.2, 2.6, 49.0), (160.2, 2.6, 92.0),
+        (161.0, -4.9, 92.0), (161.0, -4.9, 49.0),
+    ], [(0, 1, 2, 3)], "DarkMetal")
+    add_box("Downstream outfall maintenance apron", (169.0, -4.15, 71.0),
+            (19.0, 0.75, 35.0), "Concrete")
+    add_box("Downstream basin divider", (181.0, -2.2, 71.0),
+            (0.55, 3.0, 31.0), "DarkMetal", blocker=False)
+    for index, (x, z, length) in enumerate((
+        (166.0, 43.0, 12.0), (173.0, 58.0, 9.0),
+        (165.0, 82.0, 13.0), (188.0, 96.0, 10.0),
+    ), start=1):
+        add_box("Downstream basin ripple " + str(index),
+                (x, -4.96, z), (length, 0.025, 0.10), "Metal")
+
+    details = OBJECTS[detail_start:]
+    if len(details) < 20:
+        raise RuntimeError("Kestrel valley backdrop did not create its expected visual geometry.")
+    if any(obj.get("zero_hour_walkable") or obj.get("zero_hour_blocker_box")
+           for obj in details):
+        raise RuntimeError("Kestrel valley backdrop must remain outside collision exports.")
+    print("ZERO_HOUR_KESTREL_BACKDROP " + json.dumps({
+        "visualObjects": len(details),
+        "materialBatches": len(MATERIALS),
+        "collisionTaggedObjects": 0,
+        "features": [
+            "north reservoir and ripples",
+            "faceted north/west/south/east valley escarpments",
+            "downstream overflow sheet and stilling basin",
+        ],
+    }, sort_keys=True))
+
+
 def add_box(name, center, dimensions, material="Concrete", yaw=0.0, walkable=False, blocker=False):
     cx, cy, cz = center
     dx, dy, dz = dimensions
@@ -947,7 +1070,7 @@ def export_scene(layout, batches):
         "blockerData": "kestrel_lock_blockers.json",
         "blockerDataSchemaVersion": 1,
         "blockerDataShape": "oriented-boxes",
-        "previewOnlyReason": "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative movement and fictional pulse damage, team-wipe/time/forfeit rounds, authored-spawn respawns and relay objectives at both authored sites. Live WebSocket tests verify attacker restoration and defender isolation at both sites using test-only active-relay seeds; same-round attacker-restore/withdrawal/defender-counter sequences are also verified at both sites with authoritative movement and near-site test-only spawn fixtures. A separate fixed-heading route audit verifies 29/29 authored edges and 35/35 production-spawn ingress cases across seven selected route variants, reaching both sites from all five team spawns per side. These route checks do not constitute live objective play from production spawns. Complete obstacle and shot-occlusion coverage, ready-up, production match validation and physical-device compatibility are not accepted.",
+        "previewOnlyReason": "Kestrel has CI-tested ten-player 5v5, server-authoritative movement, rounds, relay objectives, ready-up and a shared synchronized round countdown. The authored route graph passes 29/29 edge checks and selected production-spawn ingress passes 35/35 route cases. Kestrel remains a greybox preview: complete map-wide obstacle/shot-occlusion coverage, live objective acceptance from production spawns, first-person sightline review, production deployment and physical PC/Android validation are not accepted.",
         "layoutFile": "maps/kestrel-lock/layout.json",
         "dimensions": layout["dimensions"],
         "routeCount": len(layout["routes"]),
@@ -969,6 +1092,18 @@ def export_scene(layout, batches):
             "referencedImages": 0,
             "license": "Original project geometry plus CC0 1.0 Universal Poly Haven prop meshes; no runtime external images",
             "integratedProps": INTEGRATED_PROPS,
+        "environmentBackdrop": {
+            "version": 1,
+            "visualOnly": True,
+            "outsidePlayableBoundary": True,
+            "features": [
+                "north reservoir and ripples",
+                "faceted north/west/south/east valley escarpments",
+                "downstream overflow sheet and stilling basin",
+            ],
+            "usesExistingMaterialBatches": True,
+            "addsRuntimeLights": False,
+        },
         }],
     }
     (RUNTIME_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -983,7 +1118,7 @@ def export_scene(layout, batches):
         "Kestrel has a CI-tested ten-player 5v5 roster, server-authoritative fictional pulse damage, team-wipe/time/forfeit rounds, squad scoring, authored-spawn respawns and two server-owned relay objectives. Live WebSocket tests verify attackers restore and defenders isolate both sites from test-seeded active relays; same-round attacker restore, withdrawal and defender counterplay at both sites use authoritative movement and near-site test-only spawn fixtures. Separately, CI verifies 29/29 authored route polylines and 35/35 fixed-heading production-spawn ingress cases across seven route variants. This confirms selected route access from every team spawn to both sites, not live objective play from those spawns. It is not a playable competitive match: ready-up, matchmaking and production acceptance remain unverified, while complete collision/shot-occlusion coverage is incomplete.",
         "Explicit walkable route-deck and node-plaza triangles are exported to public/assets/kestrel/kestrel_lock_collision.json.",
         "Explicit structural and cover blocker boxes are exported to public/assets/kestrel/kestrel_lock_blockers.json.",
-        "Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement and the current ray-hit blocker test. Selected production-spawn ingress routes are CI-tested; player contact still uses conservative server rollback, while continuous swept collision, complete obstacle/shot-occlusion coverage, ready-up, production deployment and physical-device validation remain future work.",
+        "Walkable and blocker geometry is exported and used by shared authoritative/predicted 3D movement. Continuous swept blocker collision, Kestrel ready-up and the shared round countdown are implemented and CI-tested. Complete obstacle/shot-occlusion coverage, full live objective validation from production spawns, deployment and physical-device validation remain future work.",
         "",
         "Route graph nodes: " + str(len(layout["nodes"])),
         "Route graph edges: " + str(len(layout["edges"])),
@@ -1022,6 +1157,7 @@ def main():
     build_spawn_pockets(layout)
     build_landmarks()
     build_location_art_details()
+    build_environment_backdrop()
     export_walkable_surfaces()
     export_blocker_boxes()
     batches = join_material_batches()

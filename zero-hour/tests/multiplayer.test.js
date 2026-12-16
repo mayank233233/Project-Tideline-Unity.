@@ -2013,3 +2013,148 @@ test('private Kestrel 1v1 sessions enforce a two-player roster, server combat, a
   assert.equal(forfeitSnapshot.round.scoreBravo, 0);
   assert.equal(forfeitSnapshot.round.resultReason, 'forfeit');
 });
+
+
+test('Kestrel live 5v5 restores Site A from an authored production spawn through the server movement solver', async t => {
+  const routePort = port + 14000;
+  const routeBase = 'http://127.0.0.1:' + routePort;
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      HOST: '127.0.0.1',
+      PORT: String(routePort)
+    },
+    stdio: 'ignore'
+  });
+  t.after(() => { if (child.exitCode === null) child.kill('SIGTERM'); });
+
+  let ready = false;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      const response = await fetch(routeBase + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(50);
+  }
+  assert.equal(ready, true, 'production-spawn Kestrel authority server did not start');
+
+  const clients = await Promise.all(Array.from({ length: 10 }, () =>
+    new Promise((resolve, reject) => {
+      const socket = new WebSocket('ws://127.0.0.1:' + routePort + '/ws');
+      socket.once('open', () => resolve(socket));
+      socket.once('error', reject);
+    })
+  ));
+  t.after(() => { for (const socket of clients) socket.close(); });
+
+  const createdPromise = waitMessage(clients[0], message => message.type === 'created');
+  clients[0].send(JSON.stringify({ type: 'create', mapId: 'kestrel-lock' }));
+  const created = await createdPromise;
+  for (let index = 1; index < clients.length; index++) {
+    const joinedPromise = waitMessage(clients[index], message => message.type === 'joined');
+    clients[index].send(JSON.stringify({
+      type: 'join', sessionId: created.sessionId, mapId: 'kestrel-lock'
+    }));
+    await joinedPromise;
+  }
+
+  const firstLive = await readyKestrelRoster(clients, clients[0]);
+  const actor = firstLive.players.find(player => player.id === created.playerId);
+  assert.ok(actor, 'created production-spawn player must be present in the live roster');
+  assert.equal(actor.team, 'attackers');
+  const layout = JSON.parse(readFileSync(
+    new URL('../maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
+  ));
+  assert.deepEqual([actor.x, actor.y, actor.z], layout.teamSpawns.attackers[0],
+    'the live integration must begin at the first authored production attacker spawn');
+
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const routeEdges = [
+    ['attacker_spawn', 'central_entry'],
+    ['central_entry', 'switch_court'],
+    ['switch_court', 'site_a_court_entry'],
+    ['site_a_court_entry', 'site_a']
+  ];
+  const targets = [];
+  const spawnNode = nodes.get('attacker_spawn');
+  assert.ok(spawnNode, 'authored attacker spawn route node must exist');
+  targets.push({ x: spawnNode.x, y: spawnNode.elevationM, z: spawnNode.z });
+
+  for (const [from, to] of routeEdges) {
+    const edge = layout.edges.find(item => item.from === from && item.to === to);
+    assert.ok(edge, 'missing production Site A edge ' + from + ' -> ' + to);
+    for (const [x, y, z] of edge.waypoints ?? []) targets.push({ x, y, z });
+    const destination = nodes.get(to);
+    assert.ok(destination, 'missing route destination ' + to);
+    targets.push({ x: destination.x, y: destination.elevationM, z: destination.z });
+  }
+
+  let latest = firstLive;
+  let sequence = 0;
+  async function submitInput(forward, yaw, interact = false) {
+    const nextSequence = ++sequence;
+    const acknowledgement = waitMessage(clients[0], message =>
+      message.type === 'snapshot' &&
+      message.players?.some(player =>
+        player.id === created.playerId &&
+        player.lastProcessedInputSequence === nextSequence
+      ), 2500
+    );
+    clients[0].send(JSON.stringify({
+      type: 'input',
+      sequence: nextSequence,
+      forward,
+      strafe: 0,
+      yaw,
+      pitch: 0,
+      interact
+    }));
+    latest = await acknowledgement;
+    return latest.players.find(player => player.id === created.playerId);
+  }
+
+  for (const target of targets) {
+    let position = latest.players.find(player => player.id === created.playerId);
+    let remaining = Math.hypot(target.x - position.x, target.z - position.z);
+    let stalledTicks = 0;
+    const maxTicks = Math.ceil(remaining / (4 * (TICK_MS / 1000))) + 80;
+
+    for (let tick = 0; tick < maxTicks && remaining > 0.45; tick++) {
+      const previous = position;
+      const yaw = Math.atan2(target.x - previous.x, -(target.z - previous.z));
+      position = await submitInput(1, yaw, false);
+      assert.ok(position?.alive, 'the route runner must stay alive during the live round');
+      remaining = Math.hypot(target.x - position.x, target.z - position.z);
+      const moved = Math.hypot(position.x - previous.x, position.z - previous.z);
+      stalledTicks = moved < 1e-8 ? stalledTicks + 1 : 0;
+      assert.ok(stalledTicks < 12,
+        'authoritative player movement must not stall before ' +
+        JSON.stringify(target) + '; current position=' +
+        JSON.stringify({ x: position.x, y: position.y, z: position.z }));
+    }
+
+    assert.ok(remaining <= 0.45,
+      'the live server must traverse each production route waypoint; target=' +
+      JSON.stringify(target) + ', remaining=' + remaining.toFixed(2) + 'm');
+    assert.ok(Math.abs(position.y - target.y) <= 0.65,
+      'the live server must remain grounded at the authored route elevation');
+  }
+
+  const site = nodes.get('site_a');
+  const reached = latest.players.find(player => player.id === created.playerId);
+  assert.ok(Math.hypot(reached.x - site.x, reached.z - site.z) <= 0.45);
+  assert.ok(Math.abs(reached.y - site.elevationM) <= 0.65,
+    'the player must enter Site A at its authored floor elevation');
+
+  for (let tick = 0; tick < 110 && latest.objective.phase !== 'active'; tick++) {
+    await submitInput(0, 0, true);
+  }
+  assert.equal(latest.objective.phase, 'active',
+    'a production-spawn player must be able to restore the relay after traversing the live route');
+  assert.equal(latest.objective.siteId, 'site_a');
+  assert.equal(latest.objective.result, null);
+  assert.equal(latest.round.phase, 'live');
+});
+

@@ -6,11 +6,11 @@ import path from 'node:path';
 const endpoint = process.env.CHROME_CDP_ENDPOINT || 'http://127.0.0.1:9222';
 const baseUrl = (process.env.ZERO_HOUR_BASE_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
 const maxWaitMs = 30_000;
-const startedAt = Date.now();
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function findPageTarget() {
-  while (Date.now() - startedAt < maxWaitMs) {
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
     try {
       const response = await fetch(endpoint + '/json/list');
       if (response.ok) {
@@ -849,7 +849,8 @@ try {
   }.toString() + ')()';
 
   let latest = null;
-  while (Date.now() - startedAt < maxWaitMs) {
+  const smokeDeadline = Date.now() + maxWaitMs;
+  while (Date.now() < smokeDeadline) {
     latest = await evaluate(cdp, smokeExpression);
     if (latest && (latest.state === 'passed' || latest.state === 'failed')) break;
     await sleep(200);

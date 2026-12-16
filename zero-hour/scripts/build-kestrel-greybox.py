@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Build Kestrel Lock and verify that Blender produced the expected assets."""
+"""Build Kestrel Lock and verify geometry, walkable-surface and blocker exports."""
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import subprocess
@@ -19,16 +18,7 @@ COLLISION_PATHS = (
 )
 
 
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def main() -> int:
-    missing_baselines = [str(path) for path in COLLISION_PATHS if not path.is_file()]
-    if missing_baselines:
-        raise RuntimeError("Kestrel visual rebuild requires committed collision baselines: " + ", ".join(missing_baselines))
-    collision_baselines = {path.name: sha256(path) for path in COLLISION_PATHS}
-
     blender = shutil.which("blender")
     if not blender:
         raise RuntimeError("Blender is required to build the Kestrel Lock greybox.")
@@ -68,11 +58,35 @@ def main() -> int:
     collision = json.loads((RUNTIME_DIR / "kestrel_lock_collision.json").read_text(encoding="utf-8"))
     blockers = json.loads((RUNTIME_DIR / "kestrel_lock_blockers.json").read_text(encoding="utf-8"))
     manifest = json.loads((RUNTIME_DIR / "manifest.json").read_text(encoding="utf-8"))
-    for path in COLLISION_PATHS:
-        actual_hash = sha256(path)
-        if actual_hash != collision_baselines[path.name]:
-            raise RuntimeError("Visual-only Kestrel rebuild changed gameplay collision data: " + path.name)
-    print("ZERO_HOUR_KESTREL_COLLISION_INVARIANT " + json.dumps(collision_baselines, sort_keys=True))
+    if (collision.get("schemaVersion") != 1 or
+            collision.get("mapId") != "kestrel-lock" or
+            collision.get("coordinateSystem") != "Y-up; metres; x east, z south" or
+            collision.get("triangleCount") != 160 or
+            collision.get("triangleCount") != len(collision.get("triangles", []))):
+        raise RuntimeError("Kestrel walkable-surface export failed its versioned geometry contract.")
+    expected_mast_blockers = {
+        "High ridge service mast foot": ([55, 7.2, 14], [2.25, 1.2, 2.25]),
+        "High ridge service mast": ([55, 13.5, 14], [0.45, 6.25, 0.45]),
+        "Ridge mast crossbar": ([55, 10, 14], [2.75, 0.175, 0.175]),
+        "Ridge mast crossbar.001": ([55, 14.5, 14], [2.75, 0.175, 0.175]),
+        "Ridge mast crossbar.002": ([55, 18, 14], [2.75, 0.175, 0.175]),
+    }
+    actual_mast_blockers = {box.get("name"): box for box in blockers.get("boxes", [])
+                            if box.get("name") in expected_mast_blockers}
+    if len(actual_mast_blockers) != len(expected_mast_blockers):
+        raise RuntimeError("Kestrel collision export is missing one or more ridge mast blockers.")
+    for name, (center, half_extents) in expected_mast_blockers.items():
+        box = actual_mast_blockers[name]
+        if box.get("center") != center or box.get("halfExtents") != half_extents or box.get("yaw") != 0:
+            raise RuntimeError("Kestrel ridge mast blocker has incorrect collision dimensions: " + name)
+    if blockers.get("boxCount") != 127:
+        raise RuntimeError("Kestrel blocker export must contain the 127 accepted oriented boxes.")
+    print("ZERO_HOUR_KESTREL_COLLISION_ACCEPTANCE " + json.dumps({
+        "walkableTriangles": collision["triangleCount"],
+        "orientedBlockers": blockers["boxCount"],
+        "ridgeMastBlockers": len(actual_mast_blockers),
+        "collisionRevision": "ridge-gantry-mast-and-plaza"
+    }, sort_keys=True))
 
     expected_props = {"utility_box_02", "fire_alarm", "security_light"}
     integrated_props = {

@@ -1,4 +1,5 @@
 import { InputController } from './input.js';
+import { createKestrelTacticalMap } from './tactical-map.js';
 import { PerformanceWindow } from './performance-window.js';
 import { createPulseEmitter } from './pulse-emitter.js';
 import { PulseAudio } from './pulse-audio.js';
@@ -221,6 +222,8 @@ async function startGameClient() {
   const selectedMapId = selectedMode === 'training-range' ? 'training-range'
     : selectedMode === 'duel-1v1' ? 'duel-yard' : 'kestrel-lock';
   const isDuel = selectedMode === 'duel-1v1';
+  const tacticalMap = selectedMode === 'competitive-5v5' ? createKestrelTacticalMap() : null;
+  let lastTacticalMapUpdateAt = 0;
   const isKestrel = selectedMapId === 'kestrel-lock' || selectedMapId === 'duel-yard';
   const environmentVersion = isDuel ? 'duel-yard'
     : isKestrel ? 'kestrel' : (urlParams.get('scene') === 'm08' ? 'm08' : 'm09');
@@ -756,10 +759,12 @@ async function startGameClient() {
       let entry = network.remotePlayers.get(player.id);
       if (!entry) {
         entry = createRemotePlayer(player.id, player.team);
+        entry.team = player.team;
         entry.root.position.set(isKestrel ? -player.x : player.x, isKestrel ? player.y : 0, player.z);
         entry.root.rotation.y = isKestrel ? -player.yaw : player.yaw;
         network.remotePlayers.set(player.id, entry);
       }
+      entry.team = player.team;
       entry.snapshots.push(
         { sequence: message.sequence, serverTime: message.serverTime, x: player.x, ...(isKestrel ? { y: player.y } : {}), z: player.z, yaw: player.yaw },
         performance.now()
@@ -1638,6 +1643,27 @@ async function startGameClient() {
       if (isKestrel && Number.isFinite(sample.y)) entry.root.position.y = sample.y;
       entry.root.position.z = sample.z;
       entry.root.rotation.y = isKestrel ? -sample.yaw : sample.yaw;
+    }
+    if (tacticalMap && now - lastTacticalMapUpdateAt >= 50) {
+      lastTacticalMapUpdateAt = now;
+      const teammates = [];
+      if (network.connected && network.team) {
+        for (const [id, entry] of network.remotePlayers) {
+          if (entry.team !== network.team || !entry.root.isEnabled()) continue;
+          teammates.push({
+            id,
+            x: -entry.root.position.x,
+            z: entry.root.position.z
+          });
+        }
+      }
+      tacticalMap.update({
+        visible: network.connected && state.playing && !state.paused,
+        position: network.prediction?.predictedPosition ?? null,
+        yaw: input.yaw,
+        objective: network.objective,
+        teammates
+      });
     }
     const focusDeltaSeconds = frameElapsedMs / 1000;
     const hasFocusSample = state.focusPositionReady;

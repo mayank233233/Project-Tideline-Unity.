@@ -341,6 +341,17 @@ async function runMobileClientSmoke(cdp) {
       'Mobile controls and nine remote players in shared session'
     );
 
+    const tacticalMapEvidence = await waitForValue(cdp,
+      '(() => { const map=document.querySelector(".zh-tactical-map"); const image=map?.querySelector("img"); const player=map?.querySelector(".zh-tactical-map-player"); const teammateMarkers=map?.querySelectorAll(".zh-tactical-teammate") || []; const siteA=map?.querySelector("#tactical-map-site-a"); const siteB=map?.querySelector("#tactical-map-site-b"); const playerLeft=player ? Number.parseFloat(player.style.left) : NaN; const playerTop=player ? Number.parseFloat(player.style.top) : NaN; return { exists:!!map, visible:!!map && !map.hidden, imageLoaded:!!image && image.complete && image.naturalWidth>0, playerVisible:!!player && !player.hidden, playerInside:playerLeft>=0 && playerLeft<=100 && playerTop>=0 && playerTop<=100, teammateCount:teammateMarkers.length, siteA:siteA?.textContent || null, siteB:siteB?.textContent || null }; })()',
+      value => value && value.exists && value.visible && value.imageLoaded &&
+        value.playerVisible && value.playerInside && value.teammateCount === 4 &&
+        value.siteA === 'A' && value.siteB === 'B',
+      'Live Kestrel tactical map, local marker, four teammate markers and both relay sites'
+    );
+    process.stdout.write(
+      'Kestrel tactical map smoke passed: ' + JSON.stringify(tacticalMapEvidence) + '\\n'
+    );
+
     const remoteAvatarModels = await waitForValue(cdp,
       '(() => { const scene=window.__zeroHour?.scene; if (!scene) return null; const meshes=scene.meshes.filter(mesh => mesh.parent?.name?.startsWith("remote-player-")); const roots=[...new Set(meshes.map(mesh => mesh.parent))]; return { rootCount:roots.length, meshCount:meshes.length, perRoot:roots.map(root => ({ name:root.name, body:meshes.filter(mesh => mesh.parent===root && mesh.name.startsWith("remote-body-")).length, head:meshes.filter(mesh => mesh.parent===root && mesh.name.startsWith("remote-head-")).length })) }; })()',
       value => value && value.rootCount === 9 &&

@@ -13,6 +13,9 @@ const collision = JSON.parse(await readFile(
 const blockers = JSON.parse(await readFile(
   new URL('kestrel_lock_blockers.json', assetRoot), 'utf8'
 ));
+const layout = JSON.parse(await readFile(
+  new URL('../maps/kestrel-lock/layout.json', import.meta.url), 'utf8'
+));
 const gltf = JSON.parse(await readFile(
   new URL('kestrel_lock_greybox.gltf', assetRoot), 'utf8'
 ));
@@ -58,13 +61,21 @@ test('Kestrel generated backdrop preserves the low-end static rendering budget',
     'the backdrop must not add separate runtime image dependencies');
 });
 
-test('Kestrel exterior scenery does not add walkable or blocker collision payloads', () => {
+test('Kestrel exterior scenery stays visual-only and the ridge mast has explicit blockers', () => {
   assert.equal(collision.mapId, 'kestrel-lock');
   assert.equal(collision.triangleCount, 160);
   assert.equal(collision.triangleCount, collision.triangles.length);
   assert.equal(blockers.mapId, 'kestrel-lock');
-  assert.equal(blockers.boxCount, 122);
+  assert.equal(blockers.boxCount, 127);
   assert.equal(blockers.boxCount, blockers.boxes.length);
+  const mastBoxes = blockers.boxes.filter(box =>
+    box.name.startsWith('High ridge service mast') || box.name.startsWith('Ridge mast crossbar')
+  );
+  assert.equal(mastBoxes.length, 5);
+  assert.ok(mastBoxes.every(box => box.center[0] === 55 && box.center[2] === 14),
+    'the mast and crossbars must be exported at their relocated gantry position');
+  assert.equal(layout.nodes.find(node => node.id === 'ridge_gantry').plazaFootprint.width, 18);
+  assert.equal(layout.nodes.find(node => node.id === 'ridge_gantry').plazaFootprint.depth, 12);
   assert.equal(manifest.collisionDataIsWalkableSurfaceOnly, true);
   assert.equal(manifest.collisionData, 'kestrel_lock_collision.json');
   assert.equal(manifest.blockerData, 'kestrel_lock_blockers.json');

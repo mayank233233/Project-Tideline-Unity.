@@ -659,10 +659,10 @@ def build_landmarks():
         add_box("Dam maintenance plate signal", (145.18, 13.0, z - 1.25), (0.10, 1.15, 0.22), "Signal")
         for y in (12.25, 13.0, 13.75):
             add_box("Dam maintenance plate marking", (145.17, y, z + 0.35), (0.10, 0.09, 1.45), "Warning")
-    add_box("High ridge service mast foot", (60, 7.2, 14), (4.5, 2.4, 4.5), "DarkMetal")
-    add_box("High ridge service mast", (60, 13.5, 14), (0.9, 12.5, 0.9), "Metal")
+    add_box("High ridge service mast foot", (55, 7.2, 14), (4.5, 2.4, 4.5), "DarkMetal", blocker=True)
+    add_box("High ridge service mast", (55, 13.5, 14), (0.9, 12.5, 0.9), "Metal", blocker=True)
     for y in (10.0, 14.5, 18.0):
-        add_box("Ridge mast crossbar", (60, y, 14), (5.5, 0.35, 0.35), "Warning")
+        add_box("Ridge mast crossbar", (55, y, 14), (5.5, 0.35, 0.35), "Warning", blocker=True)
     add_box("Flood drain overhead lintel", (64, -0.1, 104), (18, 0.6, 2.2), "DarkMetal")
     # The sluice kiosk receives a compact instrument fascia; the existing kiosk remains cover.
     add_box("Sluice kiosk instrument fascia", (118, 4.25, 100.58), (3.4, 1.25, 0.12), "DarkMetal")

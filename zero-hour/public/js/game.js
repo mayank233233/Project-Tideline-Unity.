@@ -234,7 +234,7 @@ async function startGameClient() {
     : 'INDUSTRIAL RANGE // ' + sceneLabel;
   const footerLabel = document.querySelector('.footer span:last-child');
   if (footerLabel) footerLabel.textContent = isKestrel
-    ? (isDuel ? 'DUEL YARD · AUTHORED COLLISION / COVER TEST' : 'MAP MOVEMENT TEST · ORIGINAL BLENDER GEOMETRY')
+    ? (isDuel ? 'DUEL YARD · PRIVATE SERVER-AUTHORITATIVE 1V1' : 'SERVER-AUTHORITATIVE 5V5 · KESTREL LOCK')
     : 'LOCAL PRACTICE BUILD · ORIGINAL ' + sceneLabel + ' BLENDER ASSETS';
   const allowedScales = [1, 1.5, 2, 2.5, 3];
   let savedScale = 2;
@@ -364,9 +364,17 @@ async function startGameClient() {
     if (objectivePanel && isDuel) objectivePanel.classList.add('hidden');
     if (isDuel) document.body.classList.add('duel-yard-match');
     const mission = document.querySelector('.mission-label');
-    if (mission) mission.textContent = isDuel ? 'PRIVATE DUEL / DUEL YARD' : 'MAP TEST / KESTREL LOCK';
+    if (mission) mission.textContent = isDuel
+      ? 'PRIVATE DUEL / DUEL YARD'
+      : 'COMPETITIVE 5V5 / KESTREL LOCK';
+    const trainingTargets = $('targets-left');
+    if (trainingTargets) trainingTargets.classList.add('hidden');
+    const trainingScore = document.querySelector('.score-panel');
+    if (trainingScore) trainingScore.classList.add('hidden');
     const objective = document.querySelector('.objective');
-    if (objective) objective.firstChild.textContent = 'Win rounds by eliminating the opposing squad ';
+    if (objective?.firstChild) objective.firstChild.textContent = isDuel
+      ? 'Eliminate your opponent '
+      : 'Restore a relay, isolate it or eliminate the opposing squad ';
   }
   window.__zeroHour.assetLoaded = true;
   window.__zeroHour.environmentMeshCount = m08.meshCount;

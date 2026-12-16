@@ -330,12 +330,15 @@ async function runMobileClientSmoke(cdp) {
 
     await evaluate(cdp, "document.getElementById('start-button').click()");
     const controls = await waitForValue(cdp,
-      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-interact","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, readyCount:window.__zeroHour.network.kestrelReadyCount, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent, objective:window.__zeroHour.network.objective, objectiveStatus:document.getElementById("objective-status")?.textContent }; })()',
+      '(() => { const ids=["mobile-controls","touch-move-zone","touch-look-zone","touch-interact","touch-fire"]; const nodes=ids.map(id=>document.getElementById(id)); return { playing:document.body.classList.contains("playing"), coarse:matchMedia("(pointer: coarse)").matches, visible:nodes.every(n=>n && getComputedStyle(n).display!=="none"), rects:nodes.map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}), remote:window.__zeroHour.network.remotePlayerCount, predicted:window.__zeroHour.network.predictedPosition, round:window.__zeroHour.network.round, readyCount:window.__zeroHour.network.kestrelReadyCount, roundStatus:document.getElementById("round-status")?.textContent, roundScore:document.getElementById("round-score")?.textContent, objective:window.__zeroHour.network.objective, objectiveStatus:document.getElementById("objective-status")?.textContent, trainingTargetsHidden:getComputedStyle(document.getElementById("targets-left")).display==="none", trainingScoreHidden:getComputedStyle(document.querySelector(".score-panel")).display==="none", missionLabel:document.querySelector(".mission-label")?.textContent, objectivePrompt:document.querySelector(".objective")?.firstChild?.textContent?.trim() }; })()',
       value => value && value.playing && value.coarse && value.visible &&
         value.remote === 9 && value.predicted && value.readyCount === 10 &&
         countdownEvidence?.round === 1 && countdownEvidence.countdownReadyCount === 10 &&
         value.round?.phase === 'live' && value.round.number === 1 && value.roundStatus === 'ROUND 1 · LIVE' &&
         value.roundScore === 'ALPHA 0  —  0 BRAVO' &&
+        value.trainingTargetsHidden && value.trainingScoreHidden &&
+        value.missionLabel?.includes('COMPETITIVE 5V5') &&
+        value.objectivePrompt?.startsWith('Restore a relay, isolate it') &&
         value.objective?.phase === 'idle' &&
         value.objectiveStatus?.startsWith('RESTORE A RELAY'),
       'Mobile controls and nine remote players in shared session'

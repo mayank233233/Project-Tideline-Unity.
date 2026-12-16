@@ -108,3 +108,55 @@ test('exported turbine plinth and transformer bases stop server-authoritative sh
   assert.equal(bankShot.outcome, 'blocked',
     'a transformer base must be opaque to the authoritative shot resolver');
 });
+
+
+test('every exported Kestrel blocker independently occludes a server-side ray through its rotated local X axis', () => {
+  assert.equal(exportedBlockers.boxCount, exportedBlockers.boxes.length);
+  const failures = [];
+
+  for (let index = 0; index < exportedBlockers.boxes.length; index++) {
+    const box = exportedBlockers.boxes[index];
+    const [cx, cy, cz] = box.center;
+    const [halfX] = box.halfExtents;
+    const directionX = Math.cos(box.yaw);
+    const directionZ = -Math.sin(box.yaw);
+    const yaw = Math.atan2(directionX, -directionZ);
+    const offset = halfX + 2.0;
+    const shooter = {
+      id: 'a' + String(index).padStart(15, '0'),
+      team: 'attackers',
+      x: cx - directionX * offset,
+      y: cy - 1.55,
+      z: cz - directionZ * offset,
+      yaw,
+      pitch: 0,
+      alive: true
+    };
+    const target = {
+      id: 'b' + String(index).padStart(15, '0'),
+      team: 'defenders',
+      x: cx + directionX * offset,
+      y: cy - 1.05,
+      z: cz + directionZ * offset,
+      alive: true
+    };
+    const result = resolveKestrelShot(
+      shooter,
+      [target],
+      { boxes: [box] },
+      { maxDistance: 100 }
+    );
+    if (result.outcome !== 'blocked' || result.targetId !== null) {
+      failures.push({
+        index,
+        name: box.name,
+        yaw: box.yaw,
+        halfExtents: box.halfExtents,
+        result
+      });
+    }
+  }
+
+  assert.deepEqual(failures, [],
+    'every exported oriented blocker must stop a ray through its local X axis');
+});

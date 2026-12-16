@@ -165,7 +165,7 @@ def build_environment_backdrop():
 
     # The upstream surface sits beyond the north retaining boundary. A sparse
     # set of thin highlights gives scale without animated water or transparency.
-    add_water_surface("North reservoir water", (-4.0, -21.5, 170.0, -42.0), 3.45)
+    add_water_surface("North reservoir water", (-4.0, -42.0, 170.0, -21.5), 3.45)
     add_box("North reservoir retaining lip", (82.0, 3.85, -21.0),
             (174.0, 0.8, 0.5), "Concrete")
     for index, (x, z, length) in enumerate((
